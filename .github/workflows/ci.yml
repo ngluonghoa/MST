@@ -30,6 +30,7 @@ jobs:
           python -m coverage run --branch --source=src/swing_trading -m unittest discover -s tests -v
           python -m coverage json -o .ci-coverage.json
           python -m coverage report
+          python -m scripts.mst_coverage_gate .ci-coverage.json
       - name: Preserve measured line and branch coverage (baseline, no invented threshold)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -62,6 +63,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
@@ -157,3 +159,56 @@ jobs:
         run: |
           python -c "import tomllib,pathlib; p=tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']; pathlib.Path('/tmp/mst-runtime-requirements.txt').write_text('\n'.join(p['dependencies']+p['optional-dependencies']['custody'])+'\n')"
           pip-audit --progress-spinner off --requirement /tmp/mst-runtime-requirements.txt
+      - name: Audit declared PEP 517 build requirement range and pinned CI build tools
+        run: |
+          python -m scripts.write_build_audit_requirements /tmp/mst-build-requirements.txt
+          pip-audit --progress-spinner off --requirement /tmp/mst-build-requirements.txt
+          printf '%s\n' 'setuptools==80.9.0' 'wheel==0.45.1' 'build==1.2.2' > /tmp/mst-pinned-build-tools.txt
+          pip-audit --progress-spinner off --requirement /tmp/mst-pinned-build-tools.txt
+      - name: Reject high-confidence credentials in tracked text
+        run: python -m scripts.check_repo_secrets
+      - name: Reject high-confidence credentials in reachable text history
+        run: python -m scripts.check_git_history_secrets
+
+  postmain-status:
+    name: Publish independently readable main-push CI status (NO release)
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ngluonghoa/MST' }}
+    needs: [unittest, engineering-contracts]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Publish exact main SHA status after all required CI jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.mst_ci_status publish
+
+  main-ci-diagnostic:
+    name: Read-only diagnosis of exact main-push CI
+    if: ${{ github.event_name == 'pull_request' && github.repository == 'ngluonghoa/MST' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Read exact main push CI and native evidence (NO release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.mst_ci_status diagnose

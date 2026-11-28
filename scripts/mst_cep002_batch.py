@@ -10,6 +10,18 @@ SCHEMA = "MST_CEP_002_V1"
 WORKFLOW = ".github/workflows/ci.yml"
 REQUIRED_JOBS = {"Contract, source-boundary and wheel checks",
                  "unittest (3.11)", "unittest (3.12)"}
+# Only these already accepted pre-upgrade main SHAs may use three-job evidence.
+LEGACY_MAIN_SHAS = frozenset((
+    "dcb56917e083b179d17c9579a985fac35fe01b22",
+    "9cb256ad18ae4b81d96d5a94d5deb9aafefac806",
+    "e0dd5b89354ebe6cd97335c3977bb15ef3fac332",
+    "00a1f360daab71e82b748faa48d4e6d75d02f5b9",
+    "bdf0e54881efedeb6fefcf0f53a72ec5df8994a3",
+    "f206283a81ed60c473f3a7da02440eb0d409fb56",
+))
+STATUS_CONTEXT = "mst/main-push-full-ci"
+PUBLISH_JOB = "Publish independently readable main-push CI status (NO release)"
+DIAGNOSTIC_JOB = "Read-only diagnosis of exact main-push CI"
 SHA = re.compile(r"[0-9a-f]{40}")
 FENCE = re.compile(r"```json\s*\n(.*?)\n```", re.S)
 RECORD_FIELDS = {"checkpoint", "pr", "pr_run", "main_run", "merge", "handoff_receipt"}
@@ -107,25 +119,34 @@ def successful_run(get, run_id, event, head):
 
 
 def main_status(get, commit, run_id):
-    # MST has no MFX custom commit-status publisher. Require the exact native
-    # Foundation CI jobs and independently readable GitHub check-run records.
+    # Historical receipts retain their original evidence standard; future
+    # commits must provide the new publisher AND exact native job evidence.
+    legacy = commit in LEGACY_MAIN_SHAS
+    required = REQUIRED_JOBS if legacy else REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB}
     payload = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     jobs = payload["jobs"]
-    require(payload["total_count"] == len(jobs) == len(REQUIRED_JOBS)
-            and {j["name"] for j in jobs} == REQUIRED_JOBS,
-            "CEP002_MAIN_JOB_SET")
+    require(payload["total_count"] == len(jobs) == len(required)
+            and {j["name"] for j in jobs} == required, "CEP002_MAIN_JOB_SET")
     checks = get(f"/commits/{commit}/check-runs?filter=all&per_page=100")["check_runs"]
     for job in jobs:
+        conclusion = "skipped" if job["name"] == DIAGNOSTIC_JOB else "success"
         require(positive(job.get("id")) and job.get("run_id") == run_id
                 and job.get("head_sha") == commit and job.get("status") == "completed"
-                and job.get("conclusion") == "success", "CEP002_MAIN_JOB_EVIDENCE")
+                and job.get("conclusion") == conclusion, "CEP002_MAIN_JOB_EVIDENCE")
         details = f"https://github.com/{REPO}/actions/runs/{run_id}/job/{job['id']}"
         require(any(c.get("id") == job["id"] and c.get("name") == job["name"]
                     and c.get("head_sha") == commit and c.get("status") == "completed"
-                    and c.get("conclusion") == "success"
+                    and c.get("conclusion") == conclusion
                     and c.get("app", {}).get("slug") == "github-actions"
                     and c.get("details_url") == details for c in checks),
                 "CEP002_NATIVE_MAIN_STATUS")
+    if not legacy:
+        statuses = get("/commits/" + commit + "/status")["statuses"]
+        target = f"https://github.com/{REPO}/actions/runs/{run_id}"
+        matches = [s for s in statuses if s.get("context") == STATUS_CONTEXT]
+        require(len(matches) == 1 and matches[0].get("state") == "success"
+                and matches[0].get("target_url") == target,
+                "CEP002_EXACT_MAIN_PUBLISHER_STATUS")
 
 
 def verify(get, state, records):
