@@ -41,3 +41,40 @@ and Docs evidence directly if CLI execution is unavailable; label that a connect
 Transport: fixed api.github.com HTTPS connection, GET-only, no redirects; non-200 fails closed. Source: MFX PR #293 squash d59dc71a39ed5b177581eeea8cee3f4efd40eff0. MST uses scripts/ (existing CI lint surface) and exact native Foundation CI job/check-run evidence in place of MFX's custom commit status. Ten synthetic regression methods. No CI workflow change.
 
 Historical drafts #8, #17–20, #22–25 are preserved, not silently merged or closed. As in MFX, any open PR blocks preliminary PRE-END readiness; the operator must explicitly resolve or obtain an approved governance disposition for these parked drafts. They do not prevent continuation of the active functional batch. No draft receives checkpoint credit.
+
+## Mandatory per-turn gate (owner approved 2026-11-29)
+
+Current Project Instructions require at least ten NEW eligible functional
+checkpoints in each execution turn, or all objectively remaining work if fewer
+than ten. Inherited batch progress cannot reduce this target; no maximum.
+Continue eligible work, not stop after individual PR/CI/merge/checkpoint or
+merely reaching the target. Governance-only work receives no functional credit.
+
+Before any new functional checkpoint, verify the active ledger and append a
+unique MST-CEP-002 TURN START comment with one fenced JSON object:
+batch_id, turn_id (unique operator-attested identifier), start_completed (exact
+verified preceding receipt count), remaining_scope (null normally; integer 0–9
+only for demonstrably finite total remaining functional scope), scope_ref
+(null normally; exact Handoff evidence for a finite scope). Remaining to reach
+BCG is NOT remaining functional scope. Reject reuse and unreconciled earlier
+turns; no backdated starts. Legacy receipts remain valid.
+
+Run python -m scripts.mst_cep002_batch --issue 214 --turn-id CURRENT_ID or
+equivalent foreground connector audit. completed is cumulative verified receipts;
+completed_in_turn is count minus start_completed; turn_target is normally 10.
+A finite short scope requires independent review of actual exhaustion
+(SHORT_SCOPE_REVIEW_REQUIRED), not automatic PASS or reduced BCG target.
+No current turn evidence means PRE-END NOT_MET. Historical batch-only verify
+is not permission to end a turn.
+
+Before ending re-read receipts, main, CI, Handoff, BCG, turn_gate and PRE-END
+and assess all remaining eligible work. Append a MST-CEP-002 TURN END comment
+with batch_id, turn_id, completed_in_turn, batch_completed, turn_target,
+reason (actual observed stop reason), next_checkpoint (sequential ID),
+scope_exhausted (boolean operator attestation). Counts must match chronological
+ledger evidence; end report never authorizes closure. Reconcile interrupted
+turns using real evidence before another start, without inventing a cause.
+No new receipt after an end without a new start. Chat boundary, finite scope,
+reason and Drive readback are operator attestations, not independently verified
+by software. Issue comments remain editable; no automatic execution or closure.
+No MFX, workflow, cache, provider, ruleset or background changes.
