@@ -253,7 +253,7 @@ def _manifest_meta(
         or info.get("ownedByMe") is not True
         or info.get("isAppAuthorized") is not True
         or info.get("size") != str(len(raw))
-        or info.get("md5Checksum") != md5(raw).hexdigest()
+        or info.get("md5Checksum") != md5(raw, usedforsecurity=False).hexdigest()
         or info.get("appProperties") != props or type(version) is not str
         or not re.fullmatch(r"[1-9][0-9]{0,19}", version)
     ):

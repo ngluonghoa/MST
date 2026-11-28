@@ -200,8 +200,10 @@ def _inspect_sqlite(path: Path) -> tuple[int, int, int, int, int]:
         schema_row = connection.execute("SELECT val FROM config WHERE name='schema'").fetchall()
         if len(schema_row) != 1 or schema_row[0]["val"] != "1":
             raise ValueError("Unknown fixture cache schema")
-        counts = tuple(connection.execute(
-            "SELECT COUNT(*) FROM " + table).fetchone()[0] for table in _TABLES)
+        counts = tuple(connection.execute(query).fetchone()[0] for query in (
+            "SELECT COUNT(*) FROM config", "SELECT COUNT(*) FROM fixture_bars",
+            "SELECT COUNT(*) FROM fixture_checkpoints", "SELECT COUNT(*) FROM fixture_cursor",
+            "SELECT COUNT(*) FROM fixture_lineage"))
         if any(n > _MAX_FIXTURE_ROWS for n in counts):
             raise ValueError("Fixture row quota exceeded")
         keys = [row[0] for row in connection.execute(
