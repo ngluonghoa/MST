@@ -143,7 +143,7 @@ jobs:
       - name: Inventory medium and high security findings (not yet a security pass)
         run: |
           bandit -r src scripts --severity-level medium --confidence-level medium --format json --output /tmp/mst-bandit.json --exit-zero
-          python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'], 'Bandit scan errors'; print('SECURITY_BASELINE_FINDINGS', len(d['results']))"
+          python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'], 'Bandit scan errors'; print('SECURITY_BASELINE_FINDINGS', len(d['results'])); print([(x['filename'], x['test_id'], x['issue_severity'], x['issue_confidence'], x['line_number']) for x in d['results']])"
       - name: Preserve security inventory for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -152,4 +152,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Audit declared runtime and custody dependency range
-        run: pip-audit --progress-spinner off --extra custody .
+        run: |
+          python -c "import tomllib,pathlib; p=tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']; pathlib.Path('/tmp/mst-runtime-requirements.txt').write_text('\n'.join(p['dependencies']+p['optional-dependencies']['custody'])+'\n')"
+          pip-audit --progress-spinner off --requirement /tmp/mst-runtime-requirements.txt
