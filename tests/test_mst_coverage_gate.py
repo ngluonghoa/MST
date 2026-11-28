@@ -2,18 +2,18 @@ import unittest
 from scripts.mst_coverage_gate import gate
 
 
-def fixture(lines=18575, branches=6386):
+def fixture(lines=18575, branches=6520):
     return {"meta": {"branch_coverage": True}, "totals": {
         "covered_lines": lines, "num_statements": 20007,
         "covered_branches": branches, "num_branches": 7882}}
 
 
 class CoverageGateTests(unittest.TestCase):
-    def test_measured_lower_bound(self):
+    def test_exact_measured_floor(self):
         self.assertFalse(gate(fixture())["may_release_or_trade"])
 
     def test_line_or_branch_regression_rejected(self):
-        for doc in (fixture(lines=18574), fixture(branches=6385)):
+        for doc in (fixture(lines=18574), fixture(branches=6519)):
             with self.assertRaisesRegex(ValueError, "BELOW_MEASURED_FLOOR"):
                 gate(doc)
 

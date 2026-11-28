@@ -22,7 +22,7 @@ jobs:
       - name: Install package
         run: |
           python -m pip install -e ".[custody]"
-          python -m pip install coverage==7.10.7 setuptools==80.9.0 wheel==0.45.1 build==1.2.2
+          python -m pip install coverage==7.10.7 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
       - name: Compile Python
         run: python -m compileall -q src tests
       - name: Run engineering tests
@@ -70,7 +70,7 @@ jobs:
       - name: Install package and pinned engineering tools
         run: |
           python -m pip install -e ".[custody]"
-          python -m pip install setuptools==80.9.0 ruff==0.14.6 build==1.2.2
+          python -m pip install setuptools==84.1.0 wheel==0.46.2 ruff==0.14.6 build==1.2.2
       - name: Correctness lint over ALL legacy source, tests and scripts
         run: ruff check --select E9,F821,F822,F823 src tests scripts
       - name: Lint changed engineering contract surface
@@ -163,7 +163,7 @@ jobs:
         run: |
           python -m scripts.write_build_audit_requirements /tmp/mst-build-requirements.txt
           pip-audit --progress-spinner off --requirement /tmp/mst-build-requirements.txt
-          printf '%s\n' 'setuptools==80.9.0' 'wheel==0.45.1' 'build==1.2.2' > /tmp/mst-pinned-build-tools.txt
+          printf '%s\n' 'setuptools==84.1.0' 'wheel==0.46.2' 'build==1.2.2' > /tmp/mst-pinned-build-tools.txt
           pip-audit --progress-spinner off --requirement /tmp/mst-pinned-build-tools.txt
       - name: Reject high-confidence credentials in tracked text
         run: python -m scripts.check_repo_secrets
