@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch, MagicMock
 
-from scripts.mst_cep002_batch import api, ledger, verify
+from scripts.mst_cep002_batch import api, ledger, verify, PUBLISH_JOB, DIAGNOSTIC_JOB, STATUS_CONTEXT
 
 
 def fixture(count):
@@ -29,16 +29,19 @@ def fixture(count):
                                     "commit": {"tree": {"sha": tree}}}
         data[f"/commits/{head}"] = {"sha": head, "commit": {"tree": {"sha": tree}}}
         names = ("Contract, source-boundary and wheel checks",
-                 "unittest (3.11)", "unittest (3.12)")
+                 "unittest (3.11)", "unittest (3.12)", PUBLISH_JOB, DIAGNOSTIC_JOB)
         jobs = [{"id": main_run * 10 + k, "name": name, "head_sha": merge,
-                 "run_id": main_run, "status": "completed", "conclusion": "success"}
+                 "run_id": main_run, "status": "completed",
+                 "conclusion": "skipped" if name == DIAGNOSTIC_JOB else "success"}
                 for k, name in enumerate(names)]
         data[f"/actions/runs/{main_run}/jobs?filter=latest&per_page=100"] = {
-            "total_count": 3, "jobs": jobs}
+            "total_count": 5, "jobs": jobs}
         data[f"/commits/{merge}/check-runs?filter=all&per_page=100"] = {
             "check_runs": [dict(j, app={"slug": "github-actions"},
                                 details_url=f"https://github.com/ngluonghoa/MST/actions/runs/{main_run}/job/{j['id']}")
                            for j in jobs]}
+        data[f"/commits/{merge}/status"] = {"statuses": [{"context": STATUS_CONTEXT,
+            "state": "success", "target_url": f"https://github.com/ngluonghoa/MST/actions/runs/{main_run}"}]}
         previous = merge
     data["/branches/main"] = {"commit": {"sha": previous}}
     data["/pulls?state=open&per_page=1"] = []
@@ -102,6 +105,26 @@ class TestCEP002(unittest.TestCase):
         checks[0]["details_url"] = "https://github.com/ngluonghoa/MST/actions/runs/999/job/20000"
         with self.assertRaises(ValueError):
             verify(data.__getitem__, state, state["records"])
+
+    def test_new_publisher_exact_target_required(self):
+        state, data = fixture(1)
+        merge = state["records"][0]["merge"]
+        status = data[f"/commits/{merge}/status"]["statuses"][0]
+        status["target_url"] = "https://github.com/ngluonghoa/MST/actions/runs/999"
+        with self.assertRaisesRegex(ValueError, "CEP002_EXACT_MAIN_PUBLISHER_STATUS"):
+            verify(data.__getitem__, state, state["records"])
+
+    def test_historical_receipt_keeps_three_job_evidence_only_for_pinned_sha(self):
+        state, data = fixture(1)
+        merge = state["records"][0]["merge"]
+        jobdoc = data["/actions/runs/2000/jobs?filter=latest&per_page=100"]
+        jobdoc["jobs"] = jobdoc["jobs"][:3]
+        jobdoc["total_count"] = 3
+        del data[f"/commits/{merge}/status"]
+        with self.assertRaisesRegex(ValueError, "CEP002_MAIN_JOB_SET"):
+            verify(data.__getitem__, state, state["records"])
+        with patch("scripts.mst_cep002_batch.LEGACY_MAIN_SHAS", frozenset((merge,))):
+            self.assertEqual(verify(data.__getitem__, state, state["records"])["completed"], 1)
 
     def test_open_pr_blocks_pre_end(self):
         state, data = fixture(10)
