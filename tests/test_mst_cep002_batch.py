@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch, MagicMock
 
-from scripts.mst_cep002_batch import api, ledger, verify, PUBLISH_JOB, DIAGNOSTIC_JOB, STATUS_CONTEXT
+from scripts.mst_cep002_batch import api, ledger, verify, main_status, PUBLISH_JOB, DIAGNOSTIC_JOB, STATUS_CONTEXT
 
 
 def fixture(count):
@@ -36,7 +36,7 @@ def fixture(count):
                 for k, name in enumerate(names)]
         data[f"/actions/runs/{main_run}/jobs?filter=latest&per_page=100"] = {
             "total_count": 5, "jobs": jobs}
-        data[f"/commits/{merge}/check-runs?filter=all&per_page=100"] = {
+        data[f"/commits/{merge}/check-runs?filter=all&per_page=100&page=1"] = {
             "check_runs": [dict(j, app={"slug": "github-actions"},
                                 details_url=f"https://github.com/ngluonghoa/MST/actions/runs/{main_run}/job/{j['id']}")
                            for j in jobs]}
@@ -88,7 +88,7 @@ class TestCEP002(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(data.__getitem__, state, state["records"])
         state, data = fixture(1)
-        data["/commits/"+merge+"/check-runs?filter=all&per_page=100"]["check_runs"] = []
+        data["/commits/"+merge+"/check-runs?filter=all&per_page=100&page=1"]["check_runs"] = []
         with self.assertRaises(ValueError):
             verify(data.__getitem__, state, state["records"])
 
@@ -101,10 +101,70 @@ class TestCEP002(unittest.TestCase):
                 verify(data.__getitem__, state, state["records"])
         state, data = fixture(1)
         merge = state["records"][0]["merge"]
-        checks = data[f"/commits/{merge}/check-runs?filter=all&per_page=100"]["check_runs"]
+        checks = data[f"/commits/{merge}/check-runs?filter=all&per_page=100&page=1"]["check_runs"]
         checks[0]["details_url"] = "https://github.com/ngluonghoa/MST/actions/runs/999/job/20000"
         with self.assertRaises(ValueError):
             verify(data.__getitem__, state, state["records"])
+
+
+    def test_duplicate_job_id_rejected(self):
+        state, data = fixture(1)
+        jobs = data["/actions/runs/2000/jobs?filter=latest&per_page=100"]["jobs"]
+        jobs[1]["id"] = jobs[0]["id"]
+        with self.assertRaisesRegex(ValueError, "CEP002_MAIN_JOB_EVIDENCE"):
+            verify(data.__getitem__, state, state["records"])
+
+    def test_native_checks_paginate_and_ignore_other_workflows(self):
+        for legacy in (False, True):
+            state, data = fixture(1)
+            merge = state["records"][0]["merge"]
+            root = f"/commits/{merge}/check-runs?filter=all&per_page=100&page="
+            checks = data[root+"1"]["check_runs"]
+            if legacy:
+                jobs = data["/actions/runs/2000/jobs?filter=latest&per_page=100"]
+                jobs["jobs"] = jobs["jobs"][:3]
+                jobs["total_count"] = 3
+                checks = checks[:3]
+                del data[f"/commits/{merge}/status"]
+            data[root+"1"] = {"check_runs": [{"id": i+1} for i in range(99)] + checks[:1]}
+            data[root+"2"] = {"check_runs": checks[1:]}
+            with self.subTest(legacy=legacy), patch(
+                    "scripts.mst_cep002_batch.LEGACY_MAIN_SHAS",
+                    frozenset((merge,)) if legacy else frozenset()):
+                self.assertEqual(verify(data.__getitem__, state, state["records"])["completed"], 1)
+
+    def test_duplicate_matching_native_check_across_pages_rejected(self):
+        state, data = fixture(1)
+        merge = state["records"][0]["merge"]
+        root = f"/commits/{merge}/check-runs?filter=all&per_page=100&page="
+        checks = data[root+"1"]["check_runs"]
+        data[root+"1"] = {"check_runs": [{"id": i+1} for i in range(99)] + checks[:1]}
+        data[root+"2"] = {"check_runs": checks}
+        with self.assertRaisesRegex(ValueError, "CEP002_DUPLICATE_NATIVE_CHECK"):
+            verify(data.__getitem__, state, state["records"])
+
+    def test_native_check_page_shape_rejected(self):
+        for invalid in (None, {}, [{"id": i+1} for i in range(101)]):
+            state, data = fixture(1)
+            merge = state["records"][0]["merge"]
+            data[f"/commits/{merge}/check-runs?filter=all&per_page=100&page=1"]["check_runs"] = invalid
+            with self.subTest(invalid_type=type(invalid)), self.assertRaisesRegex(
+                    ValueError, "CEP002_NATIVE_CHECK_PAGE"):
+                verify(data.__getitem__, state, state["records"])
+
+    def test_native_check_search_bounded_and_fails_closed(self):
+        state, data = fixture(1)
+        merge = state["records"][0]["merge"]
+        prefix = f"/commits/{merge}/check-runs?filter=all&per_page=100&page="
+        pages = []
+        def get(path):
+            if path.startswith(prefix):
+                pages.append(int(path[len(prefix):]))
+                return {"check_runs": [{"id": i+1} for i in range(100)]}
+            return data[path]
+        with self.assertRaisesRegex(ValueError, "CEP002_NATIVE_MAIN_STATUS"):
+            main_status(get, merge, 2000)
+        self.assertEqual(pages, list(range(1, 101)))
 
     def test_new_publisher_exact_target_required(self):
         state, data = fixture(1)
