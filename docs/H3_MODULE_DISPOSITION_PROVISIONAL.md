@@ -46,7 +46,7 @@ these require separate consumer, migration and rollback evidence.
 | c2_session_probe_readiness | source_adapter_and_quality | 285 | 40 | 56 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | c2_source_capability_audit | source_adapter_and_quality | 371 | 47 | 76 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | cache_fetch_planner | cache_and_persistence | 150 | 30 | 77 | 3 | IMPROVE | HIGH_BRANCH_SCORE |
-| cache_snapshot_bundle | cache_and_persistence | 357 | 24 | 61 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
+| cache_snapshot_bundle | cache_and_persistence | 359 | 24 | 61 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | cache_swap_preview | domain_and_reference | 133 | 16 | 47 | 0 | KEEP | none |
 | causal | domain_and_reference | 22 | 4 | 7 | 1 | KEEP | none |
 | causal_compression_approach403 | domain_and_reference | 110 | 10 | 19 | 2 | KEEP | none |

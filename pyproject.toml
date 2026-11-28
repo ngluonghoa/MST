@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-custody = ["cryptography>=43,<50"]
+custody = ["cryptography>=50,<51"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

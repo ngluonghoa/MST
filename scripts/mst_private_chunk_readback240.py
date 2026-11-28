@@ -286,7 +286,7 @@ def _file_metadata(
         or info.get("ownedByMe") is not True
         or info.get("isAppAuthorized") is not True
         or info.get("size") != str(len(payload))
-        or info.get("md5Checksum") != md5(payload).hexdigest()
+        or info.get("md5Checksum") != md5(payload, usedforsecurity=False).hexdigest()
         or props != expected_props or type(version) is not str
         or not re.fullmatch(r"[1-9][0-9]{0,19}", version)):
         raise ChunkDenied("MST_240_CHUNK_METADATA_NOT_PRIVATE_OR_INTACT")

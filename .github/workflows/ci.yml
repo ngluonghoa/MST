@@ -140,7 +140,7 @@ jobs:
         run: python -m scripts.check_cross_python_artifacts .ci-cross-python/py311 .ci-cross-python/py312
       - name: Install pinned security inventory tools
         run: python -m pip install bandit==1.9.4 pip-audit==2.10.1
-      - name: Inventory medium and high security findings (not yet a security pass)
+      - name: Audit medium and high security findings (fail closed)
         run: |
           bandit -r src scripts --severity-level medium --confidence-level medium --format json --output /tmp/mst-bandit.json --exit-zero
           python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'], 'Bandit scan errors'; print('SECURITY_BASELINE_FINDINGS', len(d['results'])); print([(x['filename'], x['test_id'], x['issue_severity'], x['issue_confidence'], x['line_number']) for x in d['results']])"
@@ -151,6 +151,8 @@ jobs:
           path: /tmp/mst-bandit.json
           if-no-files-found: error
           retention-days: 14
+      - name: Require zero medium/high findings and no scan errors
+        run: python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'] and not d['results'], 'Security scan not clean'"
       - name: Audit declared runtime and custody dependency range
         run: |
           python -c "import tomllib,pathlib; p=tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']; pathlib.Path('/tmp/mst-runtime-requirements.txt').write_text('\n'.join(p['dependencies']+p['optional-dependencies']['custody'])+'\n')"
