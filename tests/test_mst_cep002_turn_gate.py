@@ -1,6 +1,7 @@
 """Synthetic per-turn ledger regressions; no live writes."""
 import json
 import unittest
+from unittest.mock import patch
 from scripts.mst_cep002_batch import ledger_snapshot, turn_review, verify
 from test_mst_cep002_batch import fixture
 
@@ -37,7 +38,9 @@ def scenario(count, marker=None, tail=()):
 
 
 def result(data, identity="turn-one"):
-    state, records, turns = ledger_snapshot(data.__getitem__, 214)
+    legacy = tuple((r["checkpoint"], r["pr"], r["merge"]) for r in fixture(4)[0]["records"])
+    with patch("scripts.mst_cep002_batch.TURN_LEGACY_RECEIPTS", {"test": legacy}):
+        state, records, turns = ledger_snapshot(data.__getitem__, 214)
     return turn_review(verify(data.__getitem__, state, records), turns, identity)
 
 
@@ -112,3 +115,24 @@ class TurnGateTests(unittest.TestCase):
         data["/pulls?state=open&per_page=1"] = [{"number": 8, "draft": True}]
         r = result(data)
         self.assertEqual((r["bcg"], r["turn_gate"], r["pre_end"]), ("PASS", "PASS", "NOT_MET"))
+
+    def test_new_unregistered_receipt_cannot_extend_migration_prefix(self):
+        data = scenario(5)
+        data["/issues/214/comments?per_page=100&page=1"].pop(0)
+        data["/issues/214"]["comments"] -= 1
+        with self.assertRaisesRegex(ValueError, "UNREGISTERED_RECEIPT"):
+            result(data)
+
+    def test_legacy_prefix_identity_cannot_change(self):
+        data = scenario(4)
+        issue = data["/issues/214"]
+        issue["body"] = issue["body"].replace('"pr": 100', '"pr": 999')
+        with self.assertRaisesRegex(ValueError, "UNREGISTERED_RECEIPT"):
+            result(data)
+
+    def test_short_scope_after_numeric_bcg_requires_independent_review(self):
+        r = result(scenario(10, start(scope=6, ref="Handoff objectively finite scope")))
+        self.assertEqual((r["bcg"], r["turn_gate"], r["pre_end"]),
+                         ("PASS", "SHORT_SCOPE_REVIEW_REQUIRED", "REVIEW_REQUIRED"))
+        self.assertEqual(r["directive"], "REVIEW_SHORT_SCOPE_AND_PRE_END")
+        self.assertFalse(r["may_close_automatically"])

@@ -78,3 +78,5 @@ No new receipt after an end without a new start. Chat boundary, finite scope,
 reason and Drive readback are operator attestations, not independently verified
 by software. Issue comments remain editable; no automatic execution or closure.
 No MFX, workflow, cache, provider, ruleset or background changes.
+
+Migration boundary is pinned to the four previously verified §508–511 receipt identities in MST-508-001. No additional pre-registration receipt is accepted, including for new batches; existing legacy receipt evidence is still fully revalidated. A documented short-scope exception can only lead to independent scope and PRE-END review when BCG and the original gates are also met; never an automatic PASS or closure.

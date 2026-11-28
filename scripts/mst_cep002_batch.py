@@ -73,13 +73,30 @@ def fenced_json(body):
 TURN_START = "MST-CEP-002 TURN START\n"
 TURN_END = "MST-CEP-002 TURN END\n"
 TURN_MINIMUM = 10
+# Migration boundary: only the four verified historical receipts may predate
+# turn registration. Newly created batches have no pre-registration credit.
+TURN_LEGACY_RECEIPTS = {"MST-508-001": (
+    (508, 210, "dcb56917e083b179d17c9579a985fac35fe01b22"),
+    (509, 211, "9cb256ad18ae4b81d96d5a94d5deb9aafefac806"),
+    (510, 212, "e0dd5b89354ebe6cd97335c3977bb15ef3fac332"),
+    (511, 213, "00a1f360daab71e82b748faa48d4e6d75d02f5b9"),
+)}
 TURN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
 START_FIELDS = {"batch_id", "turn_id", "start_completed", "remaining_scope", "scope_ref"}
 END_FIELDS = {"batch_id", "turn_id", "completed_in_turn", "batch_completed",
               "turn_target", "reason", "next_checkpoint", "scope_exhausted"}
 
 
+def legacy_turn_prefix(state, records, complete=False):
+    allowed = TURN_LEGACY_RECEIPTS.get(state["batch_id"], ())
+    actual = tuple((r["checkpoint"], r["pr"], r["merge"]) for r in records)
+    require(len(actual) <= len(allowed) and actual == allowed[:len(actual)]
+            and (not complete or actual == allowed), "CEP002_UNREGISTERED_RECEIPT")
+
+
 def turn_start(payload, state, records, turns):
+    if not turns:
+        legacy_turn_prefix(state, records, complete=True)
     require(isinstance(payload, dict) and set(payload) == START_FIELDS
             and payload["batch_id"] == state["batch_id"], "CEP002_TURN_START_FIELDS")
     identity = payload["turn_id"]
@@ -137,13 +154,15 @@ def turn_review(batch, turns, identity):
     gate = ("PASS" if count >= TURN_MINIMUM else
             "SHORT_SCOPE_REVIEW_REQUIRED" if start["remaining_scope"] is not None
             and count >= target else "NOT_MET")
-    ready = gate == "PASS" and batch["pre_end"] == "REVIEW_REQUIRED" and end is None
+    ready = (gate in ("PASS", "SHORT_SCOPE_REVIEW_REQUIRED")
+             and batch["pre_end"] == "REVIEW_REQUIRED" and end is None)
     result.update(turn_id=identity, turn_start_completed=start["start_completed"],
                   completed_in_turn=count, turn_target=target, turn_gate=gate,
                   remaining_in_turn=max(0, target-count), turn_closed=end is not None,
                   scope_ref=start["scope_ref"], end_report=end,
                   pre_end="REVIEW_REQUIRED" if ready else "NOT_MET",
-                  directive=("REVIEW_PRE_END" if ready else
+                  directive=(("REVIEW_SHORT_SCOPE_AND_PRE_END" if gate == "SHORT_SCOPE_REVIEW_REQUIRED"
+                              else "REVIEW_PRE_END") if ready else
                              "HISTORICAL_TURN_ONLY" if end is not None else
                              "CONTINUE_OR_REPORT_REAL_BLOCKER"),
                   turn_boundary="OPERATOR_ATTESTED_NOT_CHAT_PLATFORM_VERIFIED")
@@ -165,6 +184,7 @@ def ledger_snapshot(get, issue_number):
             "CEP002_TARGET_OR_ANCHOR")
     require(isinstance(state.get("records"), list), "CEP002_RECORDS")
     records = list(state["records"])
+    legacy_turn_prefix(state, records)
     turns = {}
     page = 1
     while True:
@@ -185,6 +205,8 @@ def ledger_snapshot(get, issue_number):
             require(isinstance(payload, dict) and payload.get("batch_id") == state["batch_id"]
                     and set(payload) == {"batch_id", "record"}, "CEP002_RECEIPT_BATCH")
             records.append(payload["record"])
+            if not turns:
+                legacy_turn_prefix(state, records)
         if len(comments) < 100:
             break
         page += 1
@@ -194,6 +216,8 @@ def ledger_snapshot(get, issue_number):
     require(again["body"] == issue["body"] and again["state"] == issue["state"]
             and again["comments"] == issue["comments"]
             and again["updated_at"] == issue["updated_at"], "CEP002_LEDGER_CHANGED")
+    if not turns:
+        legacy_turn_prefix(state, records, complete=True)
     return state, records, turns
 
 
