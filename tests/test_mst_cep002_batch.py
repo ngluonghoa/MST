@@ -141,7 +141,10 @@ class TestCEP002(unittest.TestCase):
         payload = {"batch_id": state["batch_id"], "record": record}
         comments = [{"body": "MST-CEP-002 RECEIPT\n```json\n"+json.dumps(payload)+"\n```"}]
         data = {"/issues/214": issue, "/issues/214/comments?per_page=100&page=1": comments}
-        actual, records = ledger(data.__getitem__, 214)
+        legacy = tuple((r["checkpoint"], r["pr"], r["merge"])
+                       for r in state["records"] + [record])
+        with patch("scripts.mst_cep002_batch.TURN_LEGACY_RECEIPTS", {"test": legacy}):
+            actual, records = ledger(data.__getitem__, 214)
         self.assertEqual(actual["target"], 10)
         self.assertEqual(len(records), 2)
         state["target"] = 9
