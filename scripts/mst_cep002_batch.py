@@ -237,31 +237,49 @@ def successful_run(get, run_id, event, head):
 
 
 def main_status(get, commit, run_id):
-    # Historical receipts retain their original evidence standard; future
-    # commits must provide the new publisher AND exact native job evidence.
+    """Bind the full main-push job set to native GitHub Actions evidence."""
+    # Historical main SHAs retain their accepted three-job evidence format.
     legacy = commit in LEGACY_MAIN_SHAS
     required = REQUIRED_JOBS if legacy else REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB}
     payload = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     jobs = payload["jobs"]
     require(payload["total_count"] == len(jobs) == len(required)
             and {j["name"] for j in jobs} == required, "CEP002_MAIN_JOB_SET")
-    checks = get(f"/commits/{commit}/check-runs?filter=all&per_page=100")["check_runs"]
+    ids = set()
     for job in jobs:
-        conclusion = "skipped" if job["name"] == DIAGNOSTIC_JOB else "success"
-        require(positive(job.get("id")) and job.get("run_id") == run_id
-                and job.get("head_sha") == commit and job.get("status") == "completed"
-                and job.get("conclusion") == conclusion, "CEP002_MAIN_JOB_EVIDENCE")
-        details = f"https://github.com/{REPO}/actions/runs/{run_id}/job/{job['id']}"
-        require(any(c.get("id") == job["id"] and c.get("name") == job["name"]
-                    and c.get("head_sha") == commit and c.get("status") == "completed"
-                    and c.get("conclusion") == conclusion
-                    and c.get("app", {}).get("slug") == "github-actions"
-                    and c.get("details_url") == details for c in checks),
-                "CEP002_NATIVE_MAIN_STATUS")
+        expected = "skipped" if job["name"] == DIAGNOSTIC_JOB else "success"
+        require(positive(job.get("id")) and job["id"] not in ids
+                and job.get("run_id") == run_id and job.get("head_sha") == commit
+                and job.get("status") == "completed" and job.get("conclusion") == expected,
+                "CEP002_MAIN_JOB_EVIDENCE")
+        ids.add(job["id"])
+    # Other workflows (including scheduled cache writers) may share the SHA.
+    # Only exact job IDs from the selected CI run count. Bound pagination and
+    # fail closed when the matching native checks cannot be found.
+    matched = {}
+    for page in range(1, 101):
+        doc = get(f"/commits/{commit}/check-runs?filter=all&per_page=100&page={page}")
+        checks = doc["check_runs"]
+        require(isinstance(checks, list) and len(checks) <= 100,
+                "CEP002_NATIVE_CHECK_PAGE")
+        for check in checks:
+            if check.get("id") in ids:
+                require(check["id"] not in matched, "CEP002_DUPLICATE_NATIVE_CHECK")
+                matched[check["id"]] = check
+        if len(matched) == len(ids) or len(checks) < 100:
+            break
+    for job in jobs:
+        check = matched.get(job["id"], {})
+        target = f"https://github.com/{REPO}/actions/runs/{run_id}/job/{job['id']}"
+        require(check.get("name") == job["name"] and check.get("head_sha") == commit
+                and check.get("status") == "completed"
+                and check.get("conclusion") == job["conclusion"]
+                and check.get("app", {}).get("slug") == "github-actions"
+                and check.get("details_url") == target, "CEP002_NATIVE_MAIN_STATUS")
     if not legacy:
         statuses = get("/commits/" + commit + "/status")["statuses"]
-        target = f"https://github.com/{REPO}/actions/runs/{run_id}"
         matches = [s for s in statuses if s.get("context") == STATUS_CONTEXT]
+        target = f"https://github.com/{REPO}/actions/runs/{run_id}"
         require(len(matches) == 1 and matches[0].get("state") == "success"
                 and matches[0].get("target_url") == target,
                 "CEP002_EXACT_MAIN_PUBLISHER_STATUS")
