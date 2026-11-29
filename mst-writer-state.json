@@ -4,10 +4,10 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": "mst33-538-transition-draft-tree",
-  "operation": "commit",
-  "pending_digest": "9279509d14c487e0bbdc8cc852a41bb51e99fbefa5c20a0151db6b9f235f8c02",
-  "last_operation": "mst33-531-merge",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-538-transition-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -82,8 +82,9 @@
     "mst33-535-liquidity-draft-tree",
     "mst33-536-portfolio-draft-tree",
     "mst33-537-strict-draft-tree",
-    "mst33-531-merge"
+    "mst33-531-merge",
+    "mst33-538-transition-draft-tree"
   ],
-  "sequence": 160,
-  "evidence": "begin"
+  "sequence": 161,
+  "evidence": "draft tree 36bec218cacff7a7000a48063dd444e8f3888692 four paths exact readback, no credit"
 }
