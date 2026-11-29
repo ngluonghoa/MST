@@ -3,7 +3,7 @@
   "batch": "MST-508-001",
   "epoch": 7,
   "owner": "MST33-20261129-2309",
-  "deadline": 1795972222,
+  "deadline": 1795974625,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -85,6 +85,6 @@
     "mst33-531-merge",
     "mst33-538-transition-draft-tree"
   ],
-  "sequence": 161,
-  "evidence": "draft tree 36bec218cacff7a7000a48063dd444e8f3888692 four paths exact readback, no credit"
+  "sequence": 162,
+  "evidence": "renew active foreground writer; no outstanding destination reservation"
 }
