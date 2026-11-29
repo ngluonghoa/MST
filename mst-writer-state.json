@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "cp525-tree",
+  "operation": "commit",
+  "pending_digest": "4b6fb5b50a44e989b0b5bed7365d79513db0fdeca2f1533023a9c2ea380164a1",
   "last_operation": "functional-525-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
@@ -17,6 +17,6 @@
     "governance-234-handoff",
     "functional-525-turn-start"
   ],
-  "sequence": 16,
-  "evidence": "verified functional TURN START 7253841196"
+  "sequence": 17,
+  "evidence": "begin"
 }
