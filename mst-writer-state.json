@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795974625,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-531-handoff",
+  "operation": "handoff",
+  "pending_digest": "9bea125a02e49fbeaf351d0226be8b5e6dbf180b3e013ec493d32f1c9cf9692d",
   "last_operation": "mst33-539-pullback-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -86,6 +86,6 @@
     "mst33-538-transition-draft-tree",
     "mst33-539-pullback-draft-tree"
   ],
-  "sequence": 164,
-  "evidence": "draft tree 1d0193b72fc179e684e44a36b39598258c307d34 four paths exact readback, no credit"
+  "sequence": 165,
+  "evidence": "begin"
 }
