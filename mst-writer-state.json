@@ -4,9 +4,9 @@
   "epoch": 4,
   "owner": "MST33-20261129-functional-526",
   "deadline": 1795951492,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-526-merge",
+  "operation": "merge",
+  "pending_digest": "7f272aded32528a1515c3de1dc4bbf7c6e0cf26fd8560b381b2eb2662489fa3e",
   "last_operation": "mst33-526-pr",
   "used_operations": [
     "reconcile-524-handoff",
@@ -31,6 +31,6 @@
     "mst33-526-branch",
     "mst33-526-pr"
   ],
-  "sequence": 46,
-  "evidence": "verified PR #236 43a6b9e393a79865413c059a200279cb7450c67a"
+  "sequence": 47,
+  "evidence": "begin"
 }
