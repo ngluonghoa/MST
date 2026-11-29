@@ -4,10 +4,10 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": "mst33-532-entry-draft-tree",
-  "operation": "commit",
-  "pending_digest": "65577101bd0cc6d34df059be29d2acda94ceea4f6d7ee9e0e70ef4d94e29f9a5",
-  "last_operation": "mst33-530-squash",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-532-entry-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -70,8 +70,9 @@
     "mst33-530-type-fix-commit",
     "mst33-530-type-fix-branch",
     "mst33-531-risk-draft-tree",
-    "mst33-530-squash"
+    "mst33-530-squash",
+    "mst33-532-entry-draft-tree"
   ],
-  "sequence": 136,
-  "evidence": "begin"
+  "sequence": 137,
+  "evidence": "verified exact §532 four-path draft tree b040f1c6df3eb790c4bdc33e5edf1f78ec7843c2 atop §531 draft; no branch or PR yet"
 }
