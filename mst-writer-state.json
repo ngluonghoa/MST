@@ -4,10 +4,10 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": "cp525-squash",
-  "operation": "merge",
-  "pending_digest": "90271de69657ec824d45577742a2d17b217e5df831b7c19daa917acb19a3ab7c",
-  "last_operation": "cp525-h3-order-fix",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "cp525-squash",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -20,8 +20,9 @@
     "cp525-commit",
     "cp525-branch",
     "cp525-pr",
-    "cp525-h3-order-fix"
+    "cp525-h3-order-fix",
+    "cp525-squash"
   ],
-  "sequence": 27,
-  "evidence": "begin"
+  "sequence": 28,
+  "evidence": "§525 squash exact tree/parent/main readback 1452354a3b405a9080bada6d8f33939660111b06"
 }
