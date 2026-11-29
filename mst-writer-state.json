@@ -4,18 +4,19 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": "functional-525-turn-start",
-  "operation": "turn_start",
-  "pending_digest": "186b6642f62f520a093b2dd8bcf9698382a28ba3dca7bf0493261d247c285d44",
-  "last_operation": "governance-234-handoff",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "functional-525-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
     "reconcile-legacy-turn-end",
     "governance-234-ready",
     "governance-234-squash",
-    "governance-234-handoff"
+    "governance-234-handoff",
+    "functional-525-turn-start"
   ],
-  "sequence": 15,
-  "evidence": "begin"
+  "sequence": 16,
+  "evidence": "verified functional TURN START 7253841196"
 }
