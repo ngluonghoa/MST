@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-533-session-draft-tree",
+  "operation": "commit",
+  "pending_digest": "1380fd00af9d83c567a22c01e314020267da128cff4220aea37898ac9feb5d92",
   "last_operation": "mst33-532-entry-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -73,6 +73,6 @@
     "mst33-530-squash",
     "mst33-532-entry-draft-tree"
   ],
-  "sequence": 137,
-  "evidence": "verified exact §532 four-path draft tree b040f1c6df3eb790c4bdc33e5edf1f78ec7843c2 atop §531 draft; no branch or PR yet"
+  "sequence": 138,
+  "evidence": "begin"
 }
