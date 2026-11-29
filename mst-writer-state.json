@@ -4,10 +4,10 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795963902,
-  "pending": "mst33-530-tree",
-  "operation": "tree",
-  "pending_digest": "5818d51c457bc83f3eda41865d29ae6d32b7409dd25cf83ce462eb2aaab555d8",
-  "last_operation": "mst33-529-receipt",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-530-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -59,8 +59,9 @@
     "mst33-529-pr",
     "mst33-529-merge",
     "mst33-529-handoff",
-    "mst33-529-receipt"
+    "mst33-529-receipt",
+    "mst33-530-tree"
   ],
-  "sequence": 112,
-  "evidence": "begin"
+  "sequence": 113,
+  "evidence": "verified exact five-file tree 5c4a41fea0233d67af41c65c51965069cd76f97c"
 }
