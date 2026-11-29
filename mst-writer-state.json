@@ -1,14 +1,14 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 1,
-  "owner": "MST32-legacy-migration-hold",
-  "deadline": 1,
+  "epoch": 2,
+  "owner": "MST32-reconcile-524",
+  "deadline": 1795947716,
   "pending": null,
   "operation": null,
   "pending_digest": null,
   "last_operation": null,
   "used_operations": [],
-  "sequence": 0,
-  "evidence": "MIGRATION_HOLD; owner approved cooperative mode; legacy turn MST32-20261129-continue-519 not confirmed stopped; §524 merged but receipt pending; do not acquire or recover without independent quiescence and reconciliation."
+  "sequence": 1,
+  "evidence": "LEGACY_QUIESCENCE: owner explicitly confirmed MST32 cũ đã dừng | RECONCILIATION_REQUIRED: §524 exact branch/PR/main CI and squash verified; ledger 16; Handoff §523"
 }
