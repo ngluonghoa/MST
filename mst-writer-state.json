@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 5,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 6,
+  "owner": "MST33-20261129-2013",
+  "deadline": 1795961682,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -48,6 +48,6 @@
     "mst33-528-commit",
     "mst33-528-branch"
   ],
-  "sequence": 83,
-  "evidence": "QUIESCENCE: preceding MST33 assistant terminal response explicitly ended execution without background work; subsequent user continue request. | RECONCILED: no pending mutation, main §527, §528 exact branch commit and branch CI PASS, Handoff and 20 receipts verified; old turn open, no §528 PR or receipt."
+  "sequence": 84,
+  "evidence": "acquire epoch 6 for old TURN END reconciliation then §528 onwards"
 }
