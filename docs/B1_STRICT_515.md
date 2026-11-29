@@ -1,0 +1,2 @@
+# §515 — strict B1 candidate evidence chain
+Four exact source phases with ordered prefix, explicit absent-phase results, exact route scope and mandatory R0 bottom/market, RC support, RE variant, RF geometry/volume/market, major W1 if selected, risk/entry/later raw D1 band/settlement/liquidity/same-size portfolio. No candidate completeness implies production authority. Preserve old modes and partial evidence, no approval or actual trade.
