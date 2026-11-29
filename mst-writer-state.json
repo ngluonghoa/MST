@@ -4,11 +4,11 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "reconcile-524-handoff",
+  "operation": "handoff",
+  "pending_digest": "d756382163a4bfab8fbcd1c0940609b65bfc75ba8cc69177f3d4d935de6d3ce4",
   "last_operation": null,
   "used_operations": [],
-  "sequence": 1,
-  "evidence": "LEGACY_QUIESCENCE: owner explicitly confirmed MST32 cũ đã dừng | RECONCILIATION_REQUIRED: §524 exact branch/PR/main CI and squash verified; ledger 16; Handoff §523"
+  "sequence": 2,
+  "evidence": "begin"
 }
