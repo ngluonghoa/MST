@@ -4,10 +4,10 @@
   "epoch": 4,
   "owner": "MST33-20261129-functional-526",
   "deadline": 1795951492,
-  "pending": "mst33-526-handoff",
-  "operation": "handoff",
-  "pending_digest": "42eeac33570c5379755a07f69ea256169ca8c404b19501560eb6878af8ae25f7",
-  "last_operation": "mst33-526-merge",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-526-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -30,8 +30,9 @@
     "mst33-526-commit",
     "mst33-526-branch",
     "mst33-526-pr",
-    "mst33-526-merge"
+    "mst33-526-merge",
+    "mst33-526-handoff"
   ],
-  "sequence": 49,
-  "evidence": "begin"
+  "sequence": 50,
+  "evidence": "§526 insertion observed once; original §525 final period displaced to §526 end; punctuation repair required before receipt; revision AHj4eMSGJ67kk9QdhDstOLhMnF07Wxj7mlhlusxoQf71KPGPe6waIL-jqnC3FN-M99EgWowbXsuGoMzM88FPo-qkNlMKbqDwaGfdF08CdZBQ"
 }
