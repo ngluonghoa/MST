@@ -1,0 +1,3 @@
+# §528 B3 false breakdown / reclaim candidate
+
+Source §§15.3/24.4. Explicit B3/E_FALSE_BREAK only; use the context's declared M15 or H1 diagnostic timeframe (not a production timeframe policy). Require ordered, locally eligible supplied bars known before the next bar, first closed breach then first closed reclaim strictly within the original range, exact event ID/revision/verified time and expiry, and unchanged causal D1 range at breach and reclaim. Explicit candidate epsilon uses the frozen §527 range ATR; absent epsilon remains distance-only. No inferred BOS_UP, calibration, signal, order or release authority.
