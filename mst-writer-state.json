@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 3,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 4,
+  "owner": "MST33-20261129-functional-526",
+  "deadline": 1795951492,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -26,6 +26,6 @@
     "cp525-receipt",
     "functional-525-turn-end"
   ],
-  "sequence": 35,
-  "evidence": "Foreground TURN END 7254087639 verified; §525 receipt 7254061946, batch 18, next §526; no pending mutation; writer released."
+  "sequence": 36,
+  "evidence": "acquire; inherited 18 receipts verified, §525 complete and prior TURN END reconciled"
 }
