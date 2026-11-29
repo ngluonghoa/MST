@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "cp525-handoff",
+  "operation": "handoff",
+  "pending_digest": "ba13b67fcdbc829499ebc20de52ceaa3647fe90145279525215a0b8a0f9bd53f",
   "last_operation": "cp525-squash",
   "used_operations": [
     "reconcile-524-handoff",
@@ -23,6 +23,6 @@
     "cp525-h3-order-fix",
     "cp525-squash"
   ],
-  "sequence": 28,
-  "evidence": "§525 squash exact tree/parent/main readback 1452354a3b405a9080bada6d8f33939660111b06"
+  "sequence": 29,
+  "evidence": "begin"
 }
