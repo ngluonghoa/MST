@@ -4,9 +4,9 @@
   "epoch": 4,
   "owner": "MST33-20261129-functional-526",
   "deadline": 1795951492,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-527-tree",
+  "operation": "commit",
+  "pending_digest": "a1dea3403e209d2444e4d80a7ee345865da43e8bfff08c2007f648df39d5cad7",
   "last_operation": "mst33-526-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -35,6 +35,6 @@
     "mst33-526-handoff-punctuation",
     "mst33-526-receipt"
   ],
-  "sequence": 54,
-  "evidence": "verified §526 receipt 7254683189"
+  "sequence": 55,
+  "evidence": "begin"
 }
