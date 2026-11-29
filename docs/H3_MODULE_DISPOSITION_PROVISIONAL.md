@@ -30,8 +30,8 @@ these require separate consumer, migration and rollback evidence.
 | b2_early518 | domain_and_reference | 104 | 10 | 23 | 2 | KEEP | none |
 | b2_entry521 | domain_and_reference | 88 | 15 | 18 | 2 | KEEP | none |
 | b2_liquidity524 | domain_and_reference | 63 | 5 | 10 | 2 | KEEP | none |
-| b2_pullback517 | domain_and_reference | 111 | 11 | 17 | 2 | KEEP | none |
 | b2_portfolio525 | domain_and_reference | 87 | 7 | 17 | 1 | KEEP | none |
+| b2_pullback517 | domain_and_reference | 111 | 11 | 17 | 2 | KEEP | none |
 | b2_risk520 | domain_and_reference | 153 | 12 | 20 | 4 | KEEP | none |
 | b2_session522 | domain_and_reference | 116 | 9 | 16 | 3 | KEEP | none |
 | b2_settlement523 | domain_and_reference | 54 | 5 | 10 | 3 | KEEP | none |
