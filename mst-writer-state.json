@@ -4,9 +4,9 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795961682,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-528-receipt",
+  "operation": "receipt",
+  "pending_digest": "af9d66311a94141c80458239e2a642034c691df8e7a6c6e9d638b487c8df7ae3",
   "last_operation": "mst33-528-handoff",
   "used_operations": [
     "reconcile-524-handoff",
@@ -53,6 +53,6 @@
     "mst33-528-merge",
     "mst33-528-handoff"
   ],
-  "sequence": 94,
-  "evidence": "verified §528 Handoff exact readback AHj4eMRgN4qCovNVdz-8OFJokii0cGQCyWz6qCuKtBU02nnm0CoZ7CLTsTSp9PcP9hl8RiMkpunPZpcWA0q31pd3czsZ5wF64MYZwmXqAMHH"
+  "sequence": 95,
+  "evidence": "begin"
 }
