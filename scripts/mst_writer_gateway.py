@@ -6,7 +6,7 @@ class MutationGateway:
     def __init__(self, controller: Controller):
         self.controller = controller
 
-    def execute(self, fence, kind, op_id, mutate, verify):
+    def execute(self, fence, kind, op_id, intent_digest, mutate, verify):
         """Reserve before the destination call; verify before clearing.
 
         Any exception or missing evidence leaves the durable reservation open.
@@ -15,9 +15,9 @@ class MutationGateway:
         untrusted client. This library alone cannot revoke direct credentials.
         """
         require(callable(mutate) and callable(verify), "WRITER_GATEWAY_CALLBACK")
-        self.controller.begin(fence, kind, op_id)
+        self.controller.begin(fence, kind, op_id, intent_digest)
         result = mutate()
         evidence = verify(result)
         require(isinstance(evidence, str) and bool(evidence.strip()), "WRITER_READBACK")
-        self.controller.finish(fence, op_id, evidence)
+        self.controller.finish(fence, op_id, intent_digest, evidence)
         return result

@@ -26,7 +26,7 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(self.store.state.pending, "op")
             order.append("verify")
             return "verified "+result
-        self.assertEqual(self.gateway.execute(self.fence, "merge", "op", mutate, verify), "sha")
+        self.assertEqual(self.gateway.execute(self.fence, "merge", "op", "a"*64, mutate, verify), "sha")
         self.assertEqual(order, ["mutate", "verify"])
         self.assertIsNone(self.store.state.pending)
 
@@ -36,21 +36,21 @@ class GatewayTests(unittest.TestCase):
             count.append(1)
             raise TimeoutError("unknown outcome")
         with self.assertRaises(TimeoutError):
-            self.gateway.execute(self.fence, "receipt", "op", mutate, str)
+            self.gateway.execute(self.fence, "receipt", "op", "a"*64, mutate, str)
         with self.assertRaisesRegex(ValueError, "IN_FLIGHT"):
-            self.gateway.execute(self.fence, "receipt", "op2", mutate, str)
+            self.gateway.execute(self.fence, "receipt", "op2", "a"*64, mutate, str)
         self.assertEqual(count, [1])
 
     def test_missing_readback_preserves_reservation(self):
         with self.assertRaisesRegex(ValueError, "READBACK"):
-            self.gateway.execute(self.fence, "handoff", "op", lambda: "revision", lambda _: "")
+            self.gateway.execute(self.fence, "handoff", "op", "a"*64, lambda: "revision", lambda _: "")
         self.assertEqual(self.store.state.pending, "op")
 
     def test_old_fence_never_reaches_destination(self):
         b = self.controller.handover(self.fence, "turn-b", 20, "verified")
         called = []
         with self.assertRaisesRegex(ValueError, "FENCED"):
-            self.gateway.execute(self.fence, "merge", "op", lambda: called.append(1), str)
+            self.gateway.execute(self.fence, "merge", "op", "a"*64, lambda: called.append(1), str)
         self.assertEqual(called, [])
         self.assertEqual(b.owner, "turn-b")
 

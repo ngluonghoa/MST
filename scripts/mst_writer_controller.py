@@ -12,6 +12,11 @@ IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
 OPERATIONS = frozenset({"branch", "commit", "pr", "merge", "handoff", "receipt",
                         "turn_start", "turn_end", "governance"})
 SCHEMA = "MST_WRITER_V1"
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def valid_digest(value):
+    return isinstance(value, str) and DIGEST.fullmatch(value) is not None
 
 
 def require(ok, reason):
@@ -31,6 +36,7 @@ class State:
     deadline: int = 0
     pending: str | None = None
     operation: str | None = None
+    pending_digest: str | None = None
     last_operation: str | None = None
     used_operations: tuple[str, ...] = ()
     sequence: int = 0
@@ -44,8 +50,9 @@ class State:
         require((self.owner is None and self.deadline == 0 and self.pending is None)
                 or (valid_id(self.owner) and self.epoch > 0 and self.deadline > 0),
                 "WRITER_OWNER")
-        require((self.pending is None and self.operation is None)
-                or (valid_id(self.pending) and self.operation in OPERATIONS),
+        require((self.pending is None and self.operation is None and self.pending_digest is None)
+                or (valid_id(self.pending) and self.operation in OPERATIONS
+                    and valid_digest(self.pending_digest)),
                 "WRITER_PENDING")
         require(isinstance(self.used_operations, tuple)
                 and all(valid_id(op) for op in self.used_operations)
@@ -122,20 +129,22 @@ class Controller:
         require(type(ttl) is int and 1 <= ttl <= 3600, "WRITER_TTL")
         self._change(revision, state, deadline=self.clock()+ttl, evidence="renew")
 
-    def begin(self, fence, kind, op_id):
+    def begin(self, fence, kind, op_id, intent_digest):
         revision, state = self.store.read()
         self._owned(state, fence, live=True)
         require(state.pending is None, "WRITER_IN_FLIGHT")
-        require(kind in OPERATIONS and valid_id(op_id) and op_id not in state.used_operations,
+        require(kind in OPERATIONS and valid_id(op_id) and op_id not in state.used_operations
+                and valid_digest(intent_digest),
                 "WRITER_OPERATION")
-        self._change(revision, state, pending=op_id, operation=kind, evidence="begin")
+        self._change(revision, state, pending=op_id, operation=kind, pending_digest=intent_digest, evidence="begin")
 
-    def finish(self, fence, op_id, evidence):
+    def finish(self, fence, op_id, intent_digest, evidence):
         revision, state = self.store.read()
         self._owned(state, fence)
-        require(state.pending == op_id and valid_id(op_id), "WRITER_WRONG_OPERATION")
+        require(state.pending == op_id and valid_id(op_id)
+                and state.pending_digest == intent_digest, "WRITER_WRONG_OPERATION")
         require(isinstance(evidence, str) and bool(evidence.strip()), "WRITER_READBACK")
-        self._change(revision, state, pending=None, operation=None,
+        self._change(revision, state, pending=None, operation=None, pending_digest=None,
                      last_operation=op_id, used_operations=state.used_operations+(op_id,), evidence=evidence)
 
     def release(self, fence, evidence):
@@ -169,6 +178,6 @@ class Controller:
                     for x in (quiescence_evidence, reconciliation_evidence)),
                 "WRITER_RECOVERY_EVIDENCE")
         self._change(revision, state, owner=None, deadline=0, pending=None,
-                     operation=None, last_operation=state.pending or state.last_operation,
+                     operation=None, pending_digest=None, last_operation=state.pending or state.last_operation,
                      used_operations=state.used_operations+((state.pending,) if state.pending else ()),
                      evidence="QUIESCENCE: "+quiescence_evidence+" | RECONCILED: "+reconciliation_evidence)

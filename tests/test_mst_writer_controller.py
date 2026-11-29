@@ -57,53 +57,53 @@ class WriterTests(unittest.TestCase):
         a = self.acquire()
         self.now = 120
         with self.assertRaisesRegex(ValueError, "EXPIRED"):
-            self.c.begin(a, "merge", "op-a")
+            self.c.begin(a, "merge", "op-a", "a"*64)
         with self.assertRaisesRegex(ValueError, "BUSY"):
             self.c.acquire("MST-test", "turn-b", 20)
 
     def test_pending_blocks_handover_release_and_other_operation(self):
         a = self.acquire()
-        self.c.begin(a, "handoff", "op-a")
+        self.c.begin(a, "handoff", "op-a", "a"*64)
         for f in (lambda: self.c.release(a, "readback"),
                   lambda: self.c.handover(a, "turn-b", 20, "readback"),
-                  lambda: self.c.begin(a, "receipt", "op-b")):
+                  lambda: self.c.begin(a, "receipt", "op-b", "a"*64)):
             with self.assertRaisesRegex(ValueError, "IN_FLIGHT"):
                 f()
 
     def test_completed_operation_needs_readback(self):
         a = self.acquire()
-        self.c.begin(a, "receipt", "op-a")
+        self.c.begin(a, "receipt", "op-a", "a"*64)
         with self.assertRaisesRegex(ValueError, "READBACK"):
-            self.c.finish(a, "op-a", "")
+            self.c.finish(a, "op-a", "a"*64, "")
         with self.assertRaisesRegex(ValueError, "WRONG_OPERATION"):
-            self.c.finish(a, "op-b", "readback")
-        self.c.finish(a, "op-a", "receipt verified")
+            self.c.finish(a, "op-b", "a"*64, "readback")
+        self.c.finish(a, "op-a", "a"*64, "receipt verified")
         with self.assertRaisesRegex(ValueError, "OPERATION"):
-            self.c.begin(a, "receipt", "op-a")
+            self.c.begin(a, "receipt", "op-a", "a"*64)
 
     def test_replay_of_any_prior_operation_rejected_after_handover(self):
         a = self.acquire()
         for op in ("op-a", "op-b"):
-            self.c.begin(a, "receipt", op)
-            self.c.finish(a, op, "verified")
+            self.c.begin(a, "receipt", op, "a"*64)
+            self.c.finish(a, op, "a"*64, "verified")
         b = self.c.handover(a, "turn-b", 20, "readback")
         with self.assertRaisesRegex(ValueError, "WRITER_OPERATION"):
-            self.c.begin(b, "receipt", "op-a")
+            self.c.begin(b, "receipt", "op-a", "a"*64)
         self.assertEqual(State.decode(self.store.state.encode()), self.store.state)
 
     def test_handover_fences_old_epoch(self):
         a = self.acquire()
         b = self.c.handover(a, "turn-b", 20, "ledger/main verified")
         self.assertEqual(b.epoch, a.epoch+1)
-        for f in (lambda: self.c.begin(a, "merge", "op-a"),
+        for f in (lambda: self.c.begin(a, "merge", "op-a", "a"*64),
                   lambda: self.c.renew(a, 20), lambda: self.c.release(a, "old")):
             with self.assertRaisesRegex(ValueError, "FENCED"):
                 f()
-        self.c.begin(b, "merge", "op-b")
+        self.c.begin(b, "merge", "op-b", "a"*64)
 
     def test_recovery_needs_expiry_and_two_attestations(self):
         a = self.acquire()
-        self.c.begin(a, "merge", "op-a")
+        self.c.begin(a, "merge", "op-a", "a"*64)
         with self.assertRaisesRegex(ValueError, "NOT_EXPIRED"):
             self.c.recover(a, "old stopped", "merge verified")
         self.now = 120
@@ -118,14 +118,14 @@ class WriterTests(unittest.TestCase):
         a = self.acquire()
         self.store.before_cas = lambda: self.c.handover(a, "turn-b", 20, "readback")
         with self.assertRaisesRegex(ValueError, "CAS_CONFLICT"):
-            self.c.begin(a, "merge", "op-a")
+            self.c.begin(a, "merge", "op-a", "a"*64)
         self.assertIsNone(self.store.state.pending)
 
     def test_finish_after_expiry_permits_safe_release(self):
         a = self.acquire()
-        self.c.begin(a, "pr", "op-a")
+        self.c.begin(a, "pr", "op-a", "a"*64)
         self.now = 121
-        self.c.finish(a, "op-a", "PR verified")
+        self.c.finish(a, "op-a", "a"*64, "PR verified")
         self.c.release(a, "final ledger verified")
         self.assertIsNone(self.store.state.owner)
 
@@ -135,7 +135,7 @@ class WriterTests(unittest.TestCase):
         b = self.acquire()
         self.assertGreater(b.epoch, a.epoch)
         with self.assertRaisesRegex(ValueError, "FENCED"):
-            self.c.begin(a, "merge", "old")
+            self.c.begin(a, "merge", "old", "a"*64)
 
 
 class GitRefTests(unittest.TestCase):

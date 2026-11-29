@@ -68,3 +68,36 @@ only. The separate connector CAS probe is not a live test of this REST adapter.
 No direct connector permissions have been changed.
 
 Operation IDs are retained in the control state across owner changes and recovery; replay of any used ID is rejected. The isolated probe used the earlier draft state shape, not a production schema or migration anchor. The fixed-repo request transport now rejects non-control HTTP paths and forced ref updates before network access. State growth is explicit; if a future size limit is reached, fail closed and migrate under a separately verified handover, never truncate history or reset the active Batch.
+
+## SW5 cutover preparation (2026-11-29)
+The live connector inspection found repository permissions admin=true and
+push=true; the only active ruleset #26801439 covers the default branch,
+not the control ref. Canonical Handoff metadata shows the connected account
+is owner; no separate gateway writer is evidenced. The available connectors
+do not expose repository ruleset management or a per-MST revocation of the
+connected owner's Drive edit authority. Do not alter global plugin permissions
+or other projects. A scope-limited credential-isolated foreground host remains
+required. No permission changes attempted.
+
+The new read-only admission assessment covers git refs, PRs, issue comments,
+Drive Handoff and control ref separately, plus distinct gateway identity,
+ref protection, legacy quiescence, ledger reconciliation and live integration.
+Missing evidence is NO_GO; even all verified is REVIEW_REQUIRED, not auto
+activation. The new bound gateway removes client-supplied callbacks from
+its request surface, uses fixed MST destinations and exact canonical intent
+digests in durable reservations. A wrong intent cannot clear a reservation.
+Its handlers and admission policy must be bound by a trusted authenticated
+host. The earlier generic gateway remains a lower-level library primitive;
+never expose it to callers. Only merge, Handoff, receipt and turn markers
+are presently typed routes; branch/commit/PR/governance are deliberately
+unbound and fail closed until verified handlers exist. Exact checkpoint CI
+and revision checks are still the handler's responsibility. No live gateway
+deployment or server-side credential isolation is claimed. The state schema
+is still pre-activation; no live state migration is required.
+
+The old turn MST32-20261129-continue-519 is still open in #214 with 16 receipts
+(5 new), §524 PR #233 merged at e8dac0186dc5747636b89cd4e67345a62ddab5b7,
+exact branch/PR/main CI PASS (46224709726/46224715224/46225054912). Handoff
+and receipt remain pending. No active CI is not proof of quiescence. Do not
+close the old turn, bootstrap live ownership, or credit §524 until reconciled
+under a valid writer. PR #234 remains draft until the real boundary is verified.
