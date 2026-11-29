@@ -84,3 +84,15 @@ Migration boundary is pinned to the four previously verified §508–511 receipt
 ## Exact native check pagination (owner approved 2026-11-29)
 
 Read-only MFX PR #299 (squash b5ab59f1d447e195691d5fe856b364bf9b28fce0) provides duplicate job-ID rejection and bounded native check-run pagination. MST verifies unique exact CI job IDs, looks up only those IDs across up to 100 pages of 100 checks each, rejects malformed pages and duplicate matching IDs encountered, and fails closed when any expected check is missing. Other workflows sharing a commit do not count. Preserve exact check name, SHA, run, app, conclusion and job URL; require exact publisher run pointer for new commits. The existing six pinned legacy main SHAs retain their three-job format but now use the same uniqueness and pagination checks. Per-turn gates, four legacy receipt identities, BCG and PRE-END remain unchanged. No ledger reset, workflow, trading or MFX change. The bound is a safety limit on evidence retrieval, not a checkpoint limit. Five additional synthetic regression methods cover duplicate jobs/checks, page shape, pagination of both evidence formats, and bounded failure. Existing full CI remains mandatory.
+
+## Cooperative Single Writer entry (owner-approved Option A, 2026-11-29)
+
+Before a functional or governance write, consult the live control ref
+mst-writer-control-v1, state file mst-writer-state.json, and
+docs/MST_SINGLE_WRITER_HANDOVER.md. Atomic CAS ownership and durable operation
+reservation/readback are mandatory for compliant connector-only and CLI writers.
+Initial migration HOLD is not a writer grant; legacy turn must be explicitly
+confirmed stopped and reconciled before normal execution. Never infer old
+chat liveness from CI or timeout. Preserve the active batch, chronological
+receipts, independent CI and PRE-END. Cooperative mode cannot enforce direct
+credential denial; do not call it hard isolation. No governance credit.
