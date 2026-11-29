@@ -25,7 +25,7 @@ these require separate consumer, migration and rollback evidence.
 | b1_session511 | domain_and_reference | 79 | 9 | 18 | 4 | KEEP | none |
 | b1_settlement512 | domain_and_reference | 42 | 5 | 10 | 4 | KEEP | none |
 | b1_strict515 | domain_and_reference | 185 | 13 | 19 | 1 | KEEP | none |
-| b2_confirm519 | domain_and_reference | 156 | 15 | 23 | 1 | KEEP | none |
+| b2_confirm519 | domain_and_reference | 156 | 13 | 21 | 1 | KEEP | none |
 | b2_context516 | domain_and_reference | 261 | 9 | 18 | 4 | KEEP | none |
 | b2_early518 | domain_and_reference | 104 | 10 | 23 | 2 | KEEP | none |
 | b2_pullback517 | domain_and_reference | 111 | 11 | 17 | 2 | KEEP | none |
