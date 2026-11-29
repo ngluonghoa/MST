@@ -3,7 +3,7 @@ import base64
 import unittest
 from scripts.mst_writer_controller import Controller, State
 from scripts.mst_writer_gateway import MutationGateway
-from scripts.mst_writer_github_api import GitHubControlAPI
+from scripts.mst_writer_github_api import GitHubControlAPI, GitHubRequest
 from scripts.mst_writer_gitref import PATH, REF
 from test_mst_writer_controller import MemoryStore
 
@@ -109,3 +109,14 @@ class GitHubAPITests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "DIRECT_CHILD"):
             self.api.advance_ref(REF, "e"*40, self.child, False)
         self.assertFalse(any(method == "PATCH" for method, _, _ in self.calls))
+
+
+class RequestScopeTests(unittest.TestCase):
+    def test_rejects_non_control_endpoints_without_network(self):
+        request = GitHubRequest("synthetic-placeholder")
+        for method, path, body in (("PATCH", "/git/refs/heads/main", {"sha": "a"*40, "force": False}),
+                                   ("PATCH", "/git/refs/heads/"+REF, {"sha": "a"*40, "force": True}),
+                                   ("POST", "/issues/214/comments", {}),
+                                   ("GET", "/contents/"+PATH+"?ref=main", None)):
+            with self.assertRaisesRegex(ValueError, "HTTP_SCOPE"):
+                request(method, path, body)

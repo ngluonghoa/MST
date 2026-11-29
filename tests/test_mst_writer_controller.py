@@ -81,6 +81,16 @@ class WriterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "OPERATION"):
             self.c.begin(a, "receipt", "op-a")
 
+    def test_replay_of_any_prior_operation_rejected_after_handover(self):
+        a = self.acquire()
+        for op in ("op-a", "op-b"):
+            self.c.begin(a, "receipt", op)
+            self.c.finish(a, op, "verified")
+        b = self.c.handover(a, "turn-b", 20, "readback")
+        with self.assertRaisesRegex(ValueError, "WRITER_OPERATION"):
+            self.c.begin(b, "receipt", "op-a")
+        self.assertEqual(State.decode(self.store.state.encode()), self.store.state)
+
     def test_handover_fences_old_epoch(self):
         a = self.acquire()
         b = self.c.handover(a, "turn-b", 20, "ledger/main verified")

@@ -20,6 +20,17 @@ class GitHubRequest:
         require(method in {"GET", "POST", "PATCH"} and path.startswith("/")
                 and not path.startswith("//") and not any(ch in path for ch in "\r\n"),
                 "WRITER_HTTP_PATH")
+        allowed_get = (path == "/git/ref/heads/"+REF
+                       or (path.startswith("/git/commits/") and is_sha(path.removeprefix("/git/commits/")))
+                       or (path.startswith("/contents/"+PATH+"?ref=")
+                           and is_sha(path.removeprefix("/contents/"+PATH+"?ref="))))
+        allowed_post = path in {"/git/trees", "/git/commits"}
+        allowed_patch = (path == "/git/refs/heads/"+REF and isinstance(body, dict)
+                         and set(body) == {"sha", "force"} and is_sha(body["sha"])
+                         and body["force"] is False)
+        require((method == "GET" and allowed_get and body is None)
+                or (method == "POST" and allowed_post)
+                or (method == "PATCH" and allowed_patch), "WRITER_HTTP_SCOPE")
         headers = {"Accept": "application/vnd.github+json",
                    "Authorization": "Bearer " + self._token,
                    "User-Agent": "MST-writer-controller",

@@ -66,3 +66,5 @@ outcomes. It requires an authorized environment to supply a scoped token; no
 live control ref was initialized and the REST adapter has synthetic evidence
 only. The separate connector CAS probe is not a live test of this REST adapter.
 No direct connector permissions have been changed.
+
+Operation IDs are retained in the control state across owner changes and recovery; replay of any used ID is rejected. The isolated probe used the earlier draft state shape, not a production schema or migration anchor. The fixed-repo request transport now rejects non-control HTTP paths and forced ref updates before network access. State growth is explicit; if a future size limit is reached, fail closed and migrate under a separately verified handover, never truncate history or reset the active Batch.

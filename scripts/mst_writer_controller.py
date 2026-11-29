@@ -32,6 +32,7 @@ class State:
     pending: str | None = None
     operation: str | None = None
     last_operation: str | None = None
+    used_operations: tuple[str, ...] = ()
     sequence: int = 0
     evidence: str = "bootstrap"
 
@@ -46,8 +47,12 @@ class State:
         require((self.pending is None and self.operation is None)
                 or (valid_id(self.pending) and self.operation in OPERATIONS),
                 "WRITER_PENDING")
-        require(self.last_operation is None or valid_id(self.last_operation),
-                "WRITER_LAST_OPERATION")
+        require(isinstance(self.used_operations, tuple)
+                and all(valid_id(op) for op in self.used_operations)
+                and len(set(self.used_operations)) == len(self.used_operations)
+                and self.pending not in self.used_operations
+                and self.last_operation == (self.used_operations[-1] if self.used_operations else None),
+                "WRITER_OPERATION_HISTORY")
         require(isinstance(self.evidence, str) and bool(self.evidence.strip()),
                 "WRITER_EVIDENCE")
 
@@ -66,6 +71,8 @@ class State:
         require(isinstance(data, dict) and data.pop("schema", None) == SCHEMA,
                 "WRITER_SCHEMA")
         require(set(data) == set(cls.__dataclass_fields__), "WRITER_FIELDS")
+        require(isinstance(data["used_operations"], list), "WRITER_OPERATION_HISTORY")
+        data["used_operations"] = tuple(data["used_operations"])
         return cls(**data)
 
 
@@ -119,7 +126,7 @@ class Controller:
         revision, state = self.store.read()
         self._owned(state, fence, live=True)
         require(state.pending is None, "WRITER_IN_FLIGHT")
-        require(kind in OPERATIONS and valid_id(op_id) and op_id != state.last_operation,
+        require(kind in OPERATIONS and valid_id(op_id) and op_id not in state.used_operations,
                 "WRITER_OPERATION")
         self._change(revision, state, pending=op_id, operation=kind, evidence="begin")
 
@@ -129,7 +136,7 @@ class Controller:
         require(state.pending == op_id and valid_id(op_id), "WRITER_WRONG_OPERATION")
         require(isinstance(evidence, str) and bool(evidence.strip()), "WRITER_READBACK")
         self._change(revision, state, pending=None, operation=None,
-                     last_operation=op_id, evidence=evidence)
+                     last_operation=op_id, used_operations=state.used_operations+(op_id,), evidence=evidence)
 
     def release(self, fence, evidence):
         revision, state = self.store.read()
@@ -163,4 +170,5 @@ class Controller:
                 "WRITER_RECOVERY_EVIDENCE")
         self._change(revision, state, owner=None, deadline=0, pending=None,
                      operation=None, last_operation=state.pending or state.last_operation,
+                     used_operations=state.used_operations+((state.pending,) if state.pending else ()),
                      evidence="QUIESCENCE: "+quiescence_evidence+" | RECONCILED: "+reconciliation_evidence)
