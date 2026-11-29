@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-530-type-fix-branch",
+  "operation": "branch",
+  "pending_digest": "01ccf5638c1150a7f09bb3ac5c36d2669262e593d1751e5c098b3d00e12cfccb",
   "last_operation": "mst33-530-type-fix-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -69,6 +69,6 @@
     "mst33-2309-turn-start",
     "mst33-530-type-fix-commit"
   ],
-  "sequence": 129,
-  "evidence": "exact correction commit 762913e45499b9cb1f9429544702877b2b744e55"
+  "sequence": 130,
+  "evidence": "begin"
 }
