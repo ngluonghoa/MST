@@ -22,6 +22,7 @@ def model517(*, close=D(11), low=D(10), k=D(0), rising=True):
     inputs = alter(inputs, Timeframe.D1, prefix+daily)
     p = replace(p, trend=replace(p.trend, start=6, stop=15))
     anchor = inputs.snapshots_for(Timeframe.M15)[0]
+    anchor = snap(replace(anchor.selected,low=D(12)))
     target = snap(make_bar(3300, timeframe=Timeframe.M15, start=anchor.market_bar_key.bar_start_utc+timedelta(minutes=20),
                            open_price=D(12), high=max(D(13), close), low=min(low, close), close=close))
     inputs = alter(inputs, Timeframe.M15, (anchor,target))
