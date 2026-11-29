@@ -2,8 +2,8 @@
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
   "epoch": 4,
-  "owner": "MST33-20261129-functional-526",
-  "deadline": 1795951492,
+  "owner": null,
+  "deadline": 0,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -41,6 +41,6 @@
     "mst33-527-merge",
     "mst33-527-handoff"
   ],
-  "sequence": 66,
-  "evidence": "verified §527 Handoff exact readback AHj4eMRU3a8gEIUrQqUG5Z5XBjFd-IbdMMro53QYwTkxN8tWS00Msahwyah3kVA4MohZLPtvkezIVj7CO0zsrDetziDMAQzSZD9GSNLYAQO1"
+  "sequence": 67,
+  "evidence": "QUIESCENCE: preceding assistant terminal response in same MST33 chat explicitly ended foreground turn, no background task; new user request follows. | RECONCILED: main 673ca328, PR237 exact main/PR CI and Handoff revision reverified; receipt 527 and TURN END remain to reconcile; no pending operation."
 }
