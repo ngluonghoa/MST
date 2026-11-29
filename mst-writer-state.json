@@ -4,9 +4,9 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795963902,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-530-tree",
+  "operation": "tree",
+  "pending_digest": "5818d51c457bc83f3eda41865d29ae6d32b7409dd25cf83ce462eb2aaab555d8",
   "last_operation": "mst33-529-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -61,6 +61,6 @@
     "mst33-529-handoff",
     "mst33-529-receipt"
   ],
-  "sequence": 111,
-  "evidence": "renew"
+  "sequence": 112,
+  "evidence": "begin"
 }
