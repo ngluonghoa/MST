@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795974625,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-539-pullback-draft-tree",
+  "operation": "commit",
+  "pending_digest": "7ff8e429d556789a2eb64979171eb556105847b1790a577e0ea23ec0aae01488",
   "last_operation": "mst33-538-transition-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -85,6 +85,6 @@
     "mst33-531-merge",
     "mst33-538-transition-draft-tree"
   ],
-  "sequence": 162,
-  "evidence": "renew active foreground writer; no outstanding destination reservation"
+  "sequence": 163,
+  "evidence": "begin"
 }
