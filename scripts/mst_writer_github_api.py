@@ -84,7 +84,7 @@ class GitHubControlAPI:
     def create_commit(self, tree, parent):
         require(is_sha(tree) and is_sha(parent), "WRITER_COMMIT_SCOPE")
         result = self._call("POST", "/git/commits", {
-            "message": "MST foreground writer control state",
+            "message": "MST foreground writer control state [skip ci]",
             "tree": tree, "parents": [parent]
         }, expected=201)
         require(result.get("tree", {}).get("sha") == tree

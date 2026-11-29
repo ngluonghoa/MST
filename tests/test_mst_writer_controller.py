@@ -1,7 +1,7 @@
 """Deterministic race, expiry, handover and recovery regressions."""
 import unittest
 from dataclasses import replace
-from scripts.mst_writer_controller import Controller, State
+from scripts.mst_writer_controller import Controller, Fence, State, MIGRATION_OWNER
 from scripts.mst_writer_gitref import GitRefStore
 
 
@@ -171,3 +171,54 @@ class GitRefTests(unittest.TestCase):
         store = GitRefStore(get, None, None, None)
         with self.assertRaisesRegex(ValueError, "REF_CHANGED"):
             store.read()
+
+
+class MigrationHoldTests(unittest.TestCase):
+    def setUp(self):
+        self.store = MemoryStore()
+        self.store.state = State("MST-508-001", epoch=1, owner=MIGRATION_OWNER,
+                                 deadline=1, evidence="MIGRATION_HOLD; synthetic")
+        self.c = Controller(self.store, lambda: 100)
+        self.f = Fence("MST-508-001", MIGRATION_OWNER, 1)
+
+    def test_hold_blocks_normal_entry_and_recovery(self):
+        with self.assertRaisesRegex(ValueError, "BUSY"):
+            self.c.acquire("MST-508-001", "new-turn", 20)
+        for call in (lambda: self.c.release(self.f, "old stopped"),
+                     lambda: self.c.recover(self.f, "old stopped", "verified"),
+                     lambda: self.c.handover(self.f, "new-turn", 20, "verified"),
+                     lambda: self.c.begin(self.f, "merge", "op", "a"*64)):
+            with self.assertRaisesRegex(ValueError, "MIGRATION_HOLD"):
+                call()
+        self.assertEqual(self.store.rev, 0)
+
+    def test_transfer_requires_exact_revision_and_attestations(self):
+        for args in (("stale", "new-turn", 20, "old stopped", "verified"),
+                     ("0", "new-turn", 20, "", "verified"),
+                     ("0", MIGRATION_OWNER, 20, "old stopped", "verified")):
+            with self.assertRaises(ValueError):
+                self.c.transfer_migration_hold(*args)
+        self.assertEqual(self.store.rev, 0)
+
+    def test_atomic_transfer_without_unowned_window(self):
+        new = self.c.transfer_migration_hold("0", "new-turn", 20,
+                                              "operator stop confirmation", "ledger/main snapshot")
+        self.assertEqual((new.batch, new.owner, new.epoch),
+                         ("MST-508-001", "new-turn", 2))
+        self.assertEqual(self.store.state.sequence, 1)
+        self.assertEqual(self.store.state.deadline, 120)
+        self.assertIn("RECONCILIATION_REQUIRED", self.store.state.evidence)
+        with self.assertRaisesRegex(ValueError, "FENCED"):
+            self.c.begin(self.f, "receipt", "op", "a"*64)
+
+    def test_transfer_contenders_cannot_both_win(self):
+        self.store.before_cas = lambda: self.c.transfer_migration_hold(
+            "0", "turn-b", 20, "confirmed", "snapshot")
+        with self.assertRaisesRegex(ValueError, "CAS_CONFLICT"):
+            self.c.transfer_migration_hold("0", "turn-a", 20, "confirmed", "snapshot")
+        self.assertEqual(self.store.state.owner, "turn-b")
+
+    def test_reserved_sentinel_cannot_be_reacquired(self):
+        self.store.state = State("MST-508-001")
+        with self.assertRaisesRegex(ValueError, "SCOPE"):
+            self.c.acquire("MST-508-001", MIGRATION_OWNER, 20)

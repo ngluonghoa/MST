@@ -101,3 +101,88 @@ exact branch/PR/main CI PASS (46224709726/46224715224/46225054912). Handoff
 and receipt remain pending. No active CI is not proof of quiescence. Do not
 close the old turn, bootstrap live ownership, or credit §524 until reconciled
 under a valid writer. PR #234 remains draft until the real boundary is verified.
+
+## Owner decision: cooperative Single Writer (Option A, 2026-11-29)
+
+This decision supersedes the earlier hard-enforcement activation prerequisite
+for Option A only. Direct GitHub/Docs credentials remain unchanged; no new
+host, service, schedule, OAuth scope or account-level permission change. Hard
+enforcement remains separately NO_GO. Cooperative mode serializes compliant
+writers, not old chats or direct calls that bypass the protocol. Never claim
+platform-level liveness detection or permission isolation.
+
+Canonical control branch:
+https://github.com/ngluonghoa/MST/tree/mst-writer-control-v1
+Initial immutable state commit f6b10d63ec29cc2cdf2c89c68937d41ef7ed94a9.
+State readback and stable ref re-read matched the initial MIGRATION_HOLD
+(batch MST-508-001, epoch 1, owner MST32-legacy-migration-hold, deadline 1,
+sequence 0, no pending operation). This sentinel is NOT an authorized writer.
+No ordinary acquire, renew, release, begin, recover or handover is permitted
+from it. No main/Handoff/ledger mutation in the bootstrap. The control ref is
+state-only and never merged. Use [skip ci] on control-state commits ONLY;
+functional and governance PRs retain exact full CI. No new workflow or schedule.
+The earlier isolated probe branch remains evidence only.
+
+### Mandatory foreground entry (connector-only and CLI)
+
+Before any MST mutation, read the control branch SHA, decode the JSON at that
+immutable SHA, reread the branch SHA, and verify the active ledger/main/Handoff.
+If the ref is missing, changed during read, malformed, has wrong batch or
+unreconciled legacy turn, fail closed. If another owner exists, do not write.
+An expired lease, no GitHub Actions, or elapsed time is NOT proof of chat stop.
+Read-only status is always allowed; never create a second functional writer.
+
+For a normal acquire from owner=null, use a unique turn identifier, increment
+epoch and sequence, deadline = trusted current UTC Unix seconds + TTL (max
+3600), preserve operation history. Acquire via direct-child state-only commit
+and non-forced ref update with expected_sha = observed head. Re-read exact
+child SHA and state; only then use the fence (batch, owner, epoch).
+Renew before expiry using the same fence; no automatic renewal or heartbeat.
+
+Every mutation (including tree/commit/branch, PR, merge, Handoff, Ledger receipt
+and turn markers, governance) must reserve a distinct op ID and canonical
+SHA-256 intent digest with the same fence before making exactly one destination
+call. Verify destination preconditions (main/head/run SHA, Docs requiredRevisionId,
+receipt uniqueness, ledger turn/count), re-read exact outcome, then finish by
+CAS with the matching digest, preserving used IDs. Do not run parallel writes
+or use direct callbacks outside reservation; reads may be parallel. On ambiguous
+error, preserve pending and reconcile before retry. CLI libraries are reference
+implementation; connector-only chat must apply equivalent CAS transitions
+using create_tree (state-only), create_commit (parent=observed head), update_ref
+(expected_sha=observed head, force=false), then readback. No force/delete/reset.
+A free lock is not itself permission to skip CEP-002 turn registration.
+When done, verify BCG and PRE-END, record accurate turn end if appropriate,
+and release only after no pending operation and exact reconciliation. If
+interrupting, leave pending/owner as appropriate; never invent completion.
+
+### Legacy cutover and exact next step
+
+The original legacy chat predates the lock, so even a live sentinel cannot
+prevent its raw connector calls. Personal-context/status retrieval and GitHub
+show no evidence of definitive old-turn termination. No active CI is insufficient.
+Obtain explicit owner confirmation that the previous MST32 execution was
+stopped, or direct evidence from that execution's terminal completion/handover.
+Do not ask for fresh permission for Option A; that decision is already approved.
+
+With confirmation and a fresh readback of ref, main, PR #233, exact CI and
+Handoff/ledger state, perform transfer_migration_hold atomically (expected
+revision, unique reconciliation owner, new epoch 2, bounded TTL, explicit
+quiescence and snapshot attestations). No unowned window. This is a
+reconciliation-only entry until legacy turn is closed. Under that fence:
+1. Verify §524 exact merged PR and branch/PR/main evidence again; append
+   completion to Handoff with requiredRevisionId and read back.
+2. Append the one §524 receipt to active legacy turn #214 if still absent,
+   preserving chronological credit (16 -> 17; legacy turn 5 -> 6).
+3. Record accurate legacy TURN END (6/10 if the above is unchanged, not PASS;
+   actual stop reason; next §525). Do not backdate, reset or claim the new
+   governance turn earned inherited credit.
+4. Review and merge governance PR #234 only after exact CI and predecessor
+   closure, then independent main CI and Handoff governance readback.
+   No functional receipt for governance.
+5. Register a new unique functional turn with exact inherited receipt count;
+   continue §525 onward in foreground under a valid fence and existing gates.
+If any step changes concurrently or lacks evidence, preserve state and
+reconcile, not blindly retry. A live cutover acceptance is still required.
+
+No production acquire has occurred in the initial bootstrap. No background
+task, MFX change or provider/cache/trading change.

@@ -12,6 +12,7 @@ IDENTITY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
 OPERATIONS = frozenset({"branch", "commit", "pr", "merge", "handoff", "receipt",
                         "turn_start", "turn_end", "governance"})
 SCHEMA = "MST_WRITER_V1"
+MIGRATION_OWNER = "MST32-legacy-migration-hold"
 DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
@@ -62,6 +63,10 @@ class State:
                 "WRITER_OPERATION_HISTORY")
         require(isinstance(self.evidence, str) and bool(self.evidence.strip()),
                 "WRITER_EVIDENCE")
+        if self.owner == MIGRATION_OWNER:
+            require(self.batch == "MST-508-001" and self.epoch == 1 and self.deadline == 1
+                    and self.sequence == 0 and self.pending is None and not self.used_operations
+                    and self.evidence.startswith("MIGRATION_HOLD;"), "WRITER_MIGRATION_STATE")
 
     def encode(self):
         return json.dumps({"schema": SCHEMA, **asdict(self)}, sort_keys=True) + "\n"
@@ -108,6 +113,7 @@ class Controller:
         return new
 
     def _owned(self, state, fence, live=False):
+        require(state.owner != MIGRATION_OWNER, "WRITER_MIGRATION_HOLD")
         require(isinstance(fence, Fence)
                 and (state.batch, state.owner, state.epoch)
                 == (fence.batch, fence.owner, fence.epoch), "WRITER_FENCED")
@@ -116,7 +122,7 @@ class Controller:
 
     def acquire(self, batch, owner, ttl):
         revision, state = self.store.read()
-        require(state.batch == batch and valid_id(owner), "WRITER_SCOPE")
+        require(state.batch == batch and valid_id(owner) and owner != MIGRATION_OWNER, "WRITER_SCOPE")
         require(state.owner is None and state.pending is None, "WRITER_BUSY")
         require(type(ttl) is int and 1 <= ttl <= 3600, "WRITER_TTL")
         new = self._change(revision, state, owner=owner, epoch=state.epoch+1,
@@ -158,11 +164,33 @@ class Controller:
         revision, state = self.store.read()
         self._owned(state, fence, live=True)
         require(state.pending is None, "WRITER_IN_FLIGHT")
-        require(valid_id(new_owner) and new_owner != state.owner
+        require(valid_id(new_owner) and new_owner not in (state.owner, MIGRATION_OWNER)
                 and type(ttl) is int and 1 <= ttl <= 3600, "WRITER_HANDOVER")
         require(isinstance(evidence, str) and bool(evidence.strip()), "WRITER_READBACK")
         new = self._change(revision, state, owner=new_owner, epoch=state.epoch+1,
                            deadline=self.clock()+ttl, evidence=evidence)
+        return Fence(new.batch, new_owner, new.epoch)
+
+    def transfer_migration_hold(self, expected_revision, new_owner, ttl,
+                                quiescence_evidence, reconciliation_evidence):
+        """One-time atomic transfer to a reconciliation writer, never automatic.
+
+        Quiescence evidence is an operator attestation, not inferred from CI.
+        The new writer must reconcile the inherited open ledger turn before
+        starting a functional checkpoint. No transient unowned state.
+        """
+        revision, state = self.store.read()
+        require(revision == expected_revision and state.owner == MIGRATION_OWNER,
+                "WRITER_MIGRATION_HOLD")
+        require(valid_id(new_owner) and new_owner != MIGRATION_OWNER
+                and type(ttl) is int and 1 <= ttl <= 3600, "WRITER_HANDOVER")
+        require(all(isinstance(x, str) and bool(x.strip())
+                    for x in (quiescence_evidence, reconciliation_evidence)),
+                "WRITER_RECOVERY_EVIDENCE")
+        new = self._change(revision, state, owner=new_owner, epoch=state.epoch+1,
+                           deadline=self.clock()+ttl,
+                           evidence="LEGACY_QUIESCENCE: "+quiescence_evidence
+                           +" | RECONCILIATION_REQUIRED: "+reconciliation_evidence)
         return Fence(new.batch, new_owner, new.epoch)
 
     def recover(self, fence, quiescence_evidence, reconciliation_evidence):
