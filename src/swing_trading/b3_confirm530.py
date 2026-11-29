@@ -211,7 +211,7 @@ def inspect_b3_confirm530_preview(inputs: BaselineResolvedInputs, *, strategy: S
     if type(plan.prior) is B3FalseBreakPlan528:
         preview = inspect_b3_false_break528_preview(inputs, strategy=strategy, variant_id=variant_id, plan=plan.prior)
     else:
-        preview = inspect_b3_bos_up529_preview(inputs, strategy=strategy, variant_id=variant_id, plan=plan.prior)
+        preview = inspect_b3_bos_up529_preview(inputs, strategy=strategy, variant_id=variant_id, plan=cast(B3BosUpPlan529, plan.prior))
     prior = preview.assessments[-1][1]
     if type(prior) not in (B3FalseBreakIngredient528, B3BosUpIngredient529):
         raise ValueError("MST_530_EXACT_PRIOR_PROOF")
