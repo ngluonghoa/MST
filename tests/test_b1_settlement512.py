@@ -76,3 +76,9 @@ class B1Settlement512Tests(unittest.TestCase):
         q=bind(inputs,p)
         r,_=run(inputs,replace(q,settlement=replace(q.settlement,policy_version="")))
         self.assertIsNone(r.private_preview)
+
+    def test_wrong_prior_type(self):
+        inputs,p=fixture()
+        q=bind(inputs,p)
+        r,_=run(inputs,replace(q,prior=p.prior))
+        self.assertIsNone(r.private_preview)
