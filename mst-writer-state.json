@@ -4,9 +4,9 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "governance-234-handoff",
+  "operation": "handoff",
+  "pending_digest": "8e4e5b93e90574028828da6538a9ae1f9e721a1f5fe75bfe17d05a7864ec9e42",
   "last_operation": "governance-234-squash",
   "used_operations": [
     "reconcile-524-handoff",
@@ -15,6 +15,6 @@
     "governance-234-ready",
     "governance-234-squash"
   ],
-  "sequence": 11,
-  "evidence": "PR #234 squash exact tree/parent/main readback b99466f1eb7b73d23a32a837bde48b53013d3a42"
+  "sequence": 12,
+  "evidence": "begin"
 }
