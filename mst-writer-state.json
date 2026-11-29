@@ -4,9 +4,9 @@
   "epoch": 4,
   "owner": "MST33-20261129-functional-526",
   "deadline": 1795951492,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-527-commit",
+  "operation": "commit",
+  "pending_digest": "7302fca2d03c61a97c4ad3f674067e9a9a3906614bb7e039b8bfffafc5b5ce02",
   "last_operation": "mst33-527-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -36,6 +36,6 @@
     "mst33-526-receipt",
     "mst33-527-tree"
   ],
-  "sequence": 56,
-  "evidence": "verified tree 525ca906b9d7e76d05236737f23488d6fa32916f"
+  "sequence": 57,
+  "evidence": "begin"
 }
