@@ -4,10 +4,10 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": "cp525-handoff",
-  "operation": "handoff",
-  "pending_digest": "ba13b67fcdbc829499ebc20de52ceaa3647fe90145279525215a0b8a0f9bd53f",
-  "last_operation": "cp525-squash",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "cp525-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -21,8 +21,9 @@
     "cp525-branch",
     "cp525-pr",
     "cp525-h3-order-fix",
-    "cp525-squash"
+    "cp525-squash",
+    "cp525-handoff"
   ],
-  "sequence": 29,
-  "evidence": "begin"
+  "sequence": 30,
+  "evidence": "§525 Handoff CAS/readback AHj4eMTvlYd2bXBhyFZ2gPfBZMzR7t8vmxWuZI5ZonYozcJ2UJ3dJ8rpEUm9_i7MFDxPicPXO4_BI3wjBD-0P-4UiCDBDxCis3Iix5Pg2xPy"
 }
