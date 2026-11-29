@@ -1,6 +1,6 @@
 """§459 one versioned candidate path; modes never confer release authority."""
 from dataclasses import dataclass, fields, is_dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from hashlib import sha256
@@ -33,6 +33,8 @@ def _typed(value):
     if type(value) is datetime:
         require_utc(value)
         return ["utc", value.isoformat()]
+    if type(value) is date:
+        return ["date", value.isoformat()]
     if isinstance(value, Enum):
         return ["enum", type(value).__module__, type(value).__qualname__, _typed(value.value)]
     if type(value) is frozenset:

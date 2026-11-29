@@ -1,5 +1,6 @@
 """§459 identical candidate dispatch and fail-closed mode boundary."""
 from dataclasses import replace
+from datetime import date, datetime, timezone
 from decimal import Decimal
 import json
 import unittest
@@ -83,3 +84,12 @@ class UnifiedMode459Tests(unittest.TestCase):
             for private in (inputs.instrument_id, p.configuration_sha256, p.code_git_sha,
                             "candidate_epsilon", "private_profile"):
                 self.assertNotIn(private, json.dumps(s))
+
+    def test_date_profile_is_typed_and_deterministic(self):
+        req = prev.request("B2", b2.config())
+        def digest(value):
+            return configuration_digest((replace(req, plan=value),))
+        self.assertEqual(digest(date(2026, 1, 1)), digest(date(2026, 1, 1)))
+        self.assertNotEqual(digest(date(2026, 1, 1)), digest(date(2026, 1, 2)))
+        self.assertNotEqual(digest(date(2026, 1, 1)), digest("2026-01-01"))
+        self.assertNotEqual(digest(date(2026, 1, 1)), digest(datetime(2026, 1, 1, tzinfo=timezone.utc)))
