@@ -4,11 +4,13 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": "reconcile-524-handoff",
-  "operation": "handoff",
-  "pending_digest": "d756382163a4bfab8fbcd1c0940609b65bfc75ba8cc69177f3d4d935de6d3ce4",
-  "last_operation": null,
-  "used_operations": [],
-  "sequence": 2,
-  "evidence": "begin"
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "reconcile-524-handoff",
+  "used_operations": [
+    "reconcile-524-handoff"
+  ],
+  "sequence": 3,
+  "evidence": "Handoff §524 CAS/readback AHj4eMTqPCs5GxXg6QC4ewNu4G3noCK8YQJmhS2DIhytBp-ECY-3aHSpZbgZY66TB1OS-wHpriTYyBFAbkn1icO-svLfA3KBvgqlVdwmJiD-"
 }
