@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "cp525-squash",
+  "operation": "merge",
+  "pending_digest": "90271de69657ec824d45577742a2d17b217e5df831b7c19daa917acb19a3ab7c",
   "last_operation": "cp525-h3-order-fix",
   "used_operations": [
     "reconcile-524-handoff",
@@ -22,6 +22,6 @@
     "cp525-pr",
     "cp525-h3-order-fix"
   ],
-  "sequence": 26,
-  "evidence": "§525 matrix alphabetical correction verified exact new PR head 6520dc13d3bab9b36da5918e97d403cf284b0b6f"
+  "sequence": 27,
+  "evidence": "begin"
 }
