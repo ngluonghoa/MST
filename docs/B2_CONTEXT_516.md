@@ -1,2 +1,0 @@
-# §516 — B2 R0 causal rising context
-Source-locked §24.4: D1 uptrend, explicitly chosen H1 or D1 support, no critical break. Candidate uses distinct alternating HH/HL causal pivots, explicit counts/tie policy and latest supplied windows; checks the confirmed support and post-pivot closes. No silent fallback, no invented threshold, no actual source or action authority. R_C, R_E, R_F/risk remain separate. Legacy B2/S2 preview retained.
