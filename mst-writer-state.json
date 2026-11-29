@@ -4,9 +4,9 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795961682,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-528-merge",
+  "operation": "merge",
+  "pending_digest": "19400215d99e7d800e0cbf85da2a787d30552d1a222212802207d4403bfdfbf0",
   "last_operation": "mst33-528-pr",
   "used_operations": [
     "reconcile-524-handoff",
@@ -51,6 +51,6 @@
     "mst33-2013-turn-start",
     "mst33-528-pr"
   ],
-  "sequence": 90,
-  "evidence": "verified §528 PR 238 head f89bafe44ca2f30da148267dea285ad6697d2090"
+  "sequence": 91,
+  "evidence": "begin"
 }
