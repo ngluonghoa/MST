@@ -4,10 +4,10 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795963902,
-  "pending": "mst33-530-type-fix-tree",
-  "operation": "tree",
-  "pending_digest": "480316eae92fbda8cf46710877f73012991b7c428c6ea2bf7ea79cf6bb7ca421",
-  "last_operation": "mst33-530-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-530-type-fix-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -63,8 +63,9 @@
     "mst33-530-tree",
     "mst33-530-commit",
     "mst33-530-branch",
-    "mst33-530-pr"
+    "mst33-530-pr",
+    "mst33-530-type-fix-tree"
   ],
-  "sequence": 120,
-  "evidence": "begin"
+  "sequence": 121,
+  "evidence": "verified single-file typing correction tree 3de3729700dd87737f68a9c40b2444114a744462"
 }
