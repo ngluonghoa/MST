@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "functional-525-turn-end",
+  "operation": "turn_end",
+  "pending_digest": "011c54aaf62787d4d903a479b6a0b5440da8b6de7d0889884df572e51ceaf711",
   "last_operation": "cp525-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -25,6 +25,6 @@
     "cp525-handoff",
     "cp525-receipt"
   ],
-  "sequence": 32,
-  "evidence": "verified §525 receipt 7254061946"
+  "sequence": 33,
+  "evidence": "begin"
 }
