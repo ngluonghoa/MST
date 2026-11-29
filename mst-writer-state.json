@@ -4,15 +4,15 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "governance-234-ready",
+  "operation": "governance",
+  "pending_digest": "2d81babc7e4831b1eaedd996e88806d28d88f03c138f0cf94e5cb232785bb4dc",
   "last_operation": "reconcile-legacy-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
     "reconcile-legacy-turn-end"
   ],
-  "sequence": 7,
-  "evidence": "verified legacy TURN END 7253748926"
+  "sequence": 8,
+  "evidence": "begin"
 }
