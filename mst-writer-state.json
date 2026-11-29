@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-532-entry-draft-tree",
+  "operation": "commit",
+  "pending_digest": "65577101bd0cc6d34df059be29d2acda94ceea4f6d7ee9e0e70ef4d94e29f9a5",
   "last_operation": "mst33-530-squash",
   "used_operations": [
     "reconcile-524-handoff",
@@ -72,6 +72,6 @@
     "mst33-531-risk-draft-tree",
     "mst33-530-squash"
   ],
-  "sequence": 135,
-  "evidence": "exact guarded squash 3ececef5e0af9b59901bb8f4dd69e59ff7569ab7 parent 3c20ca2e7bc17482ccc35686d675bd4323bf9b87 tree 3de3729700dd87737f68a9c40b2444114a744462"
+  "sequence": 136,
+  "evidence": "begin"
 }
