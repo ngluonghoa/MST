@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 4,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 5,
+  "owner": "MST33-20261129-1826",
+  "deadline": 1795955231,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -41,6 +41,6 @@
     "mst33-527-merge",
     "mst33-527-handoff"
   ],
-  "sequence": 67,
-  "evidence": "QUIESCENCE: preceding assistant terminal response in same MST33 chat explicitly ended foreground turn, no background task; new user request follows. | RECONCILED: main 673ca328, PR237 exact main/PR CI and Handoff revision reverified; receipt 527 and TURN END remain to reconcile; no pending operation."
+  "sequence": 68,
+  "evidence": "acquire for §527 receipt and old turn reconciliation, then new foreground turn"
 }
