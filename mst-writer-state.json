@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "functional-525-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "186b6642f62f520a093b2dd8bcf9698382a28ba3dca7bf0493261d247c285d44",
   "last_operation": "governance-234-handoff",
   "used_operations": [
     "reconcile-524-handoff",
@@ -16,6 +16,6 @@
     "governance-234-squash",
     "governance-234-handoff"
   ],
-  "sequence": 14,
-  "evidence": "Controlled handover from reconciliation writer: §524 receipt/legacy TURN END, governance #234 independent main CI and Handoff verified; new functional turn must register at 17 receipts before mutation."
+  "sequence": 15,
+  "evidence": "begin"
 }
