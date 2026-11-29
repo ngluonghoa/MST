@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 6,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 7,
+  "owner": "MST33-20261129-2309",
+  "deadline": 1795972222,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -66,6 +66,6 @@
     "mst33-530-pr",
     "mst33-530-type-fix-tree"
   ],
-  "sequence": 122,
-  "evidence": "QUIESCENCE: prior turn terminal final explicitly ended with §530 correction tree, no background; subsequent user discussion and explicit continue | RECONCILED: exact control, main §529, PR #240 head, Handoff and ledger 22 receipts readback; pending null"
+  "sequence": 123,
+  "evidence": "acquire for prior turn reconciliation and foreground continuation"
 }
