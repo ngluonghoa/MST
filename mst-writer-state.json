@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-2309-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "f8dea4340914be0db488f9ab5dee95be00ba5ae2bd9655f88bf10362d38d7ff0",
   "last_operation": "mst33-2309-reconcile-2013-end",
   "used_operations": [
     "reconcile-524-handoff",
@@ -67,6 +67,6 @@
     "mst33-530-type-fix-tree",
     "mst33-2309-reconcile-2013-end"
   ],
-  "sequence": 125,
-  "evidence": "exact legacy TURN END readback 7258683278"
+  "sequence": 126,
+  "evidence": "begin"
 }
