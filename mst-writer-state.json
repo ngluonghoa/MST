@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-530-squash",
+  "operation": "merge",
+  "pending_digest": "ee046661e1bcbfd6440dc2960cbbc2d0a9404563cc034b12d098a243b6348973",
   "last_operation": "mst33-531-risk-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -71,6 +71,6 @@
     "mst33-530-type-fix-branch",
     "mst33-531-risk-draft-tree"
   ],
-  "sequence": 133,
-  "evidence": "verified exact four-path §531 draft tree 1e0304b93709c6cad6e713dcbec4017cce61634e; no new branch or PR until §530 completes"
+  "sequence": 134,
+  "evidence": "begin"
 }
