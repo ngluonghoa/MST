@@ -14,3 +14,5 @@ This is governance only, not a functional checkpoint or trade/data authorization
 - Preserve existing job names, publisher/diagnostic dependencies, H2/H3, coverage floors, wheel parity and security scans.
   CI-only tools, no production source, cache, provider, scheduler or MFX changes.
 - Future work: eliminate measured legacy typing debt and expand mutation/property/fuzz scope with real evidence; no invented project-wide adequacy.
+
+Mandatory suite inventory verifies all six exact test methods, fixed profile/seeds/budget, actual run count and no skips/expected failures. Three independent guard regressions cover incomplete mypy output, diagnostic multiplicity and drift in scope/budget.
