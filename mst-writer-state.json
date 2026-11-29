@@ -4,9 +4,9 @@
   "epoch": 5,
   "owner": "MST33-20261129-1826",
   "deadline": 1795955231,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-528-tree",
+  "operation": "commit",
+  "pending_digest": "b895bd1524a3aac18cbf8477ff178ef3bf8bacca90cd0f01a28ca02017646c3e",
   "last_operation": "mst33-1826-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
@@ -44,6 +44,6 @@
     "mst33-reconcile-old-turn-end",
     "mst33-1826-turn-start"
   ],
-  "sequence": 74,
-  "evidence": "verified new TURN START 7255154393"
+  "sequence": 75,
+  "evidence": "begin"
 }
