@@ -4,9 +4,9 @@
   "epoch": 5,
   "owner": "MST33-20261129-1826",
   "deadline": 1795955231,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-528-branch",
+  "operation": "branch",
+  "pending_digest": "c97288174de1d5c1038bdac3f48b058bcec77d305bed0ca4ac8e501ceab39495",
   "last_operation": "mst33-528-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -47,6 +47,6 @@
     "mst33-528-tree-h3-adjust",
     "mst33-528-commit"
   ],
-  "sequence": 80,
-  "evidence": "verified §528 commit f89bafe44ca2f30da148267dea285ad6697d2090"
+  "sequence": 81,
+  "evidence": "begin"
 }
