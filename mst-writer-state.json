@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-535-liquidity-draft-tree",
+  "operation": "commit",
+  "pending_digest": "1077a4ab29db84737460f6cf43886a7ae5704a646dc0f5e773be6470f815a2e2",
   "last_operation": "mst33-534-settlement-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -80,6 +80,6 @@
     "mst33-531-pr",
     "mst33-534-settlement-draft-tree"
   ],
-  "sequence": 151,
-  "evidence": "draft tree 69a3432ca30187f8742f91002c16192b44dfd2cc four paths exact readback, no credit"
+  "sequence": 152,
+  "evidence": "begin"
 }
