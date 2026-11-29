@@ -4,10 +4,10 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795961682,
-  "pending": "mst33-528-pr",
-  "operation": "pr",
-  "pending_digest": "db654b1d97a6bd9925061a31a157dc1811937e68f2c2f891034d16e2d61b6023",
-  "last_operation": "mst33-2013-turn-start",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-528-pr",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -48,8 +48,9 @@
     "mst33-528-commit",
     "mst33-528-branch",
     "mst33-reconcile-1826-end",
-    "mst33-2013-turn-start"
+    "mst33-2013-turn-start",
+    "mst33-528-pr"
   ],
-  "sequence": 89,
-  "evidence": "begin"
+  "sequence": 90,
+  "evidence": "verified §528 PR 238 head f89bafe44ca2f30da148267dea285ad6697d2090"
 }
