@@ -4,13 +4,14 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": "reconcile-524-receipt",
-  "operation": "receipt",
-  "pending_digest": "4607bf5c676499892b71e10cdbabd7790c36ff36d410977950ae66ac2ba79b9e",
-  "last_operation": "reconcile-524-handoff",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "reconcile-524-receipt",
   "used_operations": [
-    "reconcile-524-handoff"
+    "reconcile-524-handoff",
+    "reconcile-524-receipt"
   ],
-  "sequence": 4,
-  "evidence": "begin"
+  "sequence": 5,
+  "evidence": "verified receipt 7253738736"
 }
