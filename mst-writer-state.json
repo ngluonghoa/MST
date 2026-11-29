@@ -4,10 +4,10 @@
   "epoch": 6,
   "owner": "MST33-20261129-2013",
   "deadline": 1795961682,
-  "pending": "mst33-528-merge",
-  "operation": "merge",
-  "pending_digest": "19400215d99e7d800e0cbf85da2a787d30552d1a222212802207d4403bfdfbf0",
-  "last_operation": "mst33-528-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-528-merge",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -49,8 +49,9 @@
     "mst33-528-branch",
     "mst33-reconcile-1826-end",
     "mst33-2013-turn-start",
-    "mst33-528-pr"
+    "mst33-528-pr",
+    "mst33-528-merge"
   ],
-  "sequence": 91,
-  "evidence": "begin"
+  "sequence": 92,
+  "evidence": "verified §528 squash e70f6f2a6aaa134ab944ca17a3b9ca65ffa8dab6 after connector call-count limit; no duplicate merge"
 }
