@@ -4,9 +4,9 @@
   "epoch": 5,
   "owner": "MST33-20261129-1826",
   "deadline": 1795955231,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-reconcile-old-turn-end",
+  "operation": "turn_end",
+  "pending_digest": "a41a6aba598ba464127f5a46d353b506e4652de4afd57163dd51478b2ce03281",
   "last_operation": "mst33-reconcile-527-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -42,6 +42,6 @@
     "mst33-527-handoff",
     "mst33-reconcile-527-receipt"
   ],
-  "sequence": 70,
-  "evidence": "verified §527 receipt 7255134027"
+  "sequence": 71,
+  "evidence": "begin"
 }
