@@ -4,10 +4,10 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": "functional-525-turn-end",
-  "operation": "turn_end",
-  "pending_digest": "011c54aaf62787d4d903a479b6a0b5440da8b6de7d0889884df572e51ceaf711",
-  "last_operation": "cp525-receipt",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "functional-525-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -23,8 +23,9 @@
     "cp525-h3-order-fix",
     "cp525-squash",
     "cp525-handoff",
-    "cp525-receipt"
+    "cp525-receipt",
+    "functional-525-turn-end"
   ],
-  "sequence": 33,
-  "evidence": "begin"
+  "sequence": 34,
+  "evidence": "verified functional TURN END 7254087639"
 }
