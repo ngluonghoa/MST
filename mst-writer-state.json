@@ -4,9 +4,9 @@
   "epoch": 5,
   "owner": "MST33-20261129-1826",
   "deadline": 1795955231,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-reconcile-527-receipt",
+  "operation": "receipt",
+  "pending_digest": "73733d9dbba26bc754b053deb7c030412a43719c5106dca9c71530c3d0edc94c",
   "last_operation": "mst33-527-handoff",
   "used_operations": [
     "reconcile-524-handoff",
@@ -41,6 +41,6 @@
     "mst33-527-merge",
     "mst33-527-handoff"
   ],
-  "sequence": 68,
-  "evidence": "acquire for §527 receipt and old turn reconciliation, then new foreground turn"
+  "sequence": 69,
+  "evidence": "begin"
 }
