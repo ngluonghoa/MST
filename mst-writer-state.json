@@ -4,10 +4,10 @@
   "epoch": 4,
   "owner": "MST33-20261129-functional-526",
   "deadline": 1795951492,
-  "pending": "mst33-527-merge",
-  "operation": "merge",
-  "pending_digest": "05f6d425937839046f7977be78399d1f0299470efe59009267206b1e88500990",
-  "last_operation": "mst33-527-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-527-merge",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -37,8 +37,9 @@
     "mst33-527-tree",
     "mst33-527-commit",
     "mst33-527-branch",
-    "mst33-527-pr"
+    "mst33-527-pr",
+    "mst33-527-merge"
   ],
-  "sequence": 63,
-  "evidence": "begin"
+  "sequence": 64,
+  "evidence": "verified squash PR #237 673ca3281e814cb5d4f4f57c4df6794a413e55da"
 }
