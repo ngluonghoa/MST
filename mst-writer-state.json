@@ -4,9 +4,9 @@
   "epoch": 7,
   "owner": "MST33-20261129-2309",
   "deadline": 1795972222,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-2309-reconcile-2013-end",
+  "operation": "turn_end",
+  "pending_digest": "ebc1a5442361365ad18ef6f64066b8d07b05656279213860966a6ae9da60bd9b",
   "last_operation": "mst33-530-type-fix-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -66,6 +66,6 @@
     "mst33-530-pr",
     "mst33-530-type-fix-tree"
   ],
-  "sequence": 123,
-  "evidence": "acquire for prior turn reconciliation and foreground continuation"
+  "sequence": 124,
+  "evidence": "begin"
 }
