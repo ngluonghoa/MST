@@ -4,17 +4,18 @@
   "epoch": 2,
   "owner": "MST32-reconcile-524",
   "deadline": 1795947716,
-  "pending": "governance-234-handoff",
-  "operation": "handoff",
-  "pending_digest": "8e4e5b93e90574028828da6538a9ae1f9e721a1f5fe75bfe17d05a7864ec9e42",
-  "last_operation": "governance-234-squash",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "governance-234-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
     "reconcile-legacy-turn-end",
     "governance-234-ready",
-    "governance-234-squash"
+    "governance-234-squash",
+    "governance-234-handoff"
   ],
-  "sequence": 12,
-  "evidence": "begin"
+  "sequence": 13,
+  "evidence": "Cooperative governance Handoff CAS/readback AHj4eMTl8LDqSXD1d689GChtjAyG4o-lpFkywLYhBWPL5AWQ7A9mnpyGF5qPus4YevREEky-lWj0NFi9zUT-AlxSQOabZMRWgaxrCnzD8T9R"
 }
