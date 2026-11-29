@@ -4,10 +4,10 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": "cp525-tree",
-  "operation": "commit",
-  "pending_digest": "4b6fb5b50a44e989b0b5bed7365d79513db0fdeca2f1533023a9c2ea380164a1",
-  "last_operation": "functional-525-turn-start",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "cp525-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -15,8 +15,9 @@
     "governance-234-ready",
     "governance-234-squash",
     "governance-234-handoff",
-    "functional-525-turn-start"
+    "functional-525-turn-start",
+    "cp525-tree"
   ],
-  "sequence": 17,
-  "evidence": "begin"
+  "sequence": 18,
+  "evidence": "§525 tree readback 52debbb8d4fcc581662b8ec63f090a965c13f083"
 }
