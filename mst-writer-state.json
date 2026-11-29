@@ -4,9 +4,9 @@
   "epoch": 3,
   "owner": "MST32-functional-525",
   "deadline": 1795948340,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "cp525-commit",
+  "operation": "commit",
+  "pending_digest": "c30de2439dcebb9b530a2a287450fc69f086c27944d9f9ab6f4d60b504743fb8",
   "last_operation": "cp525-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -18,6 +18,6 @@
     "functional-525-turn-start",
     "cp525-tree"
   ],
-  "sequence": 18,
-  "evidence": "§525 tree readback 52debbb8d4fcc581662b8ec63f090a965c13f083"
+  "sequence": 19,
+  "evidence": "begin"
 }
