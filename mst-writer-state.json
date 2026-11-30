@@ -4,9 +4,9 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-1236-534-branch",
+  "operation": "branch",
+  "pending_digest": "5f0825a84c96ff96ce10f4fd952c46eabce625df4b8c842f7ea9508d3f364ab0",
   "last_operation": "mst33-1236-534-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -103,6 +103,6 @@
     "mst33-1236-533-receipt",
     "mst33-1236-534-commit"
   ],
-  "sequence": 200,
-  "evidence": "commit 9abfe4e0939925bbbb220800f414d94159e2c4fa exact readback"
+  "sequence": 201,
+  "evidence": "begin"
 }
