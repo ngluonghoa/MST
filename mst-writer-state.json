@@ -4,9 +4,9 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst34-1521-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "9b5acb17b0d6a72dc77458cbbd21e121d6efbe38e0fc59cb0a52eca748f9559c",
   "last_operation": "mst34-reconcile-1236-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
@@ -111,6 +111,6 @@
     "mst34-reconcile-534-receipt",
     "mst34-reconcile-1236-turn-end"
   ],
-  "sequence": 220,
-  "evidence": "acquire"
+  "sequence": 221,
+  "evidence": "begin"
 }
