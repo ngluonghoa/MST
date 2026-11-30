@@ -4,10 +4,10 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": "mst34-1521-543-draft-tree",
-  "operation": "commit",
-  "pending_digest": "2fff88c443b59b45bae0ca872b6c8b4192526fb220bdde4c704c84b150c0f2ac",
-  "last_operation": "mst34-1521-542-draft-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-1521-543-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -121,8 +121,9 @@
     "mst34-1521-536-commit",
     "mst34-1521-536-branch",
     "mst34-1521-536-pr",
-    "mst34-1521-542-draft-tree"
+    "mst34-1521-542-draft-tree",
+    "mst34-1521-543-draft-tree"
   ],
-  "sequence": 245,
-  "evidence": "begin"
+  "sequence": 246,
+  "evidence": "§543 draft tree c2f6b50afd4295e6448dd0d268a867ff6f98358c exact four-file delta from §542; uncommitted/untested/not credited"
 }
