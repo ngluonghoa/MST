@@ -2,8 +2,8 @@
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
   "epoch": 8,
-  "owner": "MST33-20261130-1236",
-  "deadline": 1796020581,
+  "owner": null,
+  "deadline": 0,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -107,6 +107,6 @@
     "mst33-1236-540-draft-tree",
     "mst33-1236-534-merge"
   ],
-  "sequence": 208,
-  "evidence": "PR244 squash 9cf82b8c413de9d8790b2c77712e3d428a6a8e94 exact parent/tree/main"
+  "sequence": 209,
+  "evidence": "QUIESCENCE: user explicitly confirms MST33 stopped in current chat | RECONCILED: old reservation none, main §534 9cf82b8c413de9d8790b2c77712e3d428a6a8e94, PR #244 and main CI success; Handoff and ledger §533, old turn remains open for reconciliation"
 }
