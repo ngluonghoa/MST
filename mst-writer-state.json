@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-541-draft-tree",
-  "operation": "commit",
-  "pending_digest": "86e3fbfc8be829523e6393e0fbe8eb3d4057d86243078c4f2d72dffeaff7046c",
-  "last_operation": "mst35-2212-540-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-541-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -148,8 +148,9 @@
     "mst35-2212-538-h3-commit",
     "mst35-2212-538-h3-branch",
     "mst35-2212-539-h3-rebase-tree",
-    "mst35-2212-540-h3-rebase-tree"
+    "mst35-2212-540-h3-rebase-tree",
+    "mst35-2212-541-draft-tree"
   ],
-  "sequence": 300,
-  "evidence": "begin"
+  "sequence": 301,
+  "evidence": "§541 draft tree 8bde81a3fc1efd049a7bb571e096fd20dc0dda5a exact 4-file delta from §540 draft; code/tests based on source §15.4 and B4 R_F manifest; H3 predicted and untested, no checkpoint credit"
 }
