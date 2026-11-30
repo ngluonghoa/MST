@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-538-squash",
-  "operation": "merge",
-  "pending_digest": "66f0fc9c7f47a46fef2938563cd1187dfa06ed47c5fba320850b78eab5422e6a",
-  "last_operation": "mst35-2212-541-draft-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-538-squash",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -149,8 +149,9 @@
     "mst35-2212-538-h3-branch",
     "mst35-2212-539-h3-rebase-tree",
     "mst35-2212-540-h3-rebase-tree",
-    "mst35-2212-541-draft-tree"
+    "mst35-2212-541-draft-tree",
+    "mst35-2212-538-squash"
   ],
-  "sequence": 302,
-  "evidence": "begin"
+  "sequence": 303,
+  "evidence": "§538 squash 0f2586de1c42d93081a109108b5e24fa6dd7249f exact tree and sole parent, main and PR readback; independent main CI pending"
 }
