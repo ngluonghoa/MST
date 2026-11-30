@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-543-draft-tree",
-  "operation": "commit",
-  "pending_digest": "03d009f68fb9beaaf585a139636b18dbc2e1e613fe66bd09d641d01d7e2cb21b",
-  "last_operation": "mst35-2212-542-draft-correct-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-543-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -152,8 +152,9 @@
     "mst35-2212-541-draft-tree",
     "mst35-2212-538-squash",
     "mst35-2212-542-draft-tree",
-    "mst35-2212-542-draft-correct-tree"
+    "mst35-2212-542-draft-correct-tree",
+    "mst35-2212-543-draft-tree"
   ],
-  "sequence": 308,
-  "evidence": "begin"
+  "sequence": 309,
+  "evidence": "§543 draft tree 3f58a09f5ffa2f3d2979738f8c6a2920352b5b0d exact 4-file delta from §542 draft; explicit no-chase and cost-adjusted cap, H3 provisional, untested/no credit"
 }
