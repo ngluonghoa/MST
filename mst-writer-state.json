@@ -4,10 +4,10 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": "mst36-540-handoff",
-  "operation": "handoff",
-  "pending_digest": "360c67166a22cd5270b21dc1433fc9089de6b3f2a2b7f5201f8e2c2124e0eb33",
-  "last_operation": "mst36-545-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst36-540-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -181,8 +181,9 @@
     "mst36-542-h3-rebase-tree",
     "mst36-543-h3-rebase-tree",
     "mst36-544-h3-rebase-tree",
-    "mst36-545-h3-rebase-tree"
+    "mst36-545-h3-rebase-tree",
+    "mst36-540-handoff"
   ],
-  "sequence": 367,
-  "evidence": "begin"
+  "sequence": 368,
+  "evidence": "§540 exact Handoff CAS/readback AHj4eMRXehQ6FSRKkx_b8pmOVjemOifIc_N0EoUTsKBEsrlaomz6epkVC6RXHm67EOd2cp2WysUMzWQqdpzM-w1vMi1abEc0MQUxevs4WC2y"
 }
