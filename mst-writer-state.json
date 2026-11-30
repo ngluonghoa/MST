@@ -4,10 +4,10 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": "mst33-1236-540-draft-tree",
-  "operation": "tree",
-  "pending_digest": "27055ddb46294852a63564d0808723cd6bbd222e751f0c496c782cec723c3488",
-  "last_operation": "mst33-1236-534-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-1236-540-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -103,8 +103,9 @@
     "mst33-1236-533-receipt",
     "mst33-1236-534-commit",
     "mst33-1236-534-branch",
-    "mst33-1236-534-pr"
+    "mst33-1236-534-pr",
+    "mst33-1236-540-draft-tree"
   ],
-  "sequence": 205,
-  "evidence": "begin"
+  "sequence": 206,
+  "evidence": "§540 draft tree 76141532e1b5e0a0beb35cb077395ced53f97d07 exact four-file diff from §539 draft; not credited"
 }
