@@ -4,9 +4,9 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst36-2344-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "cd79178f8e00bd410bbc1e3b9bbbc31b060d1f9a7f87cd9d1f60609cbff55741",
   "last_operation": "mst36-reconcile-mst35-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
@@ -172,6 +172,6 @@
     "mst36-reconcile-539-receipt",
     "mst36-reconcile-mst35-turn-end"
   ],
-  "sequence": 344,
-  "evidence": "https://github.com/ngluonghoa/MST/issues/214#issuecomment-7285257816"
+  "sequence": 345,
+  "evidence": "begin"
 }
