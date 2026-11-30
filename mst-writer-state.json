@@ -4,9 +4,9 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-1236-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "ae2d96368055b1a64f8d746f94a9e7b30c9b9397ae559c86a3ae2e05c91b9067",
   "last_operation": "mst33-1236-reconcile-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
@@ -90,6 +90,6 @@
     "mst33-532-commit",
     "mst33-1236-reconcile-turn-end"
   ],
-  "sequence": 174,
-  "evidence": "old TURN END exact ledger comment 7269838637"
+  "sequence": 175,
+  "evidence": "begin"
 }
