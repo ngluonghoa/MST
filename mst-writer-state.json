@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 7,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 8,
+  "owner": "MST33-20261130-1236",
+  "deadline": 1796020581,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -89,6 +89,6 @@
     "mst33-531-receipt",
     "mst33-532-commit"
   ],
-  "sequence": 171,
-  "evidence": "QUIESCENCE: user explicitly confirmed all old executions stopped 2026-11-30 ICT | RECONCILED: stable control f2d9b479; no pending; main 584d475b; PR241/main CI 46285776555 PASS; ledger receipt 7259276800; Handoff exact revision readback; §532 unreferenced commit 612df38b retained"
+  "sequence": 172,
+  "evidence": "acquire after explicit quiescence and recovery; reconcile prior TURN END first"
 }
