@@ -4,10 +4,10 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": "mst36-reconcile-mst35-turn-end",
-  "operation": "turn_end",
-  "pending_digest": "e567167391b85645c737563cc123198630ce677f2710fdeb2cca61dd50b44c2b",
-  "last_operation": "mst36-reconcile-539-receipt",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst36-reconcile-mst35-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -169,8 +169,9 @@
     "mst35-2212-539-merge",
     "mst35-2212-548-draft-tree",
     "mst36-reconcile-539-handoff",
-    "mst36-reconcile-539-receipt"
+    "mst36-reconcile-539-receipt",
+    "mst36-reconcile-mst35-turn-end"
   ],
-  "sequence": 343,
-  "evidence": "begin"
+  "sequence": 344,
+  "evidence": "https://github.com/ngluonghoa/MST/issues/214#issuecomment-7285257816"
 }
