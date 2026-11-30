@@ -4,9 +4,9 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst36-540-handoff",
+  "operation": "handoff",
+  "pending_digest": "360c67166a22cd5270b21dc1433fc9089de6b3f2a2b7f5201f8e2c2124e0eb33",
   "last_operation": "mst36-545-h3-rebase-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -183,6 +183,6 @@
     "mst36-544-h3-rebase-tree",
     "mst36-545-h3-rebase-tree"
   ],
-  "sequence": 366,
-  "evidence": "§545 rebased H3-only correction tree c0dbb2b9febb09a5fbe7721a36a849adbc1d3842 from 22d74434f0de223cd9f2d64d5640dd0ed80ca9e3; exact §539 main row restored, no CI or checkpoint credit; verify predecessor before publication"
+  "sequence": 367,
+  "evidence": "begin"
 }
