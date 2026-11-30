@@ -4,10 +4,10 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": "mst34-1521-536-handoff",
-  "operation": "handoff",
-  "pending_digest": "1af16042b8aa7438380d6b5d5a379ab059ef9a817887ce273f1cd8df5c3e2627",
-  "last_operation": "mst34-1521-544-draft-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-1521-536-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -124,8 +124,9 @@
     "mst34-1521-542-draft-tree",
     "mst34-1521-543-draft-tree",
     "mst34-1521-536-merge",
-    "mst34-1521-544-draft-tree"
+    "mst34-1521-544-draft-tree",
+    "mst34-1521-536-handoff"
   ],
-  "sequence": 251,
-  "evidence": "begin"
+  "sequence": 252,
+  "evidence": "Handoff §536 exact CAS/readback revision AHj4eMTLygeG3BAxeNjOKFlO61qg_DK18LZK-nAJmcLzxUYXzSWZPjYAcSgE1M5rE00UTR0vLCXCbTS1Z4brwVNhoJVu4163SMv8d0djirRF"
 }
