@@ -4,10 +4,10 @@
   "epoch": 9,
   "owner": "MST34-20261130-1512-reconcile",
   "deadline": 1796029912,
-  "pending": "mst34-reconcile-534-receipt",
-  "operation": "receipt",
-  "pending_digest": "2d6b11cc24b1d9e011648baa0d7552cb40a7d822ae5f56069cbe7e1f14a97022",
-  "last_operation": "mst34-reconcile-534-punctuation",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-reconcile-534-receipt",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -107,8 +107,9 @@
     "mst33-1236-540-draft-tree",
     "mst33-1236-534-merge",
     "mst34-reconcile-534-handoff",
-    "mst34-reconcile-534-punctuation"
+    "mst34-reconcile-534-punctuation",
+    "mst34-reconcile-534-receipt"
   ],
-  "sequence": 215,
-  "evidence": "begin"
+  "sequence": 216,
+  "evidence": "Verified unique §534 receipt #7272696055, batch 27, old turn 3/10"
 }
