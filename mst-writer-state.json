@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-540-h3-rebase-tree",
-  "operation": "commit",
-  "pending_digest": "ac1d49dae77a4dc27fa2b11f416ec03c158a2dae42605fbd035e137bd039aa90",
-  "last_operation": "mst35-2212-539-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-540-h3-rebase-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -147,8 +147,9 @@
     "mst35-2212-538-h3-tree",
     "mst35-2212-538-h3-commit",
     "mst35-2212-538-h3-branch",
-    "mst35-2212-539-h3-rebase-tree"
+    "mst35-2212-539-h3-rebase-tree",
+    "mst35-2212-540-h3-rebase-tree"
   ],
-  "sequence": 298,
-  "evidence": "begin"
+  "sequence": 299,
+  "evidence": "§540 rebased draft tree 865f87e27ab49082896dc46fa41a738e4ee7c077 exact four-file delta against §539 rebased candidate, no credit"
 }
