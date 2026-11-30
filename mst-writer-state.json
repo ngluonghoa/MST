@@ -4,10 +4,10 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": "mst36-549-draft-tree",
-  "operation": "commit",
-  "pending_digest": "f0cd3dcbc39e4ec318d12d6147abd4f018e067b3d8f34996651b14054547513f",
-  "last_operation": "mst36-548-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst36-549-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -189,8 +189,9 @@
     "mst36-541-pr",
     "mst36-546-h3-rebase-tree",
     "mst36-547-h3-rebase-tree",
-    "mst36-548-h3-rebase-tree"
+    "mst36-548-h3-rebase-tree",
+    "mst36-549-draft-tree"
   ],
-  "sequence": 383,
-  "evidence": "begin"
+  "sequence": 384,
+  "evidence": "§549 B5 exact R0 candidate draft tree 880b3d8ad7d55571f652f569aa53303c4756d27e from untested §548 e43d9abeec91b012c21e282edc3e895b11b0c770; reuse common bullish breakout geometry with distinct B5 variants, exact event identity and latest D1 ATR; 5 synthetic methods, H3 estimated; no CI/credit, verify predecessor"
 }
