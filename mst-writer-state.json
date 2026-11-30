@@ -4,9 +4,9 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst36-540-pr",
+  "operation": "pr",
+  "pending_digest": "878d590c0e164194407e53fb4b0214a8910bf82103f462713c690f32e85b0c87",
   "last_operation": "mst36-540-branch",
   "used_operations": [
     "reconcile-524-handoff",
@@ -176,6 +176,6 @@
     "mst36-540-commit",
     "mst36-540-branch"
   ],
-  "sequence": 352,
-  "evidence": "§540 branch mst36/540-b4-early exact 8c69abf3f1143562f5cdb69cdc5de9f60c85014d"
+  "sequence": 353,
+  "evidence": "begin"
 }
