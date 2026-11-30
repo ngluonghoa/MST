@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-542-draft-correct-tree",
+  "operation": "commit",
+  "pending_digest": "8b9fb35316fd864f27f5ef52215f8fd6528da4f431516583338c997b7cff3f81",
   "last_operation": "mst35-2212-542-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -153,6 +153,6 @@
     "mst35-2212-538-squash",
     "mst35-2212-542-draft-tree"
   ],
-  "sequence": 305,
-  "evidence": "§542 draft tree 2ded1957b73764b22b40cd29ec6bc9a70ee14614 exact 4-file delta from §541 draft; structural HL stop, causal D1 pivot resistance and explicit net cost; H3 provisional, untested, no credit"
+  "sequence": 306,
+  "evidence": "begin"
 }
