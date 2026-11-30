@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 10,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 11,
+  "owner": "MST35-20261130-2212",
+  "deadline": 1796055224,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -135,6 +135,6 @@
     "mst34-1521-537-receipt",
     "mst34-1521-538-commit"
   ],
-  "sequence": 268,
-  "evidence": "QUIESCENCE: user explicitly confirms MST34 fully stopped | RECONCILED: main/Handoff/Ledger §537, no §538 ref/PR/searchable commit or in-progress CI; exact prepared §538 tree 36bec218cacff7a7000a48063dd444e8f3888692 differs from accepted §537 by four expected files. Unreachable commit object may exist; no published outcome found; retire old op ID, never blindly retry; new commit from verified tree/parent requires fresh reservation."
+  "sequence": 269,
+  "evidence": "acquire"
 }
