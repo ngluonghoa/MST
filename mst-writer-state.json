@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-538-fixture-tree",
-  "operation": "commit",
-  "pending_digest": "76cedae6920ab98983512fe6cf4bc1f3d9dc301a4d5aaa4ccefb21650ca72068",
-  "last_operation": "mst35-2212-538-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-538-fixture-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -138,8 +138,9 @@
     "mst35-2212-turn-start",
     "mst35-2212-538-commit",
     "mst35-2212-538-branch",
-    "mst35-2212-538-pr"
+    "mst35-2212-538-pr",
+    "mst35-2212-538-fixture-tree"
   ],
-  "sequence": 280,
-  "evidence": "begin"
+  "sequence": 281,
+  "evidence": "§538 fixture-only tree 71c89ed8ef4745343b1f9a6da1dc41cd1e9fe6a8; exact one-file delta, blob 301096e7a91860e04078db8b6482d05327fe27b4"
 }
