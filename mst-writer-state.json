@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-539-h3-rebase-tree",
+  "operation": "commit",
+  "pending_digest": "535a9e381d95b4d2d642efb78fe1ff3bbab6a9329a8cd90b4f1706c3e022b971",
   "last_operation": "mst35-2212-538-h3-branch",
   "used_operations": [
     "reconcile-524-handoff",
@@ -148,6 +148,6 @@
     "mst35-2212-538-h3-commit",
     "mst35-2212-538-h3-branch"
   ],
-  "sequence": 295,
-  "evidence": "§538 PR #248 H3-only corrected branch head 59ebe0a31d52eb360ecac6be8e826f1d4a4920ee"
+  "sequence": 296,
+  "evidence": "begin"
 }
