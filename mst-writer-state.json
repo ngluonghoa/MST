@@ -1,9 +1,9 @@
 {
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
-  "epoch": 9,
-  "owner": null,
-  "deadline": 0,
+  "epoch": 10,
+  "owner": "MST34-20261130-1521",
+  "deadline": 1796030452,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -111,6 +111,6 @@
     "mst34-reconcile-534-receipt",
     "mst34-reconcile-1236-turn-end"
   ],
-  "sequence": 219,
-  "evidence": "Reconciliation-only release: user confirmed old turn stopped; §534 Handoff and receipt and old TURN END read back; batch 27; next §535; no new functional turn started."
+  "sequence": 220,
+  "evidence": "acquire"
 }
