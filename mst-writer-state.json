@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-542-draft-correct-tree",
-  "operation": "commit",
-  "pending_digest": "8b9fb35316fd864f27f5ef52215f8fd6528da4f431516583338c997b7cff3f81",
-  "last_operation": "mst35-2212-542-draft-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-542-draft-correct-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -151,8 +151,9 @@
     "mst35-2212-540-h3-rebase-tree",
     "mst35-2212-541-draft-tree",
     "mst35-2212-538-squash",
-    "mst35-2212-542-draft-tree"
+    "mst35-2212-542-draft-tree",
+    "mst35-2212-542-draft-correct-tree"
   ],
-  "sequence": 306,
-  "evidence": "begin"
+  "sequence": 307,
+  "evidence": "§542 draft corrected exported function name and provisional H3 row, tree b6208430cd4f20e9005bef948943b10819508983 exact four-file delta from §541 draft; untested/no credit"
 }
