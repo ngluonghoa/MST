@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-538-handoff",
+  "operation": "handoff",
+  "pending_digest": "b91d4caac7593277f831b3b6ffce92f9bdc5e58d1fc000ba2ddeb612eef4f0c3",
   "last_operation": "mst35-2212-543-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -155,6 +155,6 @@
     "mst35-2212-542-draft-correct-tree",
     "mst35-2212-543-draft-tree"
   ],
-  "sequence": 309,
-  "evidence": "§543 draft tree 3f58a09f5ffa2f3d2979738f8c6a2920352b5b0d exact 4-file delta from §542 draft; explicit no-chase and cost-adjusted cap, H3 provisional, untested/no credit"
+  "sequence": 310,
+  "evidence": "begin"
 }
