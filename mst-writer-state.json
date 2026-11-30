@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-turn-start",
+  "operation": "turn_start",
+  "pending_digest": "3769bcff8bb729b2373e340e6cc9709cdcc3661e206423fbad702631569b0372",
   "last_operation": "mst35-reconcile-mst34-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
@@ -136,6 +136,6 @@
     "mst34-1521-538-commit",
     "mst35-reconcile-mst34-turn-end"
   ],
-  "sequence": 271,
-  "evidence": "Verified old TURN END #7282671417; 30 cumulative; 3/10 old turn; next §538"
+  "sequence": 272,
+  "evidence": "begin"
 }
