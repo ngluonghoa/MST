@@ -4,9 +4,9 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst36-541-handoff",
+  "operation": "handoff",
+  "pending_digest": "41863097771bf4911b22c247482eaaadf0c7df1e0014ef9740a8cb88c9ce478a",
   "last_operation": "mst36-541-merge",
   "used_operations": [
     "reconcile-524-handoff",
@@ -193,6 +193,6 @@
     "mst36-549-draft-tree",
     "mst36-541-merge"
   ],
-  "sequence": 386,
-  "evidence": "§541 guarded squash 0e5a749479e83bf0ed4577f403acd7e656e9c4e7 exact tree 29f9bd39543c667ddd486414f3849e99bd729bd0 sole parent 39b41eda8c629103dfc08d26b4176ad2f80a9973; branch/PR CI PASS; independent main CI pending"
+  "sequence": 387,
+  "evidence": "begin"
 }
