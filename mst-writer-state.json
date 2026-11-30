@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-538-h3-tree",
-  "operation": "commit",
-  "pending_digest": "d90a1e0fe25ff580f20038ad3973635135849a3a2212074ff921ad35655bdb3a",
-  "last_operation": "mst35-2212-540-rebased-draft-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-538-h3-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -143,8 +143,9 @@
     "mst35-2212-538-fixture-commit",
     "mst35-2212-538-fixture-branch",
     "mst35-2212-539-rebased-draft-tree",
-    "mst35-2212-540-rebased-draft-tree"
+    "mst35-2212-540-rebased-draft-tree",
+    "mst35-2212-538-h3-tree"
   ],
-  "sequence": 290,
-  "evidence": "begin"
+  "sequence": 291,
+  "evidence": "§538 H3 measured matrix-only tree 6b948f5a3fb995e87131fbde48c7d2a9e9fbecd9; exact one-file correction 19→20 lines per failed CI"
 }
