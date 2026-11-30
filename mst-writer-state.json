@@ -4,9 +4,9 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst36-reconcile-539-handoff",
+  "operation": "handoff",
+  "pending_digest": "1034cf61e9dc727f87e22860643341289320e67bc2bc66f6494f6fed179f1502",
   "last_operation": "mst35-2212-548-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -169,6 +169,6 @@
     "mst35-2212-539-merge",
     "mst35-2212-548-draft-tree"
   ],
-  "sequence": 338,
-  "evidence": "Owner explicitly confirmed MST35 stopped completely; reconciled read-only snapshot main a753caaf84b5f36a489df4d6b12c1da2dc52261c, Handoff §538 and ledger #214 through §538, §539 merged exact main CI success; pending null. Recovery for §539 closure, then new functional turn."
+  "sequence": 339,
+  "evidence": "begin"
 }
