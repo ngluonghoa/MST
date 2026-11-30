@@ -4,9 +4,9 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst34-1521-536-handoff",
+  "operation": "handoff",
+  "pending_digest": "1af16042b8aa7438380d6b5d5a379ab059ef9a817887ce273f1cd8df5c3e2627",
   "last_operation": "mst34-1521-544-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -126,6 +126,6 @@
     "mst34-1521-536-merge",
     "mst34-1521-544-draft-tree"
   ],
-  "sequence": 250,
-  "evidence": "§544 draft tree 2442afd9713256926abd4d029be1f3f0a96509d6 exact four-file delta from §543; uncommitted/untested/not credited"
+  "sequence": 251,
+  "evidence": "begin"
 }
