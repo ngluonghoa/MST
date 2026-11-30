@@ -4,10 +4,10 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": "mst33-1236-533-branch",
-  "operation": "branch",
-  "pending_digest": "f9c0b416775eeb8515c0c2045b44c0fb004385996e50cc2d1aa7c1264a1f3113",
-  "last_operation": "mst33-1236-533-commit",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-1236-533-branch",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -95,8 +95,9 @@
     "mst33-1236-532-merge",
     "mst33-1236-532-handoff",
     "mst33-1236-532-receipt",
-    "mst33-1236-533-commit"
+    "mst33-1236-533-commit",
+    "mst33-1236-533-branch"
   ],
-  "sequence": 189,
-  "evidence": "begin"
+  "sequence": 190,
+  "evidence": "branch mst33/533-b3-session exact readback 69d5d9a7af2bb7bb74337e324d7a451024d881ea"
 }
