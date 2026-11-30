@@ -4,10 +4,10 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": "mst33-1236-532-merge",
-  "operation": "merge",
-  "pending_digest": "a7452fbbd4871fbb41974fdaaf432f0a6ac1ff4c4c05e792366aa2709cfdb8e0",
-  "last_operation": "mst33-1236-532-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst33-1236-532-merge",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -91,8 +91,9 @@
     "mst33-1236-reconcile-turn-end",
     "mst33-1236-turn-start",
     "mst33-1236-532-branch",
-    "mst33-1236-532-pr"
+    "mst33-1236-532-pr",
+    "mst33-1236-532-merge"
   ],
-  "sequence": 181,
-  "evidence": "begin"
+  "sequence": 182,
+  "evidence": "PR242 squash ec79a0877649bbbc80c824a39908a6e56353feb2 exact parent/tree/main"
 }
