@@ -4,10 +4,10 @@
   "epoch": 9,
   "owner": "MST34-20261130-1512-reconcile",
   "deadline": 1796029912,
-  "pending": "mst34-reconcile-534-handoff",
-  "operation": "handoff",
-  "pending_digest": "c8cc3cf2ce435398ea4057cb7bc02abb99fa4d7f10b2be1ed6c427dae27e7f3d",
-  "last_operation": "mst33-1236-534-merge",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-reconcile-534-handoff",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -105,8 +105,9 @@
     "mst33-1236-534-branch",
     "mst33-1236-534-pr",
     "mst33-1236-540-draft-tree",
-    "mst33-1236-534-merge"
+    "mst33-1236-534-merge",
+    "mst34-reconcile-534-handoff"
   ],
-  "sequence": 211,
-  "evidence": "begin"
+  "sequence": 212,
+  "evidence": "Verified one §534 entry at revision AHj4eMRd5PzY5IT8sIeyme-9QsxfnPIASXvZmD9dn3pMxd5Z3nE5emkf6W-UgZ43N8HQeDi2_Y09bajOZ02S1Efo7Gh_8p__8j4jG27gOO_0; insertion moved prior terminal period to new note (two periods); requires punctuation-only repair before receipt."
 }
