@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-turn-start",
-  "operation": "turn_start",
-  "pending_digest": "3769bcff8bb729b2373e340e6cc9709cdcc3661e206423fbad702631569b0372",
-  "last_operation": "mst35-reconcile-mst34-turn-end",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -134,8 +134,9 @@
     "mst34-1521-537-handoff",
     "mst34-1521-537-receipt",
     "mst34-1521-538-commit",
-    "mst35-reconcile-mst34-turn-end"
+    "mst35-reconcile-mst34-turn-end",
+    "mst35-2212-turn-start"
   ],
-  "sequence": 272,
-  "evidence": "begin"
+  "sequence": 273,
+  "evidence": "Verified TURN START #7282689332 inherited 30; target ten NEW functional checkpoints"
 }
