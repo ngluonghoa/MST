@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-538-branch",
+  "operation": "branch",
+  "pending_digest": "aa7c2be85608554e6f3d3bc7dbf7177bcd162bb645a364b69d8f8636c6b4b152",
   "last_operation": "mst35-2212-538-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -138,6 +138,6 @@
     "mst35-2212-turn-start",
     "mst35-2212-538-commit"
   ],
-  "sequence": 275,
-  "evidence": "§538 verified commit 22a4b99eed2fbce93ba9d960fda7cad57f40a736 exact prepared tree and sole §537 parent"
+  "sequence": 276,
+  "evidence": "begin"
 }
