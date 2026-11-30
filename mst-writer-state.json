@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-539-h3-fix-commit",
+  "operation": "commit",
+  "pending_digest": "53ef3b8151a00878739c3418c56eda9db434c1038dc66537700191b0221099ec",
   "last_operation": "mst35-2212-539-h3-fix-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -162,6 +162,6 @@
     "mst35-2212-544-draft-tree",
     "mst35-2212-539-h3-fix-tree"
   ],
-  "sequence": 323,
-  "evidence": "H3 exact CI measured 14/22 tree 000ed4f8b491cc2f783c0991ee9525a6521b5ff4"
+  "sequence": 324,
+  "evidence": "begin"
 }
