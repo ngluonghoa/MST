@@ -4,10 +4,10 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": "mst35-2212-539-rebased-draft-tree",
-  "operation": "commit",
-  "pending_digest": "f37d1051365443bf4bd146be164365f04606d50bf489974adb71a9ba27398fd5",
-  "last_operation": "mst35-2212-538-fixture-branch",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst35-2212-539-rebased-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -141,8 +141,9 @@
     "mst35-2212-538-pr",
     "mst35-2212-538-fixture-tree",
     "mst35-2212-538-fixture-commit",
-    "mst35-2212-538-fixture-branch"
+    "mst35-2212-538-fixture-branch",
+    "mst35-2212-539-rebased-draft-tree"
   ],
-  "sequence": 286,
-  "evidence": "begin"
+  "sequence": 287,
+  "evidence": "§539 draft tree cbe92adabf066c430f651e22f38e7f47efccb814 exact four-file delta against corrected §538 candidate; no credit, revalidate accepted predecessor"
 }
