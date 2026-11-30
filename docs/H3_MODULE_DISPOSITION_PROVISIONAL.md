@@ -48,7 +48,7 @@ these require separate consumer, migration and rollback evidence.
 | b3_session533 | domain_and_reference | 140 | 9 | 22 | 4 | KEEP | none |
 | b3_settlement534 | domain_and_reference | 53 | 5 | 10 | 4 | KEEP | none |
 | b3_strict537 | domain_and_reference | 193 | 11 | 17 | 1 | KEEP | none |
-| b4_pullback539 | domain_and_reference | 139 | 15 | 24 | 1 | KEEP | none |
+| b4_pullback539 | domain_and_reference | 139 | 14 | 22 | 1 | KEEP | none |
 | b4_transition538 | domain_and_reference | 188 | 13 | 20 | 2 | KEEP | none |
 | b5_calibration_draft | domain_and_reference | 169 | 16 | 33 | 0 | KEEP | none |
 | b5_feature_pack | domain_and_reference | 149 | 28 | 64 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
