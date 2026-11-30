@@ -4,10 +4,10 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": "mst36-545-h3-rebase-tree",
-  "operation": "commit",
-  "pending_digest": "d10ec19a70ab7b15ed17557df638c018358bdb178d6940fbe6b9bf00f349ec4a",
-  "last_operation": "mst36-544-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst36-545-h3-rebase-tree",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -180,8 +180,9 @@
     "mst36-540-merge",
     "mst36-542-h3-rebase-tree",
     "mst36-543-h3-rebase-tree",
-    "mst36-544-h3-rebase-tree"
+    "mst36-544-h3-rebase-tree",
+    "mst36-545-h3-rebase-tree"
   ],
-  "sequence": 365,
-  "evidence": "begin"
+  "sequence": 366,
+  "evidence": "§545 rebased H3-only correction tree c0dbb2b9febb09a5fbe7721a36a849adbc1d3842 from 22d74434f0de223cd9f2d64d5640dd0ed80ca9e3; exact §539 main row restored, no CI or checkpoint credit; verify predecessor before publication"
 }
