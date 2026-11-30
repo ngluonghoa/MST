@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-544-draft-tree",
+  "operation": "draft_tree",
+  "pending_digest": "bab9152e4183a6624f985ce00e625031706a7ecd20de8cd4eae67463d7e5c55a",
   "last_operation": "mst35-2212-539-pr",
   "used_operations": [
     "reconcile-524-handoff",
@@ -160,6 +160,6 @@
     "mst35-2212-539-branch",
     "mst35-2212-539-pr"
   ],
-  "sequence": 319,
-  "evidence": "PR 249 cfc0313245a0f6c8c3e63e3c4b24be0af458571b"
+  "sequence": 320,
+  "evidence": "begin"
 }
