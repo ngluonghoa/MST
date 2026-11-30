@@ -4,9 +4,9 @@
   "epoch": 8,
   "owner": "MST33-20261130-1236",
   "deadline": 1796020581,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst33-1236-reconcile-turn-end",
+  "operation": "turn_end",
+  "pending_digest": "f33769dbe02e969ac9adf634b36a918ad0e8a85a85a4a14b6bc99d34e154bf59",
   "last_operation": "mst33-532-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -89,6 +89,6 @@
     "mst33-531-receipt",
     "mst33-532-commit"
   ],
-  "sequence": 172,
-  "evidence": "acquire after explicit quiescence and recovery; reconcile prior TURN END first"
+  "sequence": 173,
+  "evidence": "begin"
 }
