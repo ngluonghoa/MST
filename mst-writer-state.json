@@ -4,10 +4,10 @@
   "epoch": 12,
   "owner": "MST36-20261130-2344",
   "deadline": 1796060683,
-  "pending": "mst36-540-merge",
-  "operation": "merge",
-  "pending_digest": "3eb6b1d3d23c340d15630982463b6cd0a0470066c6c7373f9eba119af647a6f8",
-  "last_operation": "mst36-541-h3-rebase-tree",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst36-540-merge",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -176,8 +176,9 @@
     "mst36-540-commit",
     "mst36-540-branch",
     "mst36-540-pr",
-    "mst36-541-h3-rebase-tree"
+    "mst36-541-h3-rebase-tree",
+    "mst36-540-merge"
   ],
-  "sequence": 357,
-  "evidence": "begin"
+  "sequence": 358,
+  "evidence": "§540 guarded squash 39b41eda8c629103dfc08d26b4176ad2f80a9973 exact tree ba2cc8340035e15bf97d7e9564ab35605b43f0ed sole parent a753caaf84b5f36a489df4d6b12c1da2dc52261c; branch/PR CI PASS; independent main CI pending"
 }
