@@ -42,7 +42,7 @@ def fixture(tf=Timeframe.H1,*,close=D(7),fall=False,epsilon=D(0)):
         rows.append(snap(b))
     inputs=alter(inputs,tf,tuple(rows))
     target=rows[-1].selected
-    p=B4TransitionPlan538(tf,prefix,len(rows)-1,(1,5),(3,7),1,1,TiePolicy.STRICT_V1,0,
+    p=B4TransitionPlan538(tf,prefix,len(rows)-1,(3,7),(1,5),1,1,TiePolicy.STRICT_V1,0,
         len(rows)-1 if tf is Timeframe.D1 else 15,epsilon,target.source_event_ids[0],
         target.observation_revision.source_revision_or_payload_digest,target.market_bar_key.bar_start_utc,target.verified_at_utc)
     return inputs,p
@@ -66,7 +66,7 @@ class B4Transition538Tests(unittest.TestCase):
             for tf in (Timeframe.D1,Timeframe.H1):
                 inputs,p=fixture(tf)
                 g,s=r0(inputs,p,strategy)
-                self.assertIs(g.state,RangeState385.MATCH)
+                self.assertIs(g.state,RangeState385.MATCH,g.reason)
                 self.assertEqual((g.private_prior_bottom,g.private_prior_lh),(D(10),D(22)))
                 self.assertEqual(s["status"],"UNVERIFIED")
                 self.assertFalse(s["phases"][0]["action_eligible"])
