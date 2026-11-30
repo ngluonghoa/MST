@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-545-draft-tree",
+  "operation": "draft_tree",
+  "pending_digest": "6272f7940f5b5b58de9f11940c2c67572e7e2736d56d506db37fbdccce9b4f59",
   "last_operation": "mst35-2212-539-h3-fix-ref",
   "used_operations": [
     "reconcile-524-handoff",
@@ -164,6 +164,6 @@
     "mst35-2212-539-h3-fix-commit",
     "mst35-2212-539-h3-fix-ref"
   ],
-  "sequence": 327,
-  "evidence": "branch and PR249 exact readback after transient stale PR response add3f7eab31ba4e51b4c40b1b84030a00dbbe9e7"
+  "sequence": 328,
+  "evidence": "begin"
 }
