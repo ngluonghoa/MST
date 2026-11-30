@@ -4,9 +4,9 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst34-1521-537-handoff",
+  "operation": "handoff",
+  "pending_digest": "3aec53391e8b4dd6e997bcfc8f165b7c8037904db7fadf02d5ce481443d44485",
   "last_operation": "mst34-1521-537-merge",
   "used_operations": [
     "reconcile-524-handoff",
@@ -132,6 +132,6 @@
     "mst34-1521-537-pr",
     "mst34-1521-537-merge"
   ],
-  "sequence": 262,
-  "evidence": "exact merge 208a253b96c597aa7c371e001b319de734c9e97e"
+  "sequence": 263,
+  "evidence": "begin"
 }
