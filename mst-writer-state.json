@@ -4,9 +4,9 @@
   "epoch": 11,
   "owner": "MST35-20261130-2212",
   "deadline": 1796055224,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst35-2212-538-squash",
+  "operation": "merge",
+  "pending_digest": "66f0fc9c7f47a46fef2938563cd1187dfa06ed47c5fba320850b78eab5422e6a",
   "last_operation": "mst35-2212-541-draft-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -151,6 +151,6 @@
     "mst35-2212-540-h3-rebase-tree",
     "mst35-2212-541-draft-tree"
   ],
-  "sequence": 301,
-  "evidence": "§541 draft tree 8bde81a3fc1efd049a7bb571e096fd20dc0dda5a exact 4-file delta from §540 draft; code/tests based on source §15.4 and B4 R_F manifest; H3 predicted and untested, no checkpoint credit"
+  "sequence": 302,
+  "evidence": "begin"
 }
