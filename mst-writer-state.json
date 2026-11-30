@@ -4,10 +4,10 @@
   "epoch": 9,
   "owner": "MST34-20261130-1512-reconcile",
   "deadline": 1796029912,
-  "pending": "mst34-reconcile-1236-turn-end",
-  "operation": "turn_end",
-  "pending_digest": "9cfe0bd886c449334d277fe0a5673537079eed66719f88bb05cafcf4fa75f922",
-  "last_operation": "mst34-reconcile-534-receipt",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-reconcile-1236-turn-end",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -108,8 +108,9 @@
     "mst33-1236-534-merge",
     "mst34-reconcile-534-handoff",
     "mst34-reconcile-534-punctuation",
-    "mst34-reconcile-534-receipt"
+    "mst34-reconcile-534-receipt",
+    "mst34-reconcile-1236-turn-end"
   ],
-  "sequence": 217,
-  "evidence": "begin"
+  "sequence": 218,
+  "evidence": "Verified old TURN END #7272714437; old turn 3/10; BCG numeric PASS; PRE-END NOT_MET; next §535"
 }
