@@ -4,10 +4,10 @@
   "epoch": 10,
   "owner": "MST34-20261130-1521",
   "deadline": 1796030452,
-  "pending": "mst34-1521-turn-start",
-  "operation": "turn_start",
-  "pending_digest": "9b5acb17b0d6a72dc77458cbbd21e121d6efbe38e0fc59cb0a52eca748f9559c",
-  "last_operation": "mst34-reconcile-1236-turn-end",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst34-1521-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -109,8 +109,9 @@
     "mst34-reconcile-534-handoff",
     "mst34-reconcile-534-punctuation",
     "mst34-reconcile-534-receipt",
-    "mst34-reconcile-1236-turn-end"
+    "mst34-reconcile-1236-turn-end",
+    "mst34-1521-turn-start"
   ],
-  "sequence": 221,
-  "evidence": "begin"
+  "sequence": 222,
+  "evidence": "Verified TURN START #7272828335; inherited 27"
 }
