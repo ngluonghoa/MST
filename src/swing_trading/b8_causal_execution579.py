@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Callable, Protocol, cast
 
+from .b1_market506 import B1MarketWindow506, B1MarketIngredient506, _validate506, _market506
+from .b1_market507 import _lineage507
 from .b2_context516 import eligible516, rows516, sequence516
 from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
 from .causal_structure_geometry import _cross_tf_identity
@@ -137,3 +139,49 @@ def inspect_b8_bound579_preview(inputs: BaselineResolvedInputs, *, strategy: Str
     if not all(type(p) is B8Ingredient415 for _,p in a):
         raise ValueError("MST_579_EXACT_PHASE_TYPES")
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_bind579(inputs,plan,variant_id,tuple(p for _,p in a))),))
+
+@dataclass(frozen=True)
+class B8MarketPlan580:
+    prior: B8BoundPlan579
+    r0: B1MarketWindow506
+    rf: B1MarketWindow506
+
+
+@dataclass(frozen=True)
+class B8MarketIngredient580:
+    state: RangeState385
+    reason: str
+    private_prior: B8BoundIngredient579
+    private_r0_market: B1MarketIngredient506 | None = None
+    private_rf_market: B1MarketIngredient506 | None = None
+
+
+def _market580(inputs: BaselineResolvedInputs, p: B8MarketPlan580,
+               prior: B8BoundIngredient579) -> B8MarketIngredient580:
+    if prior.state is not RangeState385.MATCH or prior.private_r0_bar is None or prior.private_rf_bar is None:
+        return B8MarketIngredient580(RangeState385.BLOCKED,"B8_BOUND_PHASES_NOT_MATCHED",prior)
+    g=p.prior.prior
+    if g.rs is None or g.rf is None or g.rf.rs is None:
+        return B8MarketIngredient580(RangeState385.MISSING,"B8_EXACT_D1_RS_WINDOWS_MISSING",prior)
+    cutoff=prior.private_rf_bar.verified_at_utc if g.rf.timeframe is Timeframe.D1 else prior.private_rf_bar.market_bar_key.bar_start_utc
+    if cutoff is None:
+        return B8MarketIngredient580(RangeState385.BLOCKED,"B8_RF_CLOCK_MISSING",prior)
+    market=cast(Callable[[BaselineResolvedInputs,B1MarketWindow506,int,datetime,object],B1MarketIngredient506],_market506)
+    a=market(inputs,p.r0,g.rs.stock_stop,prior.private_r0_bar.market_bar_key.bar_start_utc,prior)
+    if a.state.value!=RangeState385.MATCH.value:
+        return B8MarketIngredient580(RangeState385(a.state.value),a.reason,prior,a)
+    b=market(inputs,p.rf,g.rf.rs.stock_stop,cutoff,prior)
+    state=RangeState385(b.state.value)
+    if state is RangeState385.MATCH and not cast(Callable[[BaselineResolvedInputs,B1MarketWindow506,B1MarketWindow506],bool],_lineage507)(inputs,p.r0,p.rf):
+        return B8MarketIngredient580(RangeState385.BLOCKED,"B8_MARKET_DEFINITION_OR_LINEAGE_CHANGED",prior,a,b)
+    return B8MarketIngredient580(state,b.reason,prior,a,b)
+
+
+def inspect_b8_market580_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                variant_id: str, plan: B8MarketPlan580) -> RangeEnginePreview385:
+    if type(plan) is not B8MarketPlan580 or type(plan.prior) is not B8BoundPlan579:
+        raise ValueError("MST_580_EXACT_PRIOR")
+    cast(Callable[[B1MarketWindow506],None],_validate506)(plan.r0)
+    cast(Callable[[B1MarketWindow506],None],_validate506)(plan.rf)
+    a=inspect_b8_bound579_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_market580(inputs,plan,a[-1][1])),))
