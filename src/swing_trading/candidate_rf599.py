@@ -9,6 +9,7 @@ from .b2_context516 import eligible516, rows516
 from .b3_strict537 import B3StrictPlan537
 from .b6_strict569 import B6StrictPlan569
 from .b6_volume562 import _frame562
+from .b7_strict578 import B7StrictPlan578
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -111,3 +112,15 @@ def _b6601(plan: object) -> RFRef599 | None:
     return RFRef599(_frame562(v),rf.breakout_index,v.event_id,v.event_revision,v.event_known_at_utc)
 
 TARGETS599["B6"] = _b6601
+
+
+def _b7602(plan: object) -> RFRef599 | None:
+    if type(plan) is not B7StrictPlan578:
+        return None
+    b = plan.scenario.prior.prior.prior.prior.prior.prior.prior
+    rf = b.prior.rf
+    if rf is None:
+        return None
+    return RFRef599(rf.timeframe,rf.breakout_index,b.rf_event_id,b.rf_revision,b.rf_known_at_utc)
+
+TARGETS599["B7"] = _b7602
