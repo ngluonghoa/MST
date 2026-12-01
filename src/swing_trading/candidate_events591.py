@@ -446,6 +446,8 @@ def _conflict595(b: VariantEvidence590,s: VariantEvidence590,
     if x is None or y is None:
         return "SAME_FRAME_TIMING_UNRESOLVED_NO_TRADE"
     if x.private_bar.market_bar_key==y.private_bar.market_bar_key:
+        if x.private_bar.observation_revision!=y.private_bar.observation_revision:
+            return "SAME_FRAME_REVISION_CONFLICT_NO_TRADE"
         return "SAME_FRAME_CONFLICT_NO_TRADE"
     return "DISTINCT_TRIGGER_TIMES_NO_TRADE"
 
