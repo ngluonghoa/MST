@@ -74,6 +74,7 @@ from .s8_holdings497 import S8HoldingsPlan497,inspect_s8_holdings497_preview,S8S
 from .s7_holdings490 import S7HoldingsPlan490,inspect_s7_holdings490_preview,S7StrictPlan491,inspect_s7_strict491_preview
 from .s6_rf_volume483 import S6VolumePlan483,inspect_s6_volume_preview
 from .s6_holdings484 import S6HoldingsPlan484,inspect_s6_holdings_preview,S6StrictPlan485,inspect_s6_strict_preview
+from .b6_risk563 import B6RiskPlan563, inspect_b6_risk563_preview
 from .b6_volume562 import B6VolumePlan562, inspect_b6_volume562_preview
 from .b6_baseline_preview387 import (B6EnginePlan387, B6EnginePreview387, B6CompressionPlan396,
                                      inspect_b6_baseline_preview, inspect_b6_compression_preview)
@@ -172,7 +173,7 @@ class BaselinePreviewRequest375:
     zone_id: str
     strategy: Strategy
     variant_id: str
-    plan: B2S2PreviewPlan371 | B5EnginePlan375 | S7EnginePlan375 | StructuralEnginePlan376 | RangeEnginePlan385 | B6EnginePlan387 | B6CompressionPlan396 | B6VolumePlan562 | B7SupportPlan409 | B8BasePlan415 | S1ContextPlan439 | S2ContextPlan448 | S3ContextPlan454 | S3TPPlan458 | S3TPEventPlan463 | S3TPConfirmPlan464 | S3HoldingsPlan465 | S3StrictPlan466 | S4RejectionPlan467 | S4FalseBreakPlan468 | S4BosDownPlan469 | S4ConfirmPlan470 | S4HoldingsPlan471 | S4StrictPlan472 | S5TransitionPlan473 | S5RallyPlan474 | S5EarlyPlan475 | S5ConfirmPlan476 | S5HoldingsPlan477 | S5StrictPlan478 | S6BreakoutPlan479 | S6FailurePlan480 | S6EarlyPlan481 | S6ConfirmPlan482 | S6VolumePlan483 | S6HoldingsPlan484 | S6StrictPlan485 | S7BreakdownPlan486 | S7RetestPlan487 | S7EarlyPlan488 | S7ConfirmPlan489 | S7HoldingsPlan490 | S7StrictPlan491 | S8ContextPlan492 | S8ExhaustionPlan493 | S8EarlyPlan494 | S8ConfirmPlan495 | S8VolumePlan496 | S8HoldingsPlan497 | S8StrictPlan498 | B1DeclinePlan499 | B1BottomPlan500 | B1SupportPlan501 | B1ReclaimPlan502 | B1BosUpPlan503 | B1ConfirmPlan504 | B1VolumePlan505 | B1MarketPlan506 | B1MarketPlan507 | B1MajorPlan508 | B1RiskPlan509 | B1EntryPlan510 | B1SessionPlan511 | B1SettlementPlan512 | B1LiquidityPlan513 | B1PortfolioPlan514 | B1StrictPlan515 | B2ContextPlan516 | B2PullbackPlan517 | B2EarlyPlan518 | B2ConfirmPlan519 | B2RiskPlan520 | B2EntryPlan521 | B2SessionPlan522 | B2SettlementPlan523 | B2LiquidityPlan524 | B2PortfolioPlan525 | B2StrictPlan526 | B3RangePlan527 | B3FalseBreakPlan528 | B3BosUpPlan529 | B3ConfirmPlan530 | B3RiskPlan531 | B3EntryPlan532 | B3SessionPlan533 | B3SettlementPlan534 | B3LiquidityPlan535 | B3PortfolioPlan536 | B3StrictPlan537 | B4TransitionPlan538 | B4PullbackPlan539 | B4EarlyPlan540 | B4ConfirmPlan541 | B4RiskPlan542 | B4EntryPlan543 | B4SessionPlan544 | B4SettlementPlan545 | B4LiquidityPlan546 | B4PortfolioPlan547 | B4StrictPlan548 | B5BreakoutPlan549 | B5RetestPlan550 | B5EarlyPlan551 | B5SupportPlan552 | B5ConfirmPlan553 | B5VolumePlan554 | B5RiskPlan555 | B5EntryPlan556 | B5SessionPlan557 | B5SettlementPlan558 | B5LiquidityPlan559 | B5PortfolioPlan560 | B5StrictPlan561
+    plan: B2S2PreviewPlan371 | B5EnginePlan375 | S7EnginePlan375 | StructuralEnginePlan376 | RangeEnginePlan385 | B6EnginePlan387 | B6CompressionPlan396 | B6VolumePlan562 | B6RiskPlan563 | B7SupportPlan409 | B8BasePlan415 | S1ContextPlan439 | S2ContextPlan448 | S3ContextPlan454 | S3TPPlan458 | S3TPEventPlan463 | S3TPConfirmPlan464 | S3HoldingsPlan465 | S3StrictPlan466 | S4RejectionPlan467 | S4FalseBreakPlan468 | S4BosDownPlan469 | S4ConfirmPlan470 | S4HoldingsPlan471 | S4StrictPlan472 | S5TransitionPlan473 | S5RallyPlan474 | S5EarlyPlan475 | S5ConfirmPlan476 | S5HoldingsPlan477 | S5StrictPlan478 | S6BreakoutPlan479 | S6FailurePlan480 | S6EarlyPlan481 | S6ConfirmPlan482 | S6VolumePlan483 | S6HoldingsPlan484 | S6StrictPlan485 | S7BreakdownPlan486 | S7RetestPlan487 | S7EarlyPlan488 | S7ConfirmPlan489 | S7HoldingsPlan490 | S7StrictPlan491 | S8ContextPlan492 | S8ExhaustionPlan493 | S8EarlyPlan494 | S8ConfirmPlan495 | S8VolumePlan496 | S8HoldingsPlan497 | S8StrictPlan498 | B1DeclinePlan499 | B1BottomPlan500 | B1SupportPlan501 | B1ReclaimPlan502 | B1BosUpPlan503 | B1ConfirmPlan504 | B1VolumePlan505 | B1MarketPlan506 | B1MarketPlan507 | B1MajorPlan508 | B1RiskPlan509 | B1EntryPlan510 | B1SessionPlan511 | B1SettlementPlan512 | B1LiquidityPlan513 | B1PortfolioPlan514 | B1StrictPlan515 | B2ContextPlan516 | B2PullbackPlan517 | B2EarlyPlan518 | B2ConfirmPlan519 | B2RiskPlan520 | B2EntryPlan521 | B2SessionPlan522 | B2SettlementPlan523 | B2LiquidityPlan524 | B2PortfolioPlan525 | B2StrictPlan526 | B3RangePlan527 | B3FalseBreakPlan528 | B3BosUpPlan529 | B3ConfirmPlan530 | B3RiskPlan531 | B3EntryPlan532 | B3SessionPlan533 | B3SettlementPlan534 | B3LiquidityPlan535 | B3PortfolioPlan536 | B3StrictPlan537 | B4TransitionPlan538 | B4PullbackPlan539 | B4EarlyPlan540 | B4ConfirmPlan541 | B4RiskPlan542 | B4EntryPlan543 | B4SessionPlan544 | B4SettlementPlan545 | B4LiquidityPlan546 | B4PortfolioPlan547 | B4StrictPlan548 | B5BreakoutPlan549 | B5RetestPlan550 | B5EarlyPlan551 | B5SupportPlan552 | B5ConfirmPlan553 | B5VolumePlan554 | B5RiskPlan555 | B5EntryPlan556 | B5SessionPlan557 | B5SettlementPlan558 | B5LiquidityPlan559 | B5PortfolioPlan560 | B5StrictPlan561
 
 
 @dataclass(frozen=True)
@@ -326,7 +327,7 @@ def _request_supported376(request):
         return False
     if type(request.zone_id) is not str or type(request.strategy) is not Strategy:
         return False
-    if type(request.plan) in (B6EnginePlan387, B6CompressionPlan396, B6VolumePlan562):
+    if type(request.plan) in (B6EnginePlan387, B6CompressionPlan396, B6VolumePlan562, B6RiskPlan563):
         return request.zone_id == "B6"
     if type(request.plan) in (S3ContextPlan454, S3TPPlan458, S3TPEventPlan463, S3TPConfirmPlan464, S3HoldingsPlan465, S3StrictPlan466):
         return request.zone_id == "S3"
@@ -481,6 +482,8 @@ def _dispatch375(inputs, request):
         return inspect_b8_preview(inputs, strategy=strategy, variant_id=variant, plan=plan)
     if type(plan) is B7SupportPlan409:
         return inspect_b7_support_preview(inputs, strategy=strategy, variant_id=variant, plan=plan)
+    if type(plan) is B6RiskPlan563:
+        return inspect_b6_risk563_preview(inputs, strategy=strategy, variant_id=variant, plan=plan)
     if type(plan) is B6VolumePlan562:
         return inspect_b6_volume562_preview(inputs, strategy=strategy, variant_id=variant, plan=plan)
     if type(plan) is B6CompressionPlan396:
