@@ -61,7 +61,7 @@ these require separate consumer, migration and rollback evidence.
 | b4_transition538 | domain_and_reference | 188 | 13 | 20 | 3 | KEEP | none |
 | b5_breakout549 | domain_and_reference | 38 | 5 | 13 | 2 | KEEP | none |
 | b5_calibration_draft | domain_and_reference | 169 | 16 | 33 | 0 | KEEP | none |
-| b5_early551 | domain_and_reference | 115 | 15 | 28 | 1 | KEEP | none |
+| b5_early551 | domain_and_reference | 115 | 18 | 24 | 1 | KEEP | none |
 | b5_feature_pack | domain_and_reference | 149 | 28 | 64 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | b5_formula_geometry | domain_and_reference | 624 | 24 | 76 | 2 | IMPROVE | FILE_500_PLUS, HIGH_BRANCH_SCORE |
 | b5_phase_contract | domain_and_reference | 261 | 46 | 117 | 3 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
