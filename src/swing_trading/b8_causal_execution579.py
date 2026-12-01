@@ -12,6 +12,7 @@ from decimal import localcontext
 from .b4_entry543 import B4EntryTerms543
 from .b4_risk542 import _nonnegative542
 from decimal import ROUND_FLOOR
+from .b8_price_band426 import B8PriceBand426, B8PriceBandResult426, inspect_band426, validate_band426
 from .b2_context516 import history516
 from .causal_structure_geometry import _source_identity
 from .s1_context_preview439 import S1State439
@@ -387,3 +388,48 @@ def inspect_b8_session583_preview(inputs: BaselineResolvedInputs, *, strategy: S
         raise ValueError("MST_583_EXACT_ENTRY")
     a=inspect_b8_entry582_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_session583(inputs,plan,a[-1][1])),))
+
+@dataclass(frozen=True)
+class B8GridPlan584:
+    prior: B8SessionPlan583
+    band: B8PriceBand426
+
+
+@dataclass(frozen=True)
+class B8GridIngredient584:
+    state: RangeState385
+    reason: str
+    private_prior: B8SessionIngredient583
+    private_band: B8PriceBandResult426 | None = None
+    private_risk: B8RiskIngredient581 | None = None
+
+
+class _Band584(Protocol):
+    def __call__(self,target: CanonicalCandleV12,p: B8PriceBand426,*,max_entry: Decimal) -> B8PriceBandResult426: ...
+
+
+def _grid584(p: B8GridPlan584,s: B8SessionIngredient583) -> B8GridIngredient584:
+    target=s.private_candidate
+    entry=s.private_prior
+    risk=entry.private_prior
+    if s.state is not RangeState385.MATCH or target is None:
+        return B8GridIngredient584(s.state,"B8_LATER_SESSION_NOT_MATCHED",s)
+    cap,stop,take,atr=entry.private_max_entry,risk.private_stop,risk.private_target,risk.private_atr
+    if cap is None or stop is None or take is None or atr is None:
+        return B8GridIngredient584(RangeState385.BLOCKED,"B8_FROZEN_LEVELS_MISSING",s)
+    band=cast(_Band584,inspect_band426)(target,p.band,max_entry=cap)
+    if band.state=="BLOCKED":
+        return B8GridIngredient584(RangeState385.BLOCKED,band.reason,s,band)
+    if band.candidate_match is not True:
+        return B8GridIngredient584(RangeState385.NONMATCH,"B8_LATER_PRICE_GRID_NONMATCH",s,band)
+    later=_net581(p.prior.prior.prior.terms,risk.private_prior,target.close,atr,stop,take)
+    return B8GridIngredient584(later.state,"B8_LATER_COST_RISK_CANDIDATE_ONLY",s,band,later)
+
+
+def inspect_b8_grid584_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                               variant_id: str, plan: B8GridPlan584) -> RangeEnginePreview385:
+    if type(plan) is not B8GridPlan584 or type(plan.prior) is not B8SessionPlan583:
+        raise ValueError("MST_584_EXACT_SESSION")
+    cast(Callable[[B8PriceBand426],None],validate_band426)(plan.band)
+    a=inspect_b8_session583_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_grid584(plan,a[-1][1])),))
