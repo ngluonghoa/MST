@@ -169,3 +169,60 @@ def inspect_trigger593(inputs: BaselineResolvedInputs,e: VariantEvidence590) -> 
     if b.source_event_ids.count(event)!=1:
         return None
     return TriggerWitness593(row.key,event,b)
+
+
+@dataclass(frozen=True)
+class CandidateSelection594:
+    members: tuple[VariantKey589,...]
+    primary: VariantKey589|None
+    secondary: tuple[VariantKey589,...]
+    reason: str
+
+
+def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589]) -> VariantKey589|None:
+    if len(members)==1:
+        return members[0]
+    zones={k.zone_id for k in members}
+    if len(members)!=2:
+        return None
+    if zones=={"B2","B5"}:
+        return next((k for k in members if k.zone_id=="B5" and k in origin_keys),None)
+    if zones=={"S4","S6"}:
+        return next((k for k in members if k.zone_id=="S6" and k in origin_keys),None)
+    return None
+
+
+def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerWitness593,...],
+                origins: tuple[OriginWitness591,...]) -> tuple[CandidateSelection594,...]:
+    by_key={w.key:w for w in triggers}
+    complete=tuple(e.private_variant.key for e in evidence if e.complete)
+    if len(set(complete))!=len(complete) or len(by_key)!=len(triggers) or not set(by_key)<=set(complete):
+        raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
+    origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
+    groups: dict[tuple[object,...],list[VariantKey589]]={}
+    for k in complete:
+        w=by_key.get(k)
+        identity: tuple[object,...]=("UNBOUND",k) if w is None else (
+            k.strategy,k.zone_id[0],w.event_id,w.private_bar.market_bar_key,w.private_bar.observation_revision)
+        groups.setdefault(identity,[]).append(k)
+    out=[]
+    for members in groups.values():
+        m=tuple(members)
+        primary=_specific594(m,origin_keys) if m[0] in by_key else None
+        reason="EXACT_TRIGGER_SPECIFICITY_CANDIDATE" if primary is not None else "PRIMARY_UNRESOLVED"
+        out.append(CandidateSelection594(m,primary,tuple(k for k in m if k!=primary) if primary else (),reason))
+    return tuple(out)
+
+
+def select_candidates594(inputs: BaselineResolvedInputs,evidence: tuple[VariantEvidence590,...]) -> tuple[CandidateSelection594,...]:
+    triggers=[]
+    origins=[]
+    for e in evidence:
+        if e.complete:
+            t=inspect_trigger593(inputs,e)
+            o=inspect_origin591(inputs,e)
+            if t is not None:
+                triggers.append(t)
+            if o is not None:
+                origins.append(o)
+    return _select594(evidence,tuple(triggers),tuple(origins))
