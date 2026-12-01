@@ -249,6 +249,10 @@ def aggregate_risk598(inputs: BaselineResolvedInputs,evidence: tuple[VariantEvid
     age=inputs.as_of_utc-budget.known_at_utc
     if age<timedelta(0) or age>timedelta(seconds=budget.max_age_seconds):
         return AggregateRisk598("BLOCKED","BUDGET_CLOCK_OR_FRESHNESS")
+    if any(e.complete and e.private_variant.key.strategy is budget.strategy
+           and e.private_variant.key.zone_id.startswith("B")
+           and e.private_variant.private_inputs599!=inputs for e in evidence):
+        return AggregateRisk598("BLOCKED","AGGREGATE_EVIDENCE_SNAPSHOT_MISMATCH")
     ideas=group_origins592(inputs,evidence)
     selections=select_candidates594(inputs,evidence)
     groups=_components598(ideas,selections,budget.strategy)
