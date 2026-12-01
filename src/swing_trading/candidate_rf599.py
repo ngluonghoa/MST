@@ -7,6 +7,7 @@ from .b1_major508 import B1MajorPlan508
 from .b1_market507 import B1MarketPlan507
 from .b1_strict515 import B1StrictPlan515
 from .b2_context516 import eligible516, rows516
+from .s6_holdings484 import S6StrictPlan485
 from .s4_holdings471 import S4StrictPlan472
 from .b8_causal_execution579 import B8StrictPlan588
 from .b5_strict561 import B5StrictPlan561
@@ -246,3 +247,12 @@ def _s4615(plan: object) -> RFRef599 | None:
     return RFRef599(g.timeframe,g.target_index)
 
 TARGETS599["S4"] = _s4615
+
+
+def _s6616(plan: object) -> RFRef599 | None:
+    if type(plan) is not S6StrictPlan485:
+        return None
+    g=plan.scenario.geometry.geometry
+    return RFRef599(g.timeframe,g.target_index)
+
+TARGETS599["S6"] = _s6616
