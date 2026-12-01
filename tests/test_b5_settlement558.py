@@ -11,7 +11,8 @@ from swing_trading.session_calendar import TradingSession, SessionType
 from swing_trading.range_baseline_preview385 import RangeState385
 from test_b5_session557 import fixture557
 from test_b5_support552 import rf552
-from test_b5_retest550 import evaluate550
+from swing_trading.engine import evaluate_baseline_preview
+from test_baseline_engine375 import request, row
 
 
 def fixture558(strategy=Strategy.SHORT, *, failed=False):
@@ -63,5 +64,8 @@ class B5Settlement558Tests(unittest.TestCase):
         prior=replace(p.prior,band=replace(p.prior.band,session_period_id="wrong"))
         self.assertIs(rf552(inputs,replace(p,prior=prior))[0].state,RangeState385.BLOCKED)
         for bad in (replace(p,prior=None),replace(p,settlement=None)):
-            _,s=evaluate550(inputs,bad)
+            result=evaluate_baseline_preview(inputs,requests=(request("B5",bad,strategy=Strategy.SHORT,variant="B5/E_RECLAIM"),))
+            self.assertIsNone(row(result,"B5",Strategy.SHORT).private_preview)
+            s=next(x for x in result.safe_phase_summary()["zones"]
+                   if x["zone_id"]=="B5" and x["strategy"]==Strategy.SHORT.value)
             self.assertTrue(all(v["ingredient_state"]=="CONFIG_REJECTED" for v in s["phases"]))
