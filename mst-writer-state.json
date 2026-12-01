@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-544-pr",
+  "operation": "pr",
+  "pending_digest": "13237b5d01fa3f94d2c363737be66f89667863788e0814ac4d52e5849f4caa53",
   "last_operation": "mst37-544-branch",
   "used_operations": [
     "reconcile-524-handoff",
@@ -222,6 +222,6 @@
     "mst37-544-commit",
     "mst37-544-branch"
   ],
-  "sequence": 446,
-  "evidence": "§544 exact branch mst37/544-b4-session ded2e8c167866362f8b5445417257facc5668fe4"
+  "sequence": 447,
+  "evidence": "begin"
 }
