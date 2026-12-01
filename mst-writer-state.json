@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-543-handoff",
+  "operation": "handoff",
+  "pending_digest": "3bd752851f2c274038faa8cc77f36679ce93506bb17bb617843e970445f07b07",
   "last_operation": "mst37-551-draft",
   "used_operations": [
     "reconcile-524-handoff",
@@ -218,6 +218,6 @@
     "mst37-543-merge",
     "mst37-551-draft"
   ],
-  "sequence": 438,
-  "evidence": "UNTESTED draft §551 5f19a8c7b6b877390be4f618d28383e29dac39b8; H3 estimates require CI"
+  "sequence": 439,
+  "evidence": "begin"
 }
