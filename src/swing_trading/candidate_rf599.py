@@ -17,6 +17,7 @@ from .s3_holdings465 import S3StrictPlan466
 from .s3_tp_event463 import S3TPConfirmPlan464
 from .s5_holdings477 import S5StrictPlan478
 from .s7_holdings490 import S7StrictPlan491
+from .s8_holdings497 import S8StrictPlan498
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -180,3 +181,12 @@ def _s7607(plan: object) -> RFRef599 | None:
     return RFRef599(g.timeframe,g.target_index)
 
 TARGETS599["S7"] = _s7607
+
+
+def _s8608(plan: object) -> RFRef599 | None:
+    if type(plan) is not S8StrictPlan498:
+        return None
+    g = plan.scenario.geometry.geometry
+    return RFRef599(g.timeframe,g.target_index)
+
+TARGETS599["S8"] = _s8608
