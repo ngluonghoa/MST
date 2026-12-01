@@ -4,9 +4,9 @@
   "epoch": 14,
   "owner": "MST37-20261201-0933",
   "deadline": 1796096079,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-0933-546-tree",
+  "operation": "commit",
+  "pending_digest": "8c6732e2995cdc07b800599ac931a3554756fb71a769e368c5b4bd215ae9ea78",
   "last_operation": "mst37-0933-545-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -236,6 +236,6 @@
     "mst37-0933-545-handoff",
     "mst37-0933-545-receipt"
   ],
-  "sequence": 476,
-  "evidence": "§545 exact receipt https://github.com/ngluonghoa/MST/issues/214#issuecomment-7299163965"
+  "sequence": 477,
+  "evidence": "begin"
 }
