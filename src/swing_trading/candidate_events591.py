@@ -12,6 +12,7 @@ from .s6_breakout479 import S6ConfirmPlan482
 from .b2_context516 import eligible516, rows516
 from .b4_transition538 import B4TransitionIngredient538
 from .b5_breakout549 import B5BreakoutIngredient549
+from .candidate_rf599 import TARGETS599, target599, resolve599
 from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590
 from .contracts import Strategy
 from .market_data import Timeframe
@@ -116,6 +117,7 @@ class TriggerWitness593:
     key: VariantKey589
     event_id: str
     private_bar: CanonicalCandleV12
+    private_confirmation_bar: CanonicalCandleV12|None = None
 
 
 def _trigger_plan593(plan: object) -> tuple[Timeframe,int,str|None,str|None,datetime|None]|None:
@@ -141,12 +143,31 @@ def _trigger_plan593(plan: object) -> tuple[Timeframe,int,str|None,str|None,date
     return None
 
 
+def _extended_trigger599(inputs: BaselineResolvedInputs,e: VariantEvidence590) -> TriggerWitness593|None:
+    row=e.private_variant
+    req=row.private_request
+    if req is None or row.private_inputs599!=inputs:
+        return None
+    ref=target599(row.key.zone_id,req.plan)
+    if ref is None or ref!=row.private_target599 or ref.frame is not e.rf_frame:
+        return None
+    resolved=resolve599(inputs,ref)
+    if resolved is None:
+        return None
+    event,bar,weekly=resolved
+    return TriggerWitness593(row.key,event,bar,weekly)
+
+
 def inspect_trigger593(inputs: BaselineResolvedInputs,e: VariantEvidence590) -> TriggerWitness593|None:
     row=e.private_variant
-    if not e.complete or row.private_request is None or row.key.zone_id not in ("B2","B4","B5","B8","S4","S6"):
+    if not e.complete or row.private_request is None:
         return None
     req=row.private_request
     if (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id):
+        return None
+    if row.key.zone_id in TARGETS599:
+        return _extended_trigger599(inputs,e)
+    if row.key.zone_id not in ("B2","B4","B5","B8","S4","S6"):
         return None
     target=_trigger_plan593(req.plan)
     if target is None:
