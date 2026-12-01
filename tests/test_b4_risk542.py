@@ -63,3 +63,81 @@ class B4Risk542Tests(unittest.TestCase):
                     replace(p,terms=replace(p.terms,candidate_min_net_rr=D(0))),replace(p,prior=None)):
             _,s=evaluate(inputs,bad)
             self.assertTrue(all(v["ingredient_state"]=="CONFIG_REJECTED" for v in s["phases"]))
+
+    def test_rejects_invalid_risk_terms_and_resistance_witnesses(self):
+        from swing_trading.b4_risk542 import _validate542
+        _, p = fixture542()
+        r = p.terms
+        for bad in (
+            replace(p, terms=None),
+            replace(p, terms=replace(r, strategy="SHORT")),
+            replace(p, terms=replace(r, policy_version=" ")),
+            replace(p, terms=replace(r, known_at_utc=r.known_at_utc.replace(tzinfo=None))),
+            replace(p, terms=replace(r, atr_start=True)),
+            replace(p, terms=replace(r, atr_start=r.atr_stop-1)),
+            replace(p, terms=replace(r, sell_fee_rate=D(".6"), sell_tax_rate=D(".5"))),
+            replace(p, terms=replace(r, candidate_stop_buffer_atr=D("-1"))),
+            replace(p, terms=replace(r, candidate_min_net_rr=D("NaN"))),
+            replace(p, resistance_start=p.resistance_index),
+            replace(p, resistance_index=p.prior.d1_stop-1),
+        ):
+            with self.subTest(plan=bad):
+                with self.assertRaises(ValueError):
+                    _validate542(bad)
+
+    def test_defensive_net_risk_and_shape_boundaries(self):
+        from swing_trading.b4_risk542 import _net542, _shape542
+        inputs, p = fixture542()
+        prior = risk542(inputs, p)[0].private_prior
+        r = p.terms
+        missing = replace(prior, private_prior=replace(prior.private_prior, private_hl=None))
+        self.assertEqual(_shape542(r, missing, D(27), D(45), D(2)).reason,
+                         "RF_CONFIRMED_HL_MISSING")
+        self.assertEqual(_shape542(r, prior, D(27), D(26), D(2)).reason,
+                         "RF_INVALID_LONG_GEOMETRY")
+        self.assertEqual(_shape542(replace(r, candidate_stop_buffer_atr=D(20)),
+                                   prior, D(27), D(45), D(2)).state, RangeState385.NONMATCH)
+        self.assertEqual(_net542(r, prior, D(18), D(18), D(45), D(2)).reason,
+                         "RF_NONPOSITIVE_NET_RISK")
+        costly = replace(r, sell_fee_rate=D(".5"))
+        out = _net542(costly, prior, D(27), D(18), D(45), D(2))
+        self.assertEqual(out.state, RangeState385.NONMATCH)
+        self.assertLess(out.private_net_reward, D(0))
+
+    def test_unresolved_prior_atr_and_resistance_fail_closed(self):
+        from unittest.mock import patch
+        from swing_trading.b4_risk542 import _risk542
+        inputs, p = fixture542()
+        prior = risk542(inputs, p)[0].private_prior
+        blocked = replace(prior, state=RangeState385.BLOCKED)
+        self.assertEqual(_risk542(inputs, p, Strategy.SHORT, blocked).reason,
+                         "B4_RF_GEOMETRY_NOT_MATCHED")
+        with patch("swing_trading.b4_risk542.eligible516", return_value=None):
+            self.assertEqual(_risk542(inputs, p, Strategy.SHORT, prior).reason,
+                             "RF_SCOPE_UNRESOLVED")
+        for atr in (None, D(0), D(-1)):
+            with patch("swing_trading.b4_risk542.inspect_target_d1_atr", return_value=atr):
+                self.assertEqual(_risk542(inputs, p, Strategy.SHORT, prior).reason,
+                                 "RF_LATEST_D1_ATR_UNRESOLVED")
+
+    def test_resistance_history_pivot_and_breach_boundaries(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from swing_trading.b4_risk542 import _resistance542
+        from swing_trading.s1_context_preview439 import S1State439
+        inputs, p = fixture542()
+        target = inputs.snapshots_for(p.prior.timeframe)[p.prior.target_index].selected
+        prefix = "swing_trading.b4_risk542."
+        for source_state, expected in ((S1State439.MISSING, RangeState385.MISSING),
+                                       (S1State439.BLOCKED, RangeState385.BLOCKED)):
+            with patch(prefix+"history516", return_value=(None, source_state)):
+                self.assertEqual(_resistance542(inputs, p, target), (None, expected))
+        for pivot_state, expected in ((S1State439.BLOCKED, RangeState385.BLOCKED),
+                                      (S1State439.NONMATCH, RangeState385.NONMATCH)):
+            with patch(prefix+"pivot516", return_value=(SimpleNamespace(pivot_price=None), pivot_state)):
+                self.assertEqual(_resistance542(inputs, p, target), (None, expected))
+        with patch(prefix+"sequence516", return_value=None):
+            self.assertEqual(_resistance542(inputs, p, target), (None, RangeState385.BLOCKED))
+        bars = [SimpleNamespace(close=D(46)) for _ in range(p.prior.d1_stop)]
+        with patch(prefix+"sequence516", return_value=bars):
+            self.assertEqual(_resistance542(inputs, p, target), (None, RangeState385.NONMATCH))
