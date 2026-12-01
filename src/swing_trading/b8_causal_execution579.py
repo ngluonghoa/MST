@@ -13,6 +13,7 @@ from .b4_entry543 import B4EntryTerms543
 from .b4_risk542 import _nonnegative542
 from decimal import ROUND_FLOOR
 from .b8_price_band426 import B8PriceBand426, B8PriceBandResult426, inspect_band426, validate_band426
+from .b8_settlement427 import B8SettlementPlan427, B8SettlementResult427, inspect_settlement427, validate_settlement427
 from .b2_context516 import history516
 from .causal_structure_geometry import _source_identity
 from .s1_context_preview439 import S1State439
@@ -433,3 +434,39 @@ def inspect_b8_grid584_preview(inputs: BaselineResolvedInputs, *, strategy: Stra
     cast(Callable[[B8PriceBand426],None],validate_band426)(plan.band)
     a=inspect_b8_session583_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_grid584(plan,a[-1][1])),))
+
+@dataclass(frozen=True)
+class B8LaterSettlementPlan585:
+    prior: B8GridPlan584
+    settlement: B8SettlementPlan427
+
+
+@dataclass(frozen=True)
+class B8LaterSettlementIngredient585:
+    state: RangeState385
+    reason: str
+    private_prior: B8GridIngredient584
+    private_settlement: B8SettlementResult427 | None = None
+
+
+class _Settlement585(Protocol):
+    def __call__(self,target: CanonicalCandleV12,p: B8SettlementPlan427,*,strategy: Strategy) -> B8SettlementResult427: ...
+
+
+def _settle585(p: B8LaterSettlementPlan585,g: B8GridIngredient584,
+               strategy: Strategy) -> B8LaterSettlementIngredient585:
+    target=g.private_prior.private_candidate
+    if g.state is not RangeState385.MATCH or target is None:
+        return B8LaterSettlementIngredient585(g.state,"B8_LATER_GRID_NOT_MATCHED",g)
+    r=cast(_Settlement585,inspect_settlement427)(target,p.settlement,strategy=strategy)
+    state=RangeState385.BLOCKED if r.state=="BLOCKED" else RangeState385.MATCH if r.candidate_match is True else RangeState385.NONMATCH
+    return B8LaterSettlementIngredient585(state,r.reason,g,r)
+
+
+def inspect_b8_settlement585_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                     variant_id: str, plan: B8LaterSettlementPlan585) -> RangeEnginePreview385:
+    if type(plan) is not B8LaterSettlementPlan585 or type(plan.prior) is not B8GridPlan584:
+        raise ValueError("MST_585_EXACT_GRID")
+    cast(Callable[[B8SettlementPlan427],None],validate_settlement427)(plan.settlement)
+    a=inspect_b8_grid584_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_settle585(plan,a[-1][1],strategy)),))
