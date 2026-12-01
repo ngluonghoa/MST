@@ -12,6 +12,9 @@ from .b6_volume562 import _frame562
 from .b7_strict578 import B7StrictPlan578
 from .s1_context_preview439 import S1ContextPlan439
 from .s2_context448 import S2ContextPlan448
+from .s3_context454 import S3ContextPlan454
+from .s3_holdings465 import S3StrictPlan466
+from .s3_tp_event463 import S3TPConfirmPlan464
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -143,3 +146,18 @@ def _s2604(plan: object) -> RFRef599 | None:
     return RFRef599(plan.rf.timeframe,plan.rf.target_index)
 
 TARGETS599["S2"] = _s2604
+
+
+def _s3605(plan: object) -> RFRef599 | None:
+    if type(plan) is not S3StrictPlan466:
+        return None
+    g = plan.scenario.geometry
+    if type(g) is S3TPConfirmPlan464:
+        p = g.confirmation
+        return RFRef599(Timeframe.M15,p.target_index,p.source_event_id,p.revision_digest,
+                        p.event_known_at_utc,p.bar_start_utc)
+    if type(g) is S3ContextPlan454 and g.rf is not None:
+        return RFRef599(g.rf.timeframe,g.rf.target_index)
+    return None
+
+TARGETS599["S3"] = _s3605

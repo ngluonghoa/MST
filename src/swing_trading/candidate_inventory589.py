@@ -141,8 +141,11 @@ def _assessments590(row: VariantRow589) -> tuple[tuple[RoutedPhaseInputs,object]
 
 
 def _route590(route: RoutedPhaseInputs, key: VariantKey589) -> bool:
+    variant_match = route.variant_id==key.variant_id or (
+        key.zone_id=="S3" and key.variant_id=="S3/F_MICRO_BREAK"
+        and route.phase=="R_E" and route.variant_id=="S3/E_MICRO_CHOCH")
     return (route.zone_id==key.zone_id and route.strategy is key.strategy
-            and route.variant_id==key.variant_id and route.phase in PHASES
+            and variant_match and route.phase in PHASES
             and route.predicate_ref==MANIFESTS[key.zone_id].predicate_for(route.phase))
 
 
