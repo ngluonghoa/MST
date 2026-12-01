@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-551-draft",
-  "operation": "commit",
-  "pending_digest": "dcf47d38c6fa98beff246742803093fe1f07055c3e918fa88fcc80ac98c4d9eb",
-  "last_operation": "mst37-543-merge",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-551-draft",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -215,8 +215,9 @@
     "mst37-543-branch",
     "mst37-543-pr",
     "mst37-550-draft",
-    "mst37-543-merge"
+    "mst37-543-merge",
+    "mst37-551-draft"
   ],
-  "sequence": 437,
-  "evidence": "begin"
+  "sequence": 438,
+  "evidence": "UNTESTED draft §551 5f19a8c7b6b877390be4f618d28383e29dac39b8; H3 estimates require CI"
 }
