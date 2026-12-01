@@ -4,9 +4,9 @@
   "epoch": 14,
   "owner": "MST37-20261201-0933",
   "deadline": 1796096079,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-0933-545-handoff",
+  "operation": "handoff",
+  "pending_digest": "33dcd77f00890e0620db3ff7eaf5a13999d2d9a8c97724914fb6dfcef14291c7",
   "last_operation": "mst37-0933-545-merge",
   "used_operations": [
     "reconcile-524-handoff",
@@ -234,6 +234,6 @@
     "mst37-0933-545-pr",
     "mst37-0933-545-merge"
   ],
-  "sequence": 472,
-  "evidence": "§545 exact main squash 1e420b849e993204462bbd91e5ec88eb93daad02 parent and tree verified"
+  "sequence": 473,
+  "evidence": "begin"
 }
