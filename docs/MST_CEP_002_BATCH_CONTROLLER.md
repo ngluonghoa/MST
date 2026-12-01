@@ -88,3 +88,47 @@ Read-only MFX PR #299 (squash b5ab59f1d447e195691d5fe856b364bf9b28fce0) provides
 ## Owner-directed retirement (2026-12-01 ICT)
 
 The cooperative chat Single Writer and Controller Handover from PR #234 are retired upon acceptance of this governance change. Owner confirmed MST37 fully stopped; epoch 14 had no pending operation. The state-only branch and CAS probe remain historical; do not consult or mutate them in new execution. No lease, fencing, admission, durable intent reservation or writer-state CAS is required after retirement. Reconcile the inherited turn, current main, PR and ledger before continuing; do not run competing implementation chats. Retain exact PR and independent main CI, revision-guarded Docs edits/readback, non-forced branch updates, existing cache concurrency and archive integrity gates. Preserve Batch MST-508-001, ledger #214, all receipts, BCG and per-turn/PRE-END requirements. Governance earns zero functional credit. MST only; no MFX, cache, source, schedule or release changes.
+
+
+## Batch-native pilot — owner approved 2026-12-01 ICT
+After governance PR exact CI, squash, independent main CI and four active canonical
+revision-guarded readbacks, append one MST-CEP-002 BATCH NATIVE START comment
+with fenced JSON {batch_id,start_completed,governance_merge,governance_main_run,approval}.
+The historical per-turn rules above apply only before this marker. No reset:
+Preserve every existing contiguous legacy receipt in #214 MST-508-001; at activation reconcile the actual latest checkpoint and use its successor. §555 (48) is the minimum inherited boundary, not a reset point. The governance merge
+earns zero functional credit. No Single Writer or chat lease is reinstated.
+
+Implement at least ten genuinely eligible consecutive checkpoints per group
+(or document actual smaller eligible scope/blocked dependency); no maximum
+and no invented padding. Each checkpoint has its own nonempty linear commit
+named §<number> ..., regression tests and reviewable scope. Preserve exact
+commit SHAs and test references in the PR description and group receipt.
+Stage and resume the same group across chat boundaries without partial credit.
+Run one full PR CI, guarded squash of the exact head onto its exact base, one
+independent main push CI, exact native status verification and one revision-
+guarded four-active-document update/readback for the group. A group is accepted
+atomically; no individual credit before all evidence is complete.
+For rollback, identify original PR commits and dependencies; prepare a reviewed
+inverse patch on current main, test and use the same CI protections. A squash
+does not guarantee independent reversibility of dependent checkpoints.
+
+Append one MST-CEP-002 GROUP RECEIPT comment (one fenced JSON block):
+{batch_id,record:{pr,pr_run,main_run,merge,handoff_receipt,short_scope_reason,
+checkpoints:[{checkpoint,commit,tests:[test reference,...]},...]}}.
+short_scope_reason must be null for >=10; below ten requires actual smaller
+scope/blocker and independent review. The verifier counts unique checkpoint
+numbers, shares CI identities only within a single verified group, checks linear
+nonempty commit ancestry and exact final PR head, and rejects reused PR/run/merge
+identities across groups. Test references and Handoff remain operator-attested;
+full CI must actually discover and pass each checkpoint's regression tests.
+Existing exact CI and protected main rules unchanged. Historical receipts and
+historical TURN START/END are retained; no new mandatory per-chat registration.
+BCG retains cumulative target and additionally requires accepted group evidence;
+PRE-END checks integrity, pending/resumable group, remaining approved scope and
+actual blockers. A pending group is not accepted; record branch/head, checkpoint
+range, CI state and continuation, not false PASS. No hard per-chat gate; foreground
+continues whenever feasible. No automated closure, scheduling or background task.
+Three functional-turn pilot: record accepted checkpoint count, staged count,
+elapsed time, accepted checkpoints per elapsed minute and blockers; compare
+against legacy baseline, report actual rather than promised throughput.
+No MFX, source, provider, cache, broker, release, schedule or background changes authorized.
