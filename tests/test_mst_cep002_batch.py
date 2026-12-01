@@ -283,6 +283,7 @@ class TestBatchNative(unittest.TestCase):
             previous = commit
         group = {k: v for k, v in receipt.items() if k != "checkpoint"}
         group.update(checkpoints=items, short_scope_reason=None if count >= 10 else "finite eligible scope")
+        data["/pulls?state=open&per_page=100&page=1"] = []
         return state, data, [legacy, group]
 
     def test_group_accepts_shared_ci_once(self):
@@ -344,3 +345,66 @@ class TestBatchNative(unittest.TestCase):
             comments.append(comments[0])
             with self.assertRaises(ValueError):
                 ledger_snapshot(data.__getitem__, 292)
+
+    @staticmethod
+    def open_pr(number, draft=True):
+        return {"number": number, "draft": draft, "head": {"sha": "e"*40},
+                "base": {"sha": "f"*40}}
+
+    def test_native_pre_end_separates_bcg_and_pending_group(self):
+        state, data, records = self.native_fixture(2)
+        data["/pulls?state=open&per_page=100&page=1"] = [
+            self.open_pr(8), self.open_pr(274, False), self.open_pr(25)]
+        r = native_review(verify(data.__getitem__, state, records))
+        self.assertEqual((r["completed"], r["next_checkpoint"], r["bcg"], r["pre_end"]),
+                         (3, 511, "NOT_MET", "REVIEW_REQUIRED"))
+        self.assertEqual([p["pr"] for p in r["parked_drafts"]], [8, 25])
+        self.assertEqual([p["pr"] for p in r["active_open_prs"]], [274])
+        self.assertEqual(r["active_open_prs"][0]["head"], "e"*40)
+        self.assertEqual(r["directive"], "RECONCILE_AND_CONTINUE_OR_REPORT_REAL_BLOCKER")
+        self.assertFalse(r["may_close_automatically"])
+
+    def test_native_parked_drafts_do_not_hide_new_drafts_or_reactivated_prs(self):
+        state, data, records = self.native_fixture()
+        data["/pulls?state=open&per_page=100&page=1"] = [
+            self.open_pr(8, False), self.open_pr(17), self.open_pr(300)]
+        r = native_review(verify(data.__getitem__, state, records))
+        self.assertEqual(r["bcg"], "PASS")
+        self.assertEqual(r["pre_end"], "REVIEW_REQUIRED")
+        self.assertEqual([p["pr"] for p in r["active_open_prs"]], [8, 300])
+        self.assertEqual([p["pr"] for p in r["parked_drafts"]], [17])
+
+    def test_native_main_ahead_is_reported_not_counted(self):
+        state, data, records = self.native_fixture()
+        old = records[-1]["merge"]
+        new = "b"*40
+        data["/branches/main"]["commit"]["sha"] = new
+        data[f"/compare/{old}...{new}"] = {
+            "status": "ahead", "merge_base_commit": {"sha": old}}
+        r = native_review(verify(data.__getitem__, state, records))
+        self.assertFalse(r["main_matches_ledger"])
+        self.assertEqual(r["last_verified_ledger_main"], old)
+        self.assertEqual(r["main_sha"], new)
+        self.assertEqual(r["completed"], 11)
+        self.assertEqual(r["pre_end"], "REVIEW_REQUIRED")
+        data[f"/compare/{old}...{new}"]["status"] = "diverged"
+        with self.assertRaisesRegex(ValueError, "CEP002_MAIN_ANCESTRY"):
+            verify(data.__getitem__, state, records)
+
+    def test_native_pending_inventory_paginates_and_fails_closed(self):
+        state, data, records = self.native_fixture()
+        root = "/pulls?state=open&per_page=100&page="
+        data[root+"1"] = [self.open_pr(n) for n in range(300, 400)]
+        data[root+"2"] = [self.open_pr(8)]
+        r = native_review(verify(data.__getitem__, state, records))
+        self.assertEqual(len(r["active_open_prs"]), 100)
+        self.assertEqual(r["parked_drafts"][0]["pr"], 8)
+        for bad in ([self.open_pr(300)], [{"number": 8, "draft": True}], None):
+            data[root+"2"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                verify(data.__getitem__, state, records)
+
+    def test_native_review_does_not_promote_unverified_snapshot(self):
+        for b in ({"pre_end": "NOT_MET"}, {"pre_end": "REVIEW_REQUIRED"}):
+            with self.assertRaisesRegex(ValueError, "CEP002_NATIVE_REVIEW_SNAPSHOT"):
+                native_review(b)

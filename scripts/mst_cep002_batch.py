@@ -130,10 +130,42 @@ def verify_group_chain(get, items, base, head):
     require(previous == head, "CEP002_GROUP_HEAD")
 
 
+# Owner-approved parked historical drafts only; a reopened ready PR is active.
+PARKED_DRAFTS = frozenset((8, 17, 18, 19, 20, 22, 23, 24, 25))
+
+
+def native_pending_prs(get):
+    """Inventory only, never an acceptance or closure gate."""
+    active, parked, seen = [], [], set()
+    for page in range(1, 101):
+        rows = get(f"/pulls?state=open&per_page=100&page={page}")
+        require(isinstance(rows, list) and len(rows) <= 100, "CEP002_OPEN_PR_PAGE")
+        for pr in rows:
+            number = pr.get("number")
+            require(positive(number) and number not in seen
+                    and type(pr.get("draft")) is bool
+                    and sha(pr.get("head", {}).get("sha"))
+                    and sha(pr.get("base", {}).get("sha")), "CEP002_OPEN_PR_IDENTITY")
+            seen.add(number)
+            row = {"pr": number, "head": pr["head"]["sha"],
+                   "base": pr["base"]["sha"], "draft": pr["draft"]}
+            (parked if number in PARKED_DRAFTS and pr["draft"] else active).append(row)
+        if len(rows) < 100:
+            return sorted(active, key=lambda p: p["pr"]), sorted(parked, key=lambda p: p["pr"])
+    raise ValueError("CEP002_OPEN_PR_INVENTORY_INCOMPLETE")
+
+
 def native_review(batch):
+    """A verified snapshot is ready for consistency review, not permission to stop."""
+    require(batch.get("pre_end") == "REVIEW_REQUIRED"
+            and "active_open_prs" in batch and "parked_drafts" in batch
+            and "main_matches_ledger" in batch, "CEP002_NATIVE_REVIEW_SNAPSHOT")
     result = dict(batch)
     result.update(execution_mode="BATCH_NATIVE", turn_gate="MEASUREMENT_ONLY",
-                  turn_target=None, may_close_automatically=False)
+                  turn_target=None, may_close_automatically=False,
+                  pre_end=batch["pre_end"],
+                  directive="RECONCILE_AND_CONTINUE_OR_REPORT_REAL_BLOCKER",
+                  pre_end_scope="CONSISTENCY_ONLY_OPERATOR_ATTESTED")
     return result
 
 # Migration boundary: only the four verified historical receipts may predate
@@ -452,12 +484,23 @@ def verify(get, state, records):
         require(comparison.get("status") == "ahead"
                 and comparison["merge_base_commit"]["sha"] == previous,
                 "CEP002_MAIN_ANCESTRY")
-    open_prs = get("/pulls?state=open&per_page=1")
     numeric = count >= state["target"]
-    ready = numeric and not open_prs and head == previous
-    if ready:
-        main_status(get, head, last_main_run)
-    return {"batch_id": state["batch_id"], "completed": count,
+    # Native mode retains all exact accepted-receipt checks above. PRE-END
+    # only exposes the state to reconcile; it cannot accept or close a group.
+    if activation is not None:
+        active, parked = native_pending_prs(get)
+        pending = {"active_open_prs": active, "parked_drafts": parked,
+                   "last_verified_ledger_main": previous,
+                   "main_matches_ledger": head == previous}
+        ready = True
+    else:
+        # Historical pre-native turn behavior remains unchanged.
+        open_prs = get("/pulls?state=open&per_page=1")
+        ready = numeric and not open_prs and head == previous
+        if ready:
+            main_status(get, head, last_main_run)
+        pending = {}
+    return {**pending, "batch_id": state["batch_id"], "completed": count,
             "target": state["target"], "remaining": max(0, state["target"] - count),
             "next_checkpoint": state["start"] + count, "main_sha": head,
             "bcg": "PASS" if numeric else "NOT_MET",

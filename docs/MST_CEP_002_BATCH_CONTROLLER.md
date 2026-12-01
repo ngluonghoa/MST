@@ -132,3 +132,38 @@ Three functional-turn pilot: record accepted checkpoint count, staged count,
 elapsed time, accepted checkpoints per elapsed minute and blockers; compare
 against legacy baseline, report actual rather than promised throughput.
 No MFX, source, provider, cache, broker, release, schedule or background changes authorized.
+
+## PRE-END consistency-only — owner approved 2026-12-01 ICT
+
+Active in Batch-native mode only, after this governance PR's exact acceptance.
+The former all-open-PR/BCG preliminary closure predicate and mandatory per-turn
+closure rules above are historical, not active native PRE-END conditions.
+BCG and atomic group acceptance continue unchanged; every accepted receipt
+still requires exact PR and independent main CI, squash parent/tree, verified
+linear checkpoint commits, unique identities and revision-guarded Handoff.
+Do not repeat these as an independent PRE-END eligibility predicate.
+
+Native PRE-END REVIEW_REQUIRED means a verified ledger snapshot is available
+for the operator's consistency review; it is independent of BCG and never
+permission to stop. The controller inventories open PR identities (PR/head/base)
+and separates only the nine owner-approved historical drafts #8, #17–20,
+#22–25 while they remain drafts. Other drafts and reactivated PRs remain
+visible. These inventories are informational, not new acceptance gates.
+The current main and last verified ledger main are both exposed; main ahead
+requires reconciliation of the actual intervening authorized changes or
+pending merge, never automatic functional credit. Ancestry mismatch or
+unverifiable evidence fails closed. Do not close or merge parked drafts just
+to make PRE-END appear satisfied.
+
+Use the existing Handoff and Ledger, no extra mandatory form or turn receipt:
+reconcile accepted count and next sequential checkpoint, staged/unaccepted
+checkpoint range and exact branch/PR/head/CI (or actual absence), any main
+delta, and current guarded Handoff evidence. If compelled to stop, record the
+actual blocker and exact next action; otherwise continue eligible work.
+Report CONSISTENT only after this operator review, or INCONSISTENT/UNVERIFIED
+with actual missing/mismatched evidence. An accurately saved failed/pending
+group can be consistent without being accepted. No automatic closure, no
+per-chat minimum, no Single Writer/Handover, no background execution.
+The software cannot independently attest Docs, remaining scope or stop reason.
+Governance receives zero functional credit. No new workflow, source/cache,
+ruleset, trading, release or MFX changes.
