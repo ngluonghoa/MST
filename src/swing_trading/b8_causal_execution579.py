@@ -9,6 +9,9 @@ from .b1_market507 import _lineage507
 from .b4_risk542 import B4RiskTerms542, _rates542
 from .feature_engine460 import inspect_target_d1_atr
 from decimal import localcontext
+from .b4_entry543 import B4EntryTerms543
+from .b4_risk542 import _nonnegative542
+from decimal import ROUND_FLOOR
 from .b2_context516 import eligible516, rows516, sequence516
 from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
 from .causal_structure_geometry import _cross_tf_identity
@@ -263,3 +266,59 @@ def inspect_b8_risk581_preview(inputs: BaselineResolvedInputs, *, strategy: Stra
     _validate581(plan)
     a=inspect_b8_market580_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_risk581(inputs,plan,strategy,a[-1][1])),))
+
+@dataclass(frozen=True)
+class B8EntryPlan582:
+    prior: B8RiskPlan581
+    terms: B4EntryTerms543
+
+
+@dataclass(frozen=True)
+class B8EntryIngredient582:
+    state: RangeState385
+    reason: str
+    private_prior: B8RiskIngredient581
+    private_atr_cap: Decimal | None = None
+    private_rr_cap: Decimal | None = None
+    private_max_entry: Decimal | None = None
+
+
+def _entry582(p: B8EntryPlan582,r: B8RiskIngredient581) -> B8EntryIngredient582:
+    if r.state is not RangeState385.MATCH:
+        return B8EntryIngredient582(r.state,"B8_MEASURED_RISK_NOT_MATCHED",r)
+    b=r.private_prior.private_prior
+    ref,stop,target,atr=r.private_reference,r.private_stop,r.private_target,r.private_atr
+    ef,xf=r.private_entry_factor,r.private_exit_factor
+    pivot,bar=b.private_pivot,b.private_rf_bar
+    k,ext=p.prior.terms.candidate_min_net_rr,p.terms.candidate_max_extension_atr
+    if bar is None or ref!=bar.close or p.terms.known_at_utc>bar.market_bar_key.bar_start_utc:
+        return B8EntryIngredient582(RangeState385.BLOCKED,"B8_ENTRY_POLICY_OR_REFERENCE_NOT_CAUSAL",r)
+    if ref is None or stop is None or target is None or atr is None or pivot is None or ef is None or xf is None or k is None:
+        return B8EntryIngredient582(RangeState385.BLOCKED,"B8_ENTRY_LEVELS_MISSING",r)
+    if ef<=0 or xf<=0 or k<=0 or atr<=0:
+        return B8EntryIngredient582(RangeState385.BLOCKED,"B8_ENTRY_INVALID_COST_OR_ATR",r)
+    if ext is None:
+        return B8EntryIngredient582(RangeState385.DISTANCE,"B8_EXPLICIT_EXTENSION_NOT_SUPPLIED",r)
+    with localcontext() as ctx:
+        ctx.prec=50
+        ctx.rounding=ROUND_FLOOR
+        chase=pivot+ext*atr
+        rr=(target+k*stop)*xf/((1+k)*ef)
+        cap=min(chase,rr)
+    state=RangeState385.MATCH if pivot<ref<=cap else RangeState385.NONMATCH
+    return B8EntryIngredient582(state,"B8_ANTI_CHASE_ENTRY_CANDIDATE_ONLY",r,chase,rr,cap)
+
+
+def inspect_b8_entry582_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                variant_id: str, plan: B8EntryPlan582) -> RangeEnginePreview385:
+    if type(plan) is not B8EntryPlan582 or type(plan.prior) is not B8RiskPlan581:
+        raise ValueError("MST_582_EXACT_RISK")
+    e=plan.terms
+    if type(e) is not B4EntryTerms543 or type(e.policy_version) is not str or not e.policy_version.strip():
+        raise ValueError("MST_582_EXPLICIT_POLICY")
+    if type(e.known_at_utc) is not datetime or e.known_at_utc.utcoffset()!=timedelta(0):
+        raise ValueError("MST_582_POLICY_CLOCK")
+    if e.candidate_max_extension_atr is not None and not _nonnegative542(e.candidate_max_extension_atr):
+        raise ValueError("MST_582_EXPLICIT_EXTENSION")
+    a=inspect_b8_risk581_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_entry582(plan,a[-1][1])),))
