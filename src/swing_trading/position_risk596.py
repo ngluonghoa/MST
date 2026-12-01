@@ -214,8 +214,10 @@ def _portfolio_proof598(e: VariantEvidence590) -> B8PortfolioResult429|None:
 
 
 def _portfolio_terms598(e: VariantEvidence590) -> B8PortfolioPlan429|None:
-    req=e.private_variant.private_request
-    if req is None:
+    row=e.private_variant
+    req=row.private_request
+    if (req is None or req!=row.private_request627
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)):
         return None
     value: object=req.plan
     for _ in range(16):
