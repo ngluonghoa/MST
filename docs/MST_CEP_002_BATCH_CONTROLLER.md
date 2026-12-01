@@ -1,7 +1,7 @@
 # MST-CEP-002 — foreground Batch Execution Controller
 
 Owner approved 2026-11-29 ICT. Supplements, not replaces, MST-CEP-001 and MST-CEP-001-BATCH, PR-001,
-single writer, exact PR CI, guarded squash, independent main CI and revision-guarded
+exact PR CI, guarded squash, independent main CI and revision-guarded
 Handoff readback. No automatic execution, schedule, vendor contact or release authority.
 
 Active ledger: https://github.com/ngluonghoa/MST/issues/214 (§508 onward, target 10).
@@ -26,7 +26,7 @@ Existing full CI discovers synthetic tests; no new workflow or scheduled task.
 Verifier re-fetches exact PR/head CI, squash parent/tree, independent push run,
 all three exact native Foundation CI jobs and their matching GitHub check-run IDs, ancestry, current main and open PR state. The count is derived,
 not manually supplied. Ancestry across governance changes does not prove their
-authorization: inspect intervening commits under single-writer rules. Drive receipts
+authorization: inspect intervening commits against owner-approved governance scope. Drive receipts
 are operator attestations, not live independent Docs API verification. Issue bodies
 and comments are editable by GitHub users with permission; ledger is append-only
 by policy, not tamper-proof. No automatic closure. Re-read ledger and main at PRE-END,
@@ -85,14 +85,6 @@ Migration boundary is pinned to the four previously verified §508–511 receipt
 
 Read-only MFX PR #299 (squash b5ab59f1d447e195691d5fe856b364bf9b28fce0) provides duplicate job-ID rejection and bounded native check-run pagination. MST verifies unique exact CI job IDs, looks up only those IDs across up to 100 pages of 100 checks each, rejects malformed pages and duplicate matching IDs encountered, and fails closed when any expected check is missing. Other workflows sharing a commit do not count. Preserve exact check name, SHA, run, app, conclusion and job URL; require exact publisher run pointer for new commits. The existing six pinned legacy main SHAs retain their three-job format but now use the same uniqueness and pagination checks. Per-turn gates, four legacy receipt identities, BCG and PRE-END remain unchanged. No ledger reset, workflow, trading or MFX change. The bound is a safety limit on evidence retrieval, not a checkpoint limit. Five additional synthetic regression methods cover duplicate jobs/checks, page shape, pagination of both evidence formats, and bounded failure. Existing full CI remains mandatory.
 
-## Cooperative Single Writer entry (owner-approved Option A, 2026-11-29)
+## Owner-directed retirement (2026-12-01 ICT)
 
-Before a functional or governance write, consult the live control ref
-mst-writer-control-v1, state file mst-writer-state.json, and
-docs/MST_SINGLE_WRITER_HANDOVER.md. Atomic CAS ownership and durable operation
-reservation/readback are mandatory for compliant connector-only and CLI writers.
-Initial migration HOLD is not a writer grant; legacy turn must be explicitly
-confirmed stopped and reconciled before normal execution. Never infer old
-chat liveness from CI or timeout. Preserve the active batch, chronological
-receipts, independent CI and PRE-END. Cooperative mode cannot enforce direct
-credential denial; do not call it hard isolation. No governance credit.
+The cooperative chat Single Writer and Controller Handover from PR #234 are retired upon acceptance of this governance change. Owner confirmed MST37 fully stopped; epoch 14 had no pending operation. The state-only branch and CAS probe remain historical; do not consult or mutate them in new execution. No lease, fencing, admission, durable intent reservation or writer-state CAS is required after retirement. Reconcile the inherited turn, current main, PR and ledger before continuing; do not run competing implementation chats. Retain exact PR and independent main CI, revision-guarded Docs edits/readback, non-forced branch updates, existing cache concurrency and archive integrity gates. Preserve Batch MST-508-001, ledger #214, all receipts, BCG and per-turn/PRE-END requirements. Governance earns zero functional credit. MST only; no MFX, cache, source, schedule or release changes.
