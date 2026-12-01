@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-543-draft-rebase",
-  "operation": "commit",
-  "pending_digest": "19407fb20bae444957c11d4702f77f8dfa16ba145c366486724eafbf9a25ec5a",
-  "last_operation": "mst37-542-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-543-draft-rebase",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -199,8 +199,9 @@
     "mst37-reconcile-mst36-end",
     "mst37-0818-turn-start",
     "mst37-542-risk-regression-fix",
-    "mst37-542-pr"
+    "mst37-542-pr",
+    "mst37-543-draft-rebase"
   ],
-  "sequence": 405,
-  "evidence": "begin"
+  "sequence": 406,
+  "evidence": "untested §543 draft d4a1a081b4f17a63a73217c9fc40ea8ca9df5721 from 7afd120db17edf2a1950c9c1af56daa1df0c5a06; retains §542 tests; extra fail-closed tests; no commit/PR/credit"
 }
