@@ -12,6 +12,9 @@ from decimal import localcontext
 from .b4_entry543 import B4EntryTerms543
 from .b4_risk542 import _nonnegative542
 from decimal import ROUND_FLOOR
+from .b2_context516 import history516
+from .causal_structure_geometry import _source_identity
+from .s1_context_preview439 import S1State439
 from .b2_context516 import eligible516, rows516, sequence516
 from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
 from .causal_structure_geometry import _cross_tf_identity
@@ -322,3 +325,65 @@ def inspect_b8_entry582_preview(inputs: BaselineResolvedInputs, *, strategy: Str
         raise ValueError("MST_582_EXPLICIT_EXTENSION")
     a=inspect_b8_risk581_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_entry582(plan,a[-1][1])),))
+
+@dataclass(frozen=True)
+class B8SessionPlan583:
+    prior: B8EntryPlan582
+    target_index: int
+    d1_stop: int
+
+
+@dataclass(frozen=True)
+class B8SessionIngredient583:
+    state: RangeState385
+    reason: str
+    private_prior: B8EntryIngredient582
+    private_candidate: CanonicalCandleV12 | None = None
+
+
+def _session583(inputs: BaselineResolvedInputs,p: B8SessionPlan583,
+                entry: B8EntryIngredient582) -> B8SessionIngredient583:
+    risk=entry.private_prior
+    bound=risk.private_prior.private_prior
+    g=p.prior.prior.prior.prior.prior
+    rf=g.rf
+    bar=bound.private_rf_bar
+    if rf is None or bar is None or entry.state is not RangeState385.MATCH:
+        return B8SessionIngredient583(RangeState385.BLOCKED,"B8_RF_ENTRY_NOT_MATCHED",entry)
+    if type(p.target_index) is not int or not rf.breakout_index<p.target_index<512:
+        raise ValueError("MST_583_LATER_EXACT_INDEX")
+    expected=p.prior.prior.terms.atr_stop+(1 if rf.timeframe is Timeframe.D1 else 0)
+    if type(p.d1_stop) is not int or p.d1_stop!=expected:
+        raise ValueError("MST_583_FROZEN_D1_CONTEXT")
+    rows=rows516(inputs,rf.timeframe)
+    if p.target_index>=len(rows):
+        return B8SessionIngredient583(RangeState385.MISSING,"B8_LATER_RAW_BAR_MISSING",entry)
+    target=eligible516(rows[p.target_index],inputs.as_of_utc)
+    if target is None or eligible516(rows[rf.breakout_index],inputs.as_of_utc)!=bar:
+        return B8SessionIngredient583(RangeState385.BLOCKED,"B8_LATER_BAR_OR_RF_UNRESOLVED",entry)
+    cutoff=target.market_bar_key.bar_start_utc
+    known=bar.verified_at_utc
+    if known is None or cutoff<=known or any(x.market_bar_key.bar_start_utc>=known for x in rows[rf.breakout_index+1:p.target_index]):
+        return B8SessionIngredient583(RangeState385.BLOCKED,"B8_NOT_FIRST_LATER_CAUSAL_BAR",entry)
+    path=sequence516(rows[rf.breakout_index:p.target_index],cutoff)
+    identity=cast(Callable[[CanonicalCandleV12],tuple[object,...]],_source_identity)
+    if not path or target.market_bar_key.price_basis is not PriceBasis.RAW or identity(path[0])!=identity(target):
+        return B8SessionIngredient583(RangeState385.BLOCKED,"B8_LATER_RAW_SOURCE_PATH_MISMATCH",entry)
+    daily,state=history516(rows516(inputs,Timeframe.D1),p.d1_stop-1,p.d1_stop,target)
+    if daily is None:
+        return B8SessionIngredient583(RangeState385.MISSING if state is S1State439.MISSING else RangeState385.BLOCKED,
+                                      "B8_LATER_D1_CONTEXT_CHANGED",entry)
+    pivot,stop=bound.private_pivot,risk.private_stop
+    if pivot is None or stop is None:
+        return B8SessionIngredient583(RangeState385.BLOCKED,"B8_INVALIDATION_LEVELS_MISSING",entry)
+    if any(x.close<=pivot or x.low<=stop for x in path[1:]+[target]):
+        return B8SessionIngredient583(RangeState385.NONMATCH,"B8_BREAKOUT_INVALIDATED_BEFORE_ENTRY",entry)
+    return B8SessionIngredient583(RangeState385.MATCH,"B8_FIRST_LATER_RAW_CLOSE_ONLY",entry,target)
+
+
+def inspect_b8_session583_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                  variant_id: str, plan: B8SessionPlan583) -> RangeEnginePreview385:
+    if type(plan) is not B8SessionPlan583 or type(plan.prior) is not B8EntryPlan582:
+        raise ValueError("MST_583_EXACT_ENTRY")
+    a=inspect_b8_entry582_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_session583(inputs,plan,a[-1][1])),))
