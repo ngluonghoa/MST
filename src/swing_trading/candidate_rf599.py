@@ -1,0 +1,89 @@
+"""§599 exact price trigger references for additional strict candidate zones."""
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable
+
+from .b1_major508 import B1MajorPlan508
+from .b1_strict515 import B1StrictPlan515
+from .b2_context516 import eligible516, rows516
+from .market_data import Timeframe
+from .phase_input_routing369 import RoutedPhaseInputs
+from .private_multitf_readiness import BaselineResolvedInputs
+from .source_quality import CanonicalCandleV12
+
+
+@dataclass(frozen=True)
+class RFRef599:
+    frame: Timeframe
+    index: int
+    event_id: str | None = None
+    revision: str | None = None
+    known_at: datetime | None = None
+    bar_start: datetime | None = None
+    weekly_index: int | None = None
+
+
+def _b1599(plan: object) -> RFRef599 | None:
+    if type(plan) is not B1StrictPlan515:
+        return None
+    market = plan.scenario.prior.prior.prior.prior.prior.prior
+    if type(market) is B1MajorPlan508:
+        g = market.prior.prior.prior.geometry
+        return RFRef599(Timeframe.D1, g.target_index, weekly_index=market.weekly_target_index)
+    return RFRef599(Timeframe.D1, market.prior.prior.geometry.target_index)
+
+
+TARGETS599: dict[str, Callable[[object], RFRef599 | None]] = {"B1": _b1599}
+
+
+def target599(zone: str, plan: object) -> RFRef599 | None:
+    fn = TARGETS599.get(zone)
+    if fn is None:
+        return None
+    try:
+        return fn(plan)
+    except AttributeError:
+        # A malformed private request is never a fallback target.
+        return None
+
+
+def frame599(route: RoutedPhaseInputs, ref: RFRef599) -> Timeframe | None:
+    if route.choice_frames:
+        return ref.frame if route.selected_frame is ref.frame else None
+    if route.fixed_frames:
+        return ref.frame if ref.frame in route.fixed_frames else None
+    return ref.frame if route.zone_id in ("S3", "S5") else None
+
+
+def _bar599(inputs: BaselineResolvedInputs, frame: Timeframe, index: int) -> CanonicalCandleV12 | None:
+    rows = rows516(inputs, frame)
+    if type(index) is not int or not 0 <= index < len(rows):
+        return None
+    bar = eligible516(rows[index], inputs.as_of_utc)
+    return bar if bar is not None and bar.verified_at_utc is not None else None
+
+
+def _event599(ref: RFRef599, bar: CanonicalCandleV12) -> str | None:
+    if ref.bar_start is not None and ref.bar_start != bar.market_bar_key.bar_start_utc:
+        return None
+    if ref.event_id is None:
+        return bar.source_event_ids[0] if len(bar.source_event_ids) == 1 else None
+    if (ref.revision != bar.observation_revision.source_revision_or_payload_digest
+            or ref.known_at != bar.verified_at_utc or bar.source_event_ids.count(ref.event_id) != 1):
+        return None
+    return ref.event_id
+
+
+def resolve599(inputs: BaselineResolvedInputs, ref: RFRef599) -> tuple[str, CanonicalCandleV12, CanonicalCandleV12 | None] | None:
+    bar = _bar599(inputs, ref.frame, ref.index)
+    if bar is None or bar.verified_at_utc is None:
+        return None
+    event = _event599(ref, bar)
+    if event is None:
+        return None
+    weekly = None
+    if ref.weekly_index is not None:
+        weekly = _bar599(inputs, Timeframe.W1, ref.weekly_index)
+        if weekly is None or weekly.market_bar_key.bar_start_utc < bar.verified_at_utc:
+            return None
+    return event, bar, weekly

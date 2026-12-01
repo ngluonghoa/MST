@@ -5,6 +5,7 @@ from typing import Callable, Protocol, cast
 
 from .b4_strict548 import B4StrictPlan548
 from .b5_strict561 import B5StrictPlan561
+from .candidate_rf599 import RFRef599, TARGETS599, frame599, target599
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .zone_manifest_v03 import PHASES
@@ -33,6 +34,8 @@ class VariantRow589:
     private_row: BaselineZonePreview375 | None
     reason: str
     private_request: BaselinePreviewRequest375|None = None
+    private_inputs599: BaselineResolvedInputs|None = None
+    private_target599: RFRef599|None = None
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,8 @@ def _lane589(inputs: BaselineResolvedInputs, lane: tuple[BaselinePreviewRequest3
         elif row.variant_id!=request.variant_id:
             raise ValueError("MST_589_VARIANT_DRIFT")
         else:
-            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED",request))
+            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED",request,inputs,
+                                     target599(key.zone_id,request.plan)))
     return tuple(out)
 
 
@@ -157,6 +161,12 @@ def _frame590(route: RoutedPhaseInputs) -> Timeframe | None:
 def _trigger_frame593(row: VariantRow589, route: RoutedPhaseInputs) -> Timeframe | None:
     """Use the exact evaluated price-confirmation frame, not a support/volume frame."""
     rf = _frame590(route)
+    if row.key.zone_id in TARGETS599:
+        req = row.private_request
+        if req is None or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id):
+            return None
+        ref = target599(row.key.zone_id,req.plan)
+        return frame599(route,ref) if ref is not None and ref==row.private_target599 else None
     if row.key.zone_id not in ("B4", "B5"):
         return rf
     req = row.private_request
