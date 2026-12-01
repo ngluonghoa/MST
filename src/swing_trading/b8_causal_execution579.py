@@ -1,0 +1,139 @@
+"""§579 B8 explicit raw causal phase/event chain, candidate evidence only."""
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Callable, Protocol, cast
+
+from .b2_context516 import eligible516, rows516, sequence516
+from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
+from .causal_structure_geometry import _cross_tf_identity
+from .contracts import Strategy
+from .market_data import PriceBasis, Timeframe
+from .private_multitf_readiness import BaselineResolvedInputs
+from .range_baseline_preview385 import RangeEnginePreview385, RangeState385
+from .source_quality import CanonicalCandleV12
+
+
+@dataclass(frozen=True)
+class B8BoundPlan579:
+    prior: B8BasePlan415
+    policy_version: str
+    known_at_utc: datetime
+    early_event_id: str
+    early_revision: str
+    early_known_at_utc: datetime
+    rf_event_id: str
+    rf_revision: str
+    rf_known_at_utc: datetime
+
+
+@dataclass(frozen=True)
+class B8BoundIngredient579:
+    state: RangeState385
+    reason: str
+    private_prior: B8Ingredient415
+    private_r0_bar: CanonicalCandleV12 | None = None
+    private_rc_bar: CanonicalCandleV12 | None = None
+    private_early_bar: CanonicalCandleV12 | None = None
+    private_rf_bar: CanonicalCandleV12 | None = None
+    private_pivot: Decimal | None = None
+    private_floor: Decimal | None = None
+
+
+class _Preview579(Protocol):
+    def __call__(self, inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                 variant_id: str, plan: B8BasePlan415) -> B8Preview415: ...
+
+
+def _validate579(p: B8BoundPlan579) -> None:
+    if type(p) is not B8BoundPlan579 or type(p.prior) is not B8BasePlan415:
+        raise ValueError("MST_579_EXACT_PRIOR")
+    g = p.prior
+    if type(g.rf) is not B8ConfirmPlan418 or g.near is None or g.early is None:
+        raise ValueError("MST_579_EXPLICIT_PHASE_PLANS")
+    if g.strict_candidate_evidence or any(x is not None for x in
+            (g.rf.risk,g.rf.extension,g.rf.band,g.rf.settlement,g.rf.liquidity,g.rf.portfolio)):
+        raise ValueError("MST_579_SEPARATE_POST_SIGNAL_EXECUTION")
+    if any(type(v) is not str or not v.strip() for v in
+            (p.policy_version,p.early_event_id,p.early_revision,p.rf_event_id,p.rf_revision)):
+        raise ValueError("MST_579_EXPLICIT_POLICY_EVENT_REVISION")
+    if any(type(v) is not datetime or v.utcoffset()!=timedelta(0) for v in
+            (p.known_at_utc,p.early_known_at_utc,p.rf_known_at_utc)):
+        raise ValueError("MST_579_EXACT_UTC_CLOCK")
+
+
+def _event579(bar: CanonicalCandleV12, event: str, revision: str, known: datetime) -> bool:
+    return (bar.market_bar_key.price_basis is PriceBasis.RAW
+            and bar.source_event_ids.count(event)==1
+            and bar.observation_revision.source_revision_or_payload_digest==revision
+            and bar.verified_at_utc==known)
+
+
+def _bars579(inputs: BaselineResolvedInputs, p: B8BoundPlan579) -> tuple[CanonicalCandleV12,...] | None:
+    g = p.prior
+    if g.rf is None:
+        raise ValueError("MST_579_EXPLICIT_RF")
+    m15, rows = rows516(inputs,Timeframe.M15), rows516(inputs,g.rf.timeframe)
+    i,j = g.target_index,g.rf.breakout_index
+    if i+2>=len(m15) or j>=len(rows):
+        return None
+    rf = eligible516(rows[j],inputs.as_of_utc)
+    if rf is None:
+        return None
+    early = eligible516(m15[i+2],rf.market_bar_key.bar_start_utc)
+    if early is None:
+        return None
+    rc = eligible516(m15[i+1],early.market_bar_key.bar_start_utc)
+    if rc is None:
+        return None
+    r0 = eligible516(m15[i],rc.market_bar_key.bar_start_utc)
+    return (r0,rc,early,rf) if r0 is not None else None
+
+
+def _requirements579(p: B8BoundPlan579, base: B8Ingredient415,
+                     early: B8Ingredient415, rf: B8Ingredient415, variant: str) -> bool:
+    return (p.prior.rs_stock is not None and base.rs is not None and base.rs.candidate_match is True
+            and base.band is not None and base.band.state=="COMPUTED_UNCALIBRATED"
+            and rf.rs is not None and rf.rs.candidate_match is True
+            and rf.rvol is not None and rf.rvol_candidate_match is True
+            and (variant=="B8/BASE" or early.tod_candidate_match is True))
+
+
+def _bind579(inputs: BaselineResolvedInputs, p: B8BoundPlan579, variant: str,
+             proofs: tuple[B8Ingredient415,...]) -> B8BoundIngredient579:
+    base, rc, early, rf = proofs
+    if any(x.state is not B8State415.MATCH for x in proofs):
+        return B8BoundIngredient579(RangeState385.BLOCKED,"B8_PRIOR_PHASE_NOT_MATCHED",rf)
+    if not _requirements579(p,base,early,rf,variant):
+        return B8BoundIngredient579(RangeState385.MISSING,"B8_MANDATORY_CONTEXT_RS_VOLUME_MISSING",rf)
+    bars = _bars579(inputs,p)
+    if bars is None:
+        return B8BoundIngredient579(RangeState385.BLOCKED,"B8_EXACT_CAUSAL_BARS_UNRESOLVED",rf)
+    r0, approach, cross, target = bars
+    identity = cast(Callable[[CanonicalCandleV12],tuple[object,...]],_cross_tf_identity)
+    if (p.known_at_utc>r0.market_bar_key.bar_start_utc or p.early_event_id==p.rf_event_id
+            or not _event579(cross,p.early_event_id,p.early_revision,p.early_known_at_utc)
+            or not _event579(target,p.rf_event_id,p.rf_revision,p.rf_known_at_utc)
+            or not all(identity(x)==identity(target) for x in bars)):
+        return B8BoundIngredient579(RangeState385.BLOCKED,"B8_EVENT_POLICY_OR_SOURCE_SCOPE",rf)
+    g = p.prior
+    history = sequence516(rows516(inputs,g.timeframe)[g.base_start:g.base_stop],
+                          r0.market_bar_key.bar_start_utc)
+    if not history or identity(history[0])!=identity(r0) or base.private_resistance is None:
+        return B8BoundIngredient579(RangeState385.BLOCKED,"B8_BASE_WITNESS_UNRESOLVED",rf)
+    pivot, floor = base.private_resistance, min(x.low for x in history)
+    if max(x.high for x in history)!=pivot or not 0<floor<pivot<target.close:
+        return B8BoundIngredient579(RangeState385.NONMATCH,"B8_BASE_BOUNDARY_MISMATCH",rf)
+    return B8BoundIngredient579(RangeState385.MATCH,"B8_BOUND_CLOSED_PHASES_CANDIDATE_ONLY",
+                                rf,r0,approach,cross,target,pivot,floor)
+
+
+def inspect_b8_bound579_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                variant_id: str, plan: B8BoundPlan579) -> RangeEnginePreview385:
+    _validate579(plan)
+    a = cast(_Preview579,inspect_b8_preview)(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    if tuple(r.phase for r,_ in a)!=("R0","R_C","R_E","R_F"):
+        raise ValueError("MST_579_EXACT_PHASE_ORDER")
+    if not all(type(p) is B8Ingredient415 for _,p in a):
+        raise ValueError("MST_579_EXACT_PHASE_TYPES")
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_bind579(inputs,plan,variant_id,tuple(p for _,p in a))),))
