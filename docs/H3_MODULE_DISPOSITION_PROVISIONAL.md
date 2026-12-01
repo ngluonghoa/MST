@@ -45,7 +45,7 @@ these require separate consumer, migration and rollback evidence.
 | b3_portfolio536 | domain_and_reference | 86 | 7 | 17 | 2 | KEEP | none |
 | b3_range527 | domain_and_reference | 112 | 14 | 20 | 5 | KEEP | none |
 | b3_risk531 | domain_and_reference | 153 | 12 | 20 | 5 | KEEP | none |
-| b3_session533 | domain_and_reference | 140 | 9 | 22 | 4 | KEEP | none |
+| b3_session533 | domain_and_reference | 140 | 9 | 22 | 4 | IMPROVE | DUPLICATE_AST |
 | b3_settlement534 | domain_and_reference | 53 | 5 | 10 | 4 | KEEP | none |
 | b3_strict537 | domain_and_reference | 193 | 11 | 17 | 1 | KEEP | none |
 | b4_confirm541 | domain_and_reference | 172 | 14 | 21 | 2 | KEEP | none |
@@ -53,7 +53,7 @@ these require separate consumer, migration and rollback evidence.
 | b4_entry543 | domain_and_reference | 88 | 15 | 18 | 2 | KEEP | none |
 | b4_pullback539 | domain_and_reference | 139 | 14 | 22 | 2 | KEEP | none |
 | b4_risk542 | domain_and_reference | 187 | 15 | 22 | 3 | KEEP | none |
-| b4_session544 | domain_and_reference | 139 | 9 | 22 | 1 | KEEP | none |
+| b4_session544 | domain_and_reference | 139 | 9 | 22 | 1 | IMPROVE | DUPLICATE_AST |
 | b4_transition538 | domain_and_reference | 188 | 13 | 20 | 2 | KEEP | none |
 | b5_calibration_draft | domain_and_reference | 169 | 16 | 33 | 0 | KEEP | none |
 | b5_feature_pack | domain_and_reference | 149 | 28 | 64 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
