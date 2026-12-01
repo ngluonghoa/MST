@@ -10,6 +10,7 @@ from .b3_strict537 import B3StrictPlan537
 from .b6_strict569 import B6StrictPlan569
 from .b6_volume562 import _frame562
 from .b7_strict578 import B7StrictPlan578
+from .s1_context_preview439 import S1ContextPlan439
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -124,3 +125,12 @@ def _b7602(plan: object) -> RFRef599 | None:
     return RFRef599(rf.timeframe,rf.breakout_index,b.rf_event_id,b.rf_revision,b.rf_known_at_utc)
 
 TARGETS599["B7"] = _b7602
+
+
+def _s1603(plan: object) -> RFRef599 | None:
+    if type(plan) is not S1ContextPlan439 or not plan.strict_candidate_evidence or plan.rf is None:
+        return None
+    weekly = plan.major.target_index if plan.major is not None else None
+    return RFRef599(Timeframe.D1,plan.rf.target_index,weekly_index=weekly)
+
+TARGETS599["S1"] = _s1603
