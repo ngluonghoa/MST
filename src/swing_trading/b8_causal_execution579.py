@@ -14,6 +14,8 @@ from .b4_risk542 import _nonnegative542
 from decimal import ROUND_FLOOR
 from .b8_price_band426 import B8PriceBand426, B8PriceBandResult426, inspect_band426, validate_band426
 from .b8_settlement427 import B8SettlementPlan427, B8SettlementResult427, inspect_settlement427, validate_settlement427
+from .b2_context516 import Rows516
+from .b8_liquidity428 import B8LiquidityPlan428, B8LiquidityResult428, inspect_liquidity428, validate_liquidity428
 from .b2_context516 import history516
 from .causal_structure_geometry import _source_identity
 from .s1_context_preview439 import S1State439
@@ -470,3 +472,50 @@ def inspect_b8_settlement585_preview(inputs: BaselineResolvedInputs, *, strategy
     cast(Callable[[B8SettlementPlan427],None],validate_settlement427)(plan.settlement)
     a=inspect_b8_grid584_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_settle585(plan,a[-1][1],strategy)),))
+
+@dataclass(frozen=True)
+class B8LaterLiquidityPlan586:
+    prior: B8LaterSettlementPlan585
+    liquidity: B8LiquidityPlan428
+
+
+@dataclass(frozen=True)
+class B8LaterLiquidityIngredient586:
+    state: RangeState385
+    reason: str
+    private_prior: B8LaterSettlementIngredient585
+    private_liquidity: B8LiquidityResult428 | None = None
+
+
+class _Liquidity586(Protocol):
+    def __call__(self,daily: Rows516,target: CanonicalCandleV12,p: B8LiquidityPlan428,*,strategy: Strategy) -> B8LiquidityResult428: ...
+
+
+def _result_state586(state: str, match: bool | None) -> RangeState385:
+    if state=="BLOCKED":
+        return RangeState385.BLOCKED
+    if state=="MISSING_INPUT":
+        return RangeState385.MISSING
+    if match is None:
+        return RangeState385.DISTANCE
+    return RangeState385.MATCH if match else RangeState385.NONMATCH
+
+
+def _liquid586(inputs: BaselineResolvedInputs,p: B8LaterLiquidityPlan586,
+                prior: B8LaterSettlementIngredient585,strategy: Strategy) -> B8LaterLiquidityIngredient586:
+    target=prior.private_prior.private_prior.private_candidate
+    if prior.state is not RangeState385.MATCH or target is None:
+        return B8LaterLiquidityIngredient586(prior.state,"B8_SETTLEMENT_NOT_MATCHED",prior)
+    if p.liquidity.stop!=p.prior.prior.prior.d1_stop:
+        return B8LaterLiquidityIngredient586(RangeState385.BLOCKED,"B8_LIQUIDITY_CONTEXT_NOT_BOUND",prior)
+    r=cast(_Liquidity586,inspect_liquidity428)(rows516(inputs,Timeframe.D1),target,p.liquidity,strategy=strategy)
+    return B8LaterLiquidityIngredient586(_result_state586(r.state,r.candidate_match),r.reason,prior,r)
+
+
+def inspect_b8_liquidity586_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                    variant_id: str, plan: B8LaterLiquidityPlan586) -> RangeEnginePreview385:
+    if type(plan) is not B8LaterLiquidityPlan586 or type(plan.prior) is not B8LaterSettlementPlan585:
+        raise ValueError("MST_586_EXACT_SETTLEMENT")
+    cast(Callable[[B8LiquidityPlan428],None],validate_liquidity428)(plan.liquidity)
+    a=inspect_b8_settlement585_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_liquid586(inputs,plan,a[-1][1],strategy)),))
