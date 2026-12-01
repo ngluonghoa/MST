@@ -2,8 +2,8 @@
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
   "epoch": 12,
-  "owner": "MST36-20261130-2344",
-  "deadline": 1796060683,
+  "owner": null,
+  "deadline": 0,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -197,6 +197,6 @@
     "mst36-542-commit",
     "mst36-542-branch"
   ],
-  "sequence": 394,
-  "evidence": "§542 exact branch mst36/542-b4-risk f209e01a6389588be8e7e71a124f604cafdcac76"
+  "sequence": 395,
+  "evidence": "QUIESCENCE: user explicitly confirms MST36 fully stopped | RECONCILED: main 0e5a7494 §541, Handoff and ledger 34, no pending, §542 branch f209e01a CI 46471992513 failed coverage; no PR or active CI"
 }
