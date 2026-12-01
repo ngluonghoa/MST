@@ -4,9 +4,9 @@
   "epoch": 14,
   "owner": "MST37-20261201-0933",
   "deadline": 1796096079,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-0933-546-merge",
+  "operation": "merge",
+  "pending_digest": "400e73bb4f025bd7caf13cc99b73eb8fe8b775a0dc02e09be12c344b169d7d92",
   "last_operation": "mst37-0933-546-pr",
   "used_operations": [
     "reconcile-524-handoff",
@@ -240,6 +240,6 @@
     "mst37-0933-546-branch",
     "mst37-0933-546-pr"
   ],
-  "sequence": 484,
-  "evidence": "§546 exact PR #256 head/base"
+  "sequence": 485,
+  "evidence": "begin"
 }
