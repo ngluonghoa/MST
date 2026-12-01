@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-543-pr",
-  "operation": "pr",
-  "pending_digest": "25b39721d79c9c34715f5beb7c94ec8a75d7fd5c698ffc3061301fce572177ba",
-  "last_operation": "mst37-543-branch",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-543-pr",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -212,8 +212,9 @@
     "mst37-542-handoff-punctuation",
     "mst37-542-receipt",
     "mst37-543-commit",
-    "mst37-543-branch"
+    "mst37-543-branch",
+    "mst37-543-pr"
   ],
-  "sequence": 431,
-  "evidence": "begin"
+  "sequence": 432,
+  "evidence": "§543 PR #253 exact head a489c6633dad36f0b04a261587980ad6993dfa95 base 4bfc0da97ce1b0fc7ac0422f58f8380fb88a26e5"
 }
