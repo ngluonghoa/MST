@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Protocol, cast
 
+from .b4_strict548 import B4StrictPlan548
+from .b5_strict561 import B5StrictPlan561
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .zone_manifest_v03 import PHASES
@@ -30,6 +32,7 @@ class VariantRow589:
     key: VariantKey589
     private_row: BaselineZonePreview375 | None
     reason: str
+    private_request: BaselinePreviewRequest375|None = None
 
 
 @dataclass(frozen=True)
@@ -91,11 +94,11 @@ def _lane589(inputs: BaselineResolvedInputs, lane: tuple[BaselinePreviewRequest3
         if row.decision.status is not DecisionStatus.UNVERIFIED:
             raise ValueError("MST_589_ENGINE_AUTHORITY_DRIFT")
         if row.private_preview is None:
-            out.append(VariantRow589(key,row,"CONFIG_REJECTED"))
+            out.append(VariantRow589(key,row,"CONFIG_REJECTED",request))
         elif row.variant_id!=request.variant_id:
             raise ValueError("MST_589_VARIANT_DRIFT")
         else:
-            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED"))
+            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED",request))
     return tuple(out)
 
 
@@ -151,6 +154,26 @@ def _frame590(route: RoutedPhaseInputs) -> Timeframe | None:
     return route.fixed_frames[0] if not route.choice_frames and len(route.fixed_frames)==1 else None
 
 
+def _trigger_frame593(row: VariantRow589, route: RoutedPhaseInputs) -> Timeframe | None:
+    """Use the exact evaluated price-confirmation frame, not a support/volume frame."""
+    rf = _frame590(route)
+    if row.key.zone_id not in ("B4", "B5"):
+        return rf
+    req = row.private_request
+    if req is None or (req.zone_id, req.strategy, req.variant_id) != (
+            row.key.zone_id, row.key.strategy, row.key.variant_id):
+        return None
+    plan = req.plan
+    if row.key.zone_id == "B4" and type(plan) is B4StrictPlan548:
+        # B4 has no source-locked RF route frame; the strict plan carries it.
+        return plan.scenario.prior.prior.prior.prior.prior.prior.timeframe
+    if row.key.zone_id == "B5" and type(plan) is B5StrictPlan561:
+        # The route selects the support frame, not the distinct micro breakout.
+        confirm = plan.scenario.prior.prior.prior.prior.prior.prior.prior
+        return confirm.timeframe if rf is confirm.prior.timeframe else None
+    return None
+
+
 def evidence590(row: VariantRow589) -> VariantEvidence590:
     a=_assessments590(row)
     if not a:
@@ -165,7 +188,7 @@ def evidence590(row: VariantRow589) -> VariantEvidence590:
         if item is None or not _complete590(*item):
             break
         done.append(phase)
-    rf=_frame590(by_phase["R_F"][0]) if "R_F" in by_phase else None
+    rf=_trigger_frame593(row,by_phase["R_F"][0]) if tuple(done)==PHASES else None
     return VariantEvidence590(row,tuple(done),rf,"STRICT_CANDIDATE_ONLY" if tuple(done)==PHASES else "INCOMPLETE_UNVERIFIED")
 
 
