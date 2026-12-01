@@ -187,7 +187,8 @@ def _trigger_frame593(row: VariantRow589, route: RoutedPhaseInputs) -> Timeframe
     if row.key.zone_id == "B5" and type(plan) is B5StrictPlan561:
         # The route selects the support frame, not the distinct micro breakout.
         confirm = plan.scenario.prior.prior.prior.prior.prior.prior.prior
-        return confirm.timeframe if rf is confirm.prior.timeframe else None
+        ref=target599(row.key.zone_id,plan)
+        return ref.frame if ref is not None and ref==row.private_target599 and rf is confirm.prior.timeframe else None
     return None
 
 
