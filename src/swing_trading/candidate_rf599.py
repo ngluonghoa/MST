@@ -7,6 +7,7 @@ from .b1_major508 import B1MajorPlan508
 from .b1_market507 import B1MarketPlan507
 from .b1_strict515 import B1StrictPlan515
 from .b2_context516 import eligible516, rows516
+from .b8_causal_execution579 import B8StrictPlan588
 from .b5_strict561 import B5StrictPlan561
 from .b4_strict548 import B4StrictPlan548
 from .b2_strict526 import B2StrictPlan526
@@ -223,3 +224,15 @@ def _b5613(plan: object) -> RFRef599 | None:
     return RFRef599(g.timeframe,g.target_index,g.event_id,g.event_revision,g.event_known_at_utc)
 
 TARGETS599["B5"] = _b5613
+
+
+def _b8614(plan: object) -> RFRef599 | None:
+    if type(plan) is not B8StrictPlan588:
+        return None
+    b=plan.scenario.prior.prior.prior.prior.prior.prior.prior.prior
+    rf=b.prior.rf
+    if rf is None:
+        return None
+    return RFRef599(rf.timeframe,rf.breakout_index,b.rf_event_id,b.rf_revision,b.rf_known_at_utc)
+
+TARGETS599["B8"] = _b8614
