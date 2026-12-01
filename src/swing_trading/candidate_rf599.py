@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Callable
 
 from .b1_major508 import B1MajorPlan508
+from .b1_market507 import B1MarketPlan507
 from .b1_strict515 import B1StrictPlan515
 from .b2_context516 import eligible516, rows516
 from .b3_strict537 import B3StrictPlan537
@@ -17,6 +18,7 @@ from .s3_holdings465 import S3StrictPlan466
 from .s3_tp_event463 import S3TPConfirmPlan464
 from .s5_holdings477 import S5StrictPlan478
 from .s7_holdings490 import S7StrictPlan491
+from .s8_holdings497 import S8StrictPlan498
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -41,7 +43,9 @@ def _b1599(plan: object) -> RFRef599 | None:
     if type(market) is B1MajorPlan508:
         g = market.prior.prior.prior.geometry
         return RFRef599(Timeframe.D1, g.target_index, weekly_index=market.weekly_target_index)
-    return RFRef599(Timeframe.D1, market.prior.prior.geometry.target_index)
+    if type(market) is B1MarketPlan507:
+        return RFRef599(Timeframe.D1, market.prior.prior.geometry.target_index)
+    return None
 
 
 TARGETS599: dict[str, Callable[[object], RFRef599 | None]] = {"B1": _b1599}
@@ -180,3 +184,12 @@ def _s7607(plan: object) -> RFRef599 | None:
     return RFRef599(g.timeframe,g.target_index)
 
 TARGETS599["S7"] = _s7607
+
+
+def _s8608(plan: object) -> RFRef599 | None:
+    if type(plan) is not S8StrictPlan498:
+        return None
+    g = plan.scenario.geometry.geometry
+    return RFRef599(g.timeframe,g.target_index)
+
+TARGETS599["S8"] = _s8608
