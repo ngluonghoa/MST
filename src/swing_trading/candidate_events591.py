@@ -65,3 +65,40 @@ def inspect_origin591(inputs: BaselineResolvedInputs, evidence: VariantEvidence5
         return None
     b=_resolve591(inputs,event,start,known,revision,_frame590(route))
     return OriginWitness591(row.key,event,b,kind) if b is not None else None
+
+
+@dataclass(frozen=True)
+class TradeIdea592:
+    members: tuple[VariantKey589,...]
+    private_origin: OriginWitness591|None
+
+    @property
+    def strategy(self) -> Strategy:
+        return self.members[0].strategy
+
+
+def _group592(evidence: tuple[VariantEvidence590,...], origins: tuple[OriginWitness591,...]) -> tuple[TradeIdea592,...]:
+    by_key={w.key:w for w in origins}
+    complete=tuple(e.private_variant.key for e in evidence if e.complete)
+    if len(set(complete))!=len(complete) or len(by_key)!=len(origins) or not set(by_key)<=set(complete):
+        raise ValueError("MST_592_DUPLICATE_OR_ORPHAN_ORIGIN")
+    groups: dict[tuple[object,...],list[VariantKey589]]={}
+    for key in complete:
+        w=by_key.get(key)
+        if w is None:
+            identity: tuple[object,...]=("UNBOUND",key)
+        else:
+            identity=(key.strategy,key.zone_id[0],w.event_id,w.private_bar.market_bar_key,
+                      w.private_bar.observation_revision)
+        groups.setdefault(identity,[]).append(key)
+    return tuple(TradeIdea592(tuple(members),by_key.get(members[0])) for members in groups.values())
+
+
+def group_origins592(inputs: BaselineResolvedInputs, evidence: tuple[VariantEvidence590,...]) -> tuple[TradeIdea592,...]:
+    witnesses=[]
+    for e in evidence:
+        if e.complete:
+            w=inspect_origin591(inputs,e)
+            if w is not None:
+                witnesses.append(w)
+    return _group592(evidence,tuple(witnesses))
