@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-544-commit",
+  "operation": "commit",
+  "pending_digest": "625cf24c445661e5d55e3b3a4593caa47933a08284ea3cb33e30c2ec2aaeadb0",
   "last_operation": "mst37-543-receipt",
   "used_operations": [
     "reconcile-524-handoff",
@@ -220,6 +220,6 @@
     "mst37-543-handoff",
     "mst37-543-receipt"
   ],
-  "sequence": 442,
-  "evidence": "§543 receipt https://github.com/ngluonghoa/MST/issues/214#issuecomment-7297902277"
+  "sequence": 443,
+  "evidence": "begin"
 }
