@@ -20,6 +20,8 @@ from .private_multitf_readiness import BaselineResolvedInputs
 from .s6_breakout479 import S6Ingredient479
 from .s5_holdings477 import S5StrictPlan478, S5StrictIngredient478
 from .s5_transition473 import S5Ingredient473, S5TransitionPlan473
+from .s7_holdings490 import S7StrictPlan491, S7StrictIngredient491
+from .s7_breakdown486 import S7Ingredient486, S7BreakdownPlan486
 from .source_quality import CanonicalCandleV12
 
 
@@ -99,10 +101,37 @@ def _bearish_transition609(inputs: BaselineResolvedInputs, evidence: VariantEvid
     return OriginWitness591(row.key,p.event_id,b,"BEARISH_TRANSITION") if b is not None else None
 
 
+def _bearish_breakdown610(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
+    row=evidence.private_variant
+    req=row.private_request
+    if (row.private_inputs599!=inputs or req is None
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)
+            or type(req.plan) is not S7StrictPlan491 or "R0" not in evidence.completed_phases):
+        return None
+    a=_assessments590(row)
+    if not a:
+        return None
+    route,proof=a[0]
+    if (route.phase!="R0" or not _route590(route,row.key) or not _complete590(route,proof)
+            or type(proof) is not S7StrictIngredient491):
+        return None
+    ingredient=proof.private_ingredient
+    p=req.plan.scenario.geometry.early.retest.breakdown
+    if (type(p) is not S7BreakdownPlan486 or type(ingredient) is not S7Ingredient486
+            or ingredient.private_event_id!=p.event_id or ingredient.private_event_start!=p.bar_start_utc
+            or ingredient.private_event_known!=p.event_known_at_utc):
+        return None
+    b=_prior_bar609(inputs,p.timeframe,p.target_index,p.event_id,p.bar_start_utc,
+                    p.event_known_at_utc,p.revision_digest)
+    return OriginWitness591(row.key,p.event_id,b,"BEARISH_BREAKDOWN") if b is not None else None
+
+
 def inspect_origin591(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
     row=evidence.private_variant
     if row.key.zone_id=="S5":
         return _bearish_transition609(inputs,evidence)
+    if row.key.zone_id=="S7":
+        return _bearish_breakdown610(inputs,evidence)
     if row.key.zone_id not in ("B4","B5","S6") or "R0" not in evidence.completed_phases:
         return None
     a=_assessments590(row)
