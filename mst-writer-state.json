@@ -2,8 +2,8 @@
   "schema": "MST_WRITER_V1",
   "batch": "MST-508-001",
   "epoch": 13,
-  "owner": "MST37-20261201-0818",
-  "deadline": 1796091543,
+  "owner": null,
+  "deadline": 0,
   "pending": null,
   "operation": null,
   "pending_digest": null,
@@ -224,6 +224,6 @@
     "mst37-544-pr",
     "mst37-544-h3-duplicate"
   ],
-  "sequence": 450,
-  "evidence": "§544 exact H3 measured fix 634bd1edef7eaf7087ab4eb67464dabf1e2431f2"
+  "sequence": 451,
+  "evidence": "QUIESCENCE: preceding MST37 execution turn delivered terminal final response in this same conversation; no background chat execution was started. RECONCILED: no pending, main §543, 36 receipts, PR254 exact corrected head branch and PR CI success; expired lease alone not used as quiescence."
 }
