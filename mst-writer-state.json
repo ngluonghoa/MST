@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-548-draft-rebase",
+  "operation": "commit",
+  "pending_digest": "dd984c4a01d86c425e41a8c07a007fc89ff22b228ce534f0819646072b804f9e",
   "last_operation": "mst37-547-draft-rebase",
   "used_operations": [
     "reconcile-524-handoff",
@@ -207,6 +207,6 @@
     "mst37-546-draft-rebase",
     "mst37-547-draft-rebase"
   ],
-  "sequence": 416,
-  "evidence": "untested §547 draft 606a970c22034ea01397835517ddeb7ce179b4f6 from ba79e241fa03288197bb82f3e24f2220647199b6; retains §542–544 tests; no commit/PR/credit"
+  "sequence": 417,
+  "evidence": "begin"
 }
