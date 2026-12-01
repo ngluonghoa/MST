@@ -71,11 +71,11 @@ these require separate consumer, migration and rollback evidence.
 | b8_execution_preview430 | domain_and_reference | 122 | 9 | 20 | 1 | KEEP | none |
 | b8_liquidity428 | domain_and_reference | 95 | 10 | 15 | 14 | KEEP | HIGH_FAN_IN |
 | b8_mandatory435 | domain_and_reference | 59 | 9 | 14 | 1 | KEEP | none |
-| b8_portfolio429 | domain_and_reference | 97 | 11 | 11 | 10 | KEEP | none |
-| b8_price_band426 | domain_and_reference | 82 | 8 | 18 | 10 | KEEP | none |
+| b8_portfolio429 | domain_and_reference | 97 | 11 | 11 | 10 | KEEP | HIGH_FAN_IN |
+| b8_price_band426 | domain_and_reference | 82 | 8 | 18 | 10 | KEEP | HIGH_FAN_IN |
 | b8_risk_geometry424 | domain_and_reference | 105 | 8 | 17 | 2 | KEEP | none |
 | b8_rs_stock434 | domain_and_reference | 64 | 7 | 11 | 1 | KEEP | none |
-| b8_settlement427 | domain_and_reference | 75 | 9 | 13 | 10 | KEEP | none |
+| b8_settlement427 | domain_and_reference | 75 | 9 | 13 | 10 | KEEP | HIGH_FAN_IN |
 | b8_tod_preview432 | domain_and_reference | 67 | 18 | 25 | 1 | KEEP | none |
 | backtest | domain_and_reference | 71 | 4 | 23 | 0 | KEEP | none |
 | baseline_ui10_runtime379 | domain_and_reference | 159 | 7 | 20 | 1 | KEEP | none |
