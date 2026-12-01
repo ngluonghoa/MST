@@ -4,9 +4,9 @@
   "epoch": 14,
   "owner": "MST37-20261201-0933",
   "deadline": 1796096079,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-0933-545-commit",
+  "operation": "commit",
+  "pending_digest": "6484b0047e96b086cd96ce0e388471178049fd99887ab55fa6363465f8ae4eb1",
   "last_operation": "mst37-0933-545-tree",
   "used_operations": [
     "reconcile-524-handoff",
@@ -230,6 +230,6 @@
     "mst37-0933-544-receipt",
     "mst37-0933-545-tree"
   ],
-  "sequence": 464,
-  "evidence": "§545 exact rebased draft 0abf19df84c014ff0086d6416f8092d43059a6b3 retaining measured H3 flags; untested"
+  "sequence": 465,
+  "evidence": "begin"
 }
