@@ -5,6 +5,7 @@ from typing import Callable, Protocol, cast
 
 from .b4_strict548 import B4StrictPlan548
 from .b5_strict561 import B5StrictPlan561
+from .b6_strict569 import B6StrictIngredient569
 from .candidate_rf599 import RFRef599, TARGETS599, frame599, target599
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
@@ -148,6 +149,8 @@ def _route590(route: RoutedPhaseInputs, key: VariantKey589) -> bool:
 def _complete590(route: RoutedPhaseInputs, proof: object) -> bool:
     state=getattr(getattr(proof,"state",None),"value",None)
     allowed=("GEOMETRY_MATCH_UNVERIFIED","CAUSAL_DISTANCE_UNCALIBRATED") if route.phase=="R_C" else ("GEOMETRY_MATCH_UNVERIFIED",)
+    if route.zone_id=="B6" and route.phase=="R_E" and type(proof) is B6StrictIngredient569:
+        allowed=("CAUSAL_DISTANCE_UNCALIBRATED",)
     return (getattr(proof,"candidate_evidence_complete",None) is True
             and state in allowed and not getattr(proof,"mandatory_gaps",()))
 
