@@ -387,12 +387,13 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
         raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
     if len({w.key for w in origins})!=len(origins) or not {w.key for w in origins}<=set(complete):
         raise ValueError("MST_623_EXACT_ORIGIN_INVENTORY")
-    origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
+    origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT" and _prior_specific617(w,by_key.get(w.key))}
     transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
     breakdown_keys={w.key for w in origins if w.kind=="BEARISH_BREAKDOWN" and _prior_specific617(w,by_key.get(w.key))}
     required_kind={"B4":"BULLISH_TRANSITION","B5":"BULLISH_BREAKOUT","S5":"BEARISH_TRANSITION",
                    "S6":"BULLISH_BREAKOUT","S7":"BEARISH_BREAKDOWN"}
-    witnessed={w.key for w in origins if required_kind.get(w.key.zone_id)==w.kind}
+    witnessed={w.key for w in origins if required_kind.get(w.key.zone_id)==w.kind
+               and _prior_specific617(w,by_key.get(w.key))}
     groups: dict[tuple[object,...],list[VariantKey589]]={}
     for k in complete:
         w=by_key.get(k)
