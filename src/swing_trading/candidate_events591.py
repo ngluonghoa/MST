@@ -388,6 +388,9 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
     transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
     breakdown_keys={w.key for w in origins if w.kind=="BEARISH_BREAKDOWN" and _prior_specific617(w,by_key.get(w.key))}
+    required_kind={"B4":"BULLISH_TRANSITION","B5":"BULLISH_BREAKOUT","S5":"BEARISH_TRANSITION",
+                   "S6":"BULLISH_BREAKOUT","S7":"BEARISH_BREAKDOWN"}
+    witnessed={w.key for w in origins if required_kind.get(w.key.zone_id)==w.kind}
     groups: dict[tuple[object,...],list[VariantKey589]]={}
     for k in complete:
         w=by_key.get(k)
@@ -398,6 +401,8 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     for members in groups.values():
         m=tuple(members)
         primary=_specific594(m,origin_keys,transition_keys,breakdown_keys) if m[0] in by_key else None
+        if primary is not None and primary.zone_id in required_kind and primary not in witnessed:
+            primary=None
         reason="EXACT_TRIGGER_SPECIFICITY_CANDIDATE" if primary is not None else "PRIMARY_UNRESOLVED"
         out.append(CandidateSelection594(m,primary,tuple(k for k in m if k!=primary) if primary else (),reason))
     return tuple(out)
