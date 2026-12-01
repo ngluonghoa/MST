@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-542-handoff-punctuation",
+  "operation": "handoff",
+  "pending_digest": "6b1aafda5d9856a4ed6038488ac0a5911c6fba7e3ce8d6deb352695ac7fa51b0",
   "last_operation": "mst37-542-handoff",
   "used_operations": [
     "reconcile-524-handoff",
@@ -210,6 +210,6 @@
     "mst37-549-draft-rebase",
     "mst37-542-handoff"
   ],
-  "sequence": 422,
-  "evidence": "§542 Handoff insertion observed once at revision AHj4eMR5mPAU92rk0LpYpVlFmJtoJy4Z-wSKCNXV69eL-WSIevamaCyPdVePk40VEyXETXtgBYIfadAN4PeVDtEffrx_wxT87TVTTSJ54F25; prior terminal period shifted to new paragraph (two periods), requires separate punctuation correction, not credit yet"
+  "sequence": 423,
+  "evidence": "begin"
 }
