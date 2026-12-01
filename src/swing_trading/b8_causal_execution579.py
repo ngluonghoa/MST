@@ -24,6 +24,7 @@ from .b2_context516 import eligible516, rows516, sequence516
 from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
 from .causal_structure_geometry import _cross_tf_identity
 from .contracts import Strategy
+from .phase_input_routing369 import RoutedPhaseInputs
 from .market_data import PriceBasis, Timeframe
 from .private_multitf_readiness import BaselineResolvedInputs
 from .range_baseline_preview385 import RangeEnginePreview385, RangeState385
@@ -417,7 +418,7 @@ def _grid584(p: B8GridPlan584,s: B8SessionIngredient583) -> B8GridIngredient584:
     entry=s.private_prior
     risk=entry.private_prior
     if s.state is not RangeState385.MATCH or target is None:
-        return B8GridIngredient584(s.state,"B8_LATER_SESSION_NOT_MATCHED",s)
+        return B8GridIngredient584(RangeState385.BLOCKED if s.state is RangeState385.MATCH else s.state,"B8_LATER_SESSION_NOT_MATCHED",s)
     cap,stop,take,atr=entry.private_max_entry,risk.private_stop,risk.private_target,risk.private_atr
     if cap is None or stop is None or take is None or atr is None:
         return B8GridIngredient584(RangeState385.BLOCKED,"B8_FROZEN_LEVELS_MISSING",s)
@@ -460,7 +461,7 @@ def _settle585(p: B8LaterSettlementPlan585,g: B8GridIngredient584,
                strategy: Strategy) -> B8LaterSettlementIngredient585:
     target=g.private_prior.private_candidate
     if g.state is not RangeState385.MATCH or target is None:
-        return B8LaterSettlementIngredient585(g.state,"B8_LATER_GRID_NOT_MATCHED",g)
+        return B8LaterSettlementIngredient585(RangeState385.BLOCKED if g.state is RangeState385.MATCH else g.state,"B8_LATER_GRID_NOT_MATCHED",g)
     r=cast(_Settlement585,inspect_settlement427)(target,p.settlement,strategy=strategy)
     state=RangeState385.BLOCKED if r.state=="BLOCKED" else RangeState385.MATCH if r.candidate_match is True else RangeState385.NONMATCH
     return B8LaterSettlementIngredient585(state,r.reason,g,r)
@@ -506,7 +507,7 @@ def _liquid586(inputs: BaselineResolvedInputs,p: B8LaterLiquidityPlan586,
                 prior: B8LaterSettlementIngredient585,strategy: Strategy) -> B8LaterLiquidityIngredient586:
     target=prior.private_prior.private_prior.private_candidate
     if prior.state is not RangeState385.MATCH or target is None:
-        return B8LaterLiquidityIngredient586(prior.state,"B8_SETTLEMENT_NOT_MATCHED",prior)
+        return B8LaterLiquidityIngredient586(RangeState385.BLOCKED if prior.state is RangeState385.MATCH else prior.state,"B8_SETTLEMENT_NOT_MATCHED",prior)
     if p.liquidity.stop!=p.prior.prior.prior.d1_stop:
         return B8LaterLiquidityIngredient586(RangeState385.BLOCKED,"B8_LIQUIDITY_CONTEXT_NOT_BOUND",prior)
     r=cast(_Liquidity586,inspect_liquidity428)(rows516(inputs,Timeframe.D1),target,p.liquidity,strategy=strategy)
@@ -569,3 +570,108 @@ def inspect_b8_portfolio587_preview(inputs: BaselineResolvedInputs, *, strategy:
     cast(Callable[[B8PortfolioPlan429],None],validate_portfolio429)(plan.portfolio)
     a=inspect_b8_liquidity586_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_portfolio587(plan,a[-1][1],strategy)),))
+
+
+@dataclass(frozen=True)
+class B8StrictPlan588:
+    scenario: B8LaterPortfolioPlan587
+
+
+@dataclass(frozen=True)
+class B8StrictIngredient588:
+    state: RangeState385
+    reason: str
+    private_ingredient: object | None = None
+    candidate_evidence_complete: bool = False
+    mandatory_gaps: tuple[str,...] = ()
+
+
+def _chain588(proof: object) -> tuple[object,...]:
+    result=[]
+    value=proof
+    for cls in (B8LaterPortfolioIngredient587,B8LaterLiquidityIngredient586,
+                B8LaterSettlementIngredient585,B8GridIngredient584,B8SessionIngredient583,
+                B8EntryIngredient582,B8RiskIngredient581,B8MarketIngredient580,B8BoundIngredient579):
+        if type(value) is not cls or getattr(value,"state",None) is not RangeState385.MATCH:
+            return ()
+        result.append(value)
+        value=getattr(value,"private_prior",None)
+    return tuple(result)
+
+
+def _final588(proof: object) -> bool:
+    chain=_chain588(proof)
+    if not chain:
+        return False
+    budget,liquid,settled,grid,session,entry,risk,market,bound=chain
+    for value,field,cls in ((budget,"private_portfolio",B8PortfolioResult429),
+                            (liquid,"private_liquidity",B8LiquidityResult428),
+                            (settled,"private_settlement",B8SettlementResult427),
+                            (grid,"private_band",B8PriceBandResult426)):
+        item=getattr(value,field,None)
+        if type(item) is not cls or getattr(item,"candidate_match",None) is not True:
+            return False
+    g=cast(B8GridIngredient584,grid)
+    r=cast(B8RiskIngredient581,risk)
+    e=cast(B8EntryIngredient582,entry)
+    b=cast(B8BoundIngredient579,bound)
+    m=cast(B8MarketIngredient580,market)
+    target=cast(B8SessionIngredient583,session).private_candidate
+    later=g.private_risk
+    rf=b.private_rf_bar
+    if target is None or rf is None or later is None or rf.verified_at_utc is None:
+        return False
+    return (later.state is RangeState385.MATCH and later.private_prior==r.private_prior
+            and later.private_reference==target.close and r.private_reference==rf.close
+            and later.private_stop==r.private_stop and later.private_target==r.private_target
+            and later.private_atr==r.private_atr and later.private_net_risk is not None
+            and later.private_net_reward is not None and e.private_max_entry is not None
+            and target.close<=e.private_max_entry and rf.verified_at_utc<target.market_bar_key.bar_start_utc
+            and all(type(x) is B1MarketIngredient506 and x.state is S1State439.MATCH
+                    for x in (m.private_r0_market,m.private_rf_market) if x is not None)
+            and m.private_r0_market is not None and m.private_rf_market is not None)
+
+
+def _phase588(phase: str, proof: object, variant: str) -> bool:
+    if phase=="R_F":
+        return _final588(proof)
+    if type(proof) is not B8Ingredient415:
+        return False
+    if phase=="R0":
+        return (proof.private_resistance is not None and proof.private_atr is not None
+                and proof.width_atr is not None and proof.rs is not None
+                and proof.rs.candidate_match is True and proof.band is not None
+                and proof.band.state=="COMPUTED_UNCALIBRATED")
+    if phase=="R_C":
+        return proof.distance_atr is not None
+    return variant=="B8/BASE" or proof.tod_candidate_match is True
+
+
+def inspect_b8_strict588_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                  variant_id: str, plan: B8StrictPlan588) -> RangeEnginePreview385:
+    if type(plan) is not B8StrictPlan588 or type(plan.scenario) is not B8LaterPortfolioPlan587:
+        raise ValueError("MST_588_EXACT_SCENARIO")
+    if variant_id not in ("B8/BASE","B8/INTRADAY_RVOL_TOD_PENDING"):
+        raise ValueError("MST_588_EXACT_VARIANT")
+    a=inspect_b8_portfolio587_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.scenario).assessments
+    if tuple(r.phase for r,_ in a)!=("R0","R_C","R_E","R_F"):
+        raise ValueError("MST_588_EXACT_PHASE_ORDER")
+    previous=True
+    out=[]
+    for route,proof in a:
+        if (type(route) is not RoutedPhaseInputs or route.zone_id!="B8"
+                or route.strategy is not strategy or route.variant_id!=variant_id
+                or (route.phase=="R_F" and route.selected_frame not in (Timeframe.H1,Timeframe.D1))):
+            raise ValueError("MST_588_EXACT_ROUTE_SCOPE")
+        raw=getattr(proof,"state",None)
+        state=RangeState385(cast(RangeState385 | B8State415,raw).value) if type(raw) in (RangeState385,B8State415) else RangeState385.BLOCKED
+        complete=previous and state is RangeState385.MATCH and _phase588(route.phase,proof,variant_id)
+        if complete:
+            result=B8StrictIngredient588(state,"STRICT_CANDIDATE_EVIDENCE_ONLY",proof,True)
+        else:
+            blocked=RangeState385.BLOCKED if not previous else RangeState385.MISSING if state is RangeState385.MATCH else state
+            result=B8StrictIngredient588(blocked,"MANDATORY_PHASE_EVIDENCE_INCOMPLETE",proof,
+                                         mandatory_gaps=("EVIDENCE_"+route.phase,))
+        out.append((route,result))
+        previous=complete
+    return RangeEnginePreview385(tuple(out))
