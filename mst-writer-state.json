@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-542-handoff-punctuation",
-  "operation": "handoff",
-  "pending_digest": "6b1aafda5d9856a4ed6038488ac0a5911c6fba7e3ce8d6deb352695ac7fa51b0",
-  "last_operation": "mst37-542-handoff",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-542-handoff-punctuation",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -208,8 +208,9 @@
     "mst37-547-draft-rebase",
     "mst37-548-draft-rebase",
     "mst37-549-draft-rebase",
-    "mst37-542-handoff"
+    "mst37-542-handoff",
+    "mst37-542-handoff-punctuation"
   ],
-  "sequence": 423,
-  "evidence": "begin"
+  "sequence": 424,
+  "evidence": "§542 Handoff exact CAS/readback AHj4eMT0vJfOK_-UtqQrvCVK8NYa57Aiyf1f9ZS0Rxw3Vl2kYN9D4j-DkWAZ3VpLYPGvf2jOiWyG8zhRWwt1Ah-k3Xp1QLMQGf1YEzFmySb1; restored §541 terminal period and §542 single period"
 }
