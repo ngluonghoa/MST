@@ -4,9 +4,9 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": null,
-  "operation": null,
-  "pending_digest": null,
+  "pending": "mst37-543-branch",
+  "operation": "branch",
+  "pending_digest": "7a1a30deb0e7f6ded01df4cd23aef76f811386dd13e459428022683d7257a9ec",
   "last_operation": "mst37-543-commit",
   "used_operations": [
     "reconcile-524-handoff",
@@ -213,6 +213,6 @@
     "mst37-542-receipt",
     "mst37-543-commit"
   ],
-  "sequence": 428,
-  "evidence": "§543 exact commit a489c6633dad36f0b04a261587980ad6993dfa95 parent 4bfc0da97ce1b0fc7ac0422f58f8380fb88a26e5 tree d4a1a081b4f17a63a73217c9fc40ea8ca9df5721"
+  "sequence": 429,
+  "evidence": "begin"
 }
