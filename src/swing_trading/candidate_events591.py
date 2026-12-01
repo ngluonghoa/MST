@@ -1,7 +1,14 @@
 """§591 exact historical origin witness from same-snapshot strict candidates."""
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
+from .b2_confirm519 import B2ConfirmPlan519
+from .b4_confirm541 import B4ConfirmPlan541
+from .b5_confirm553 import B5ConfirmPlan553
+from .b8_causal_execution579 import B8BoundPlan579
+from .s4_rejection467 import S4ConfirmPlan470
+from .s6_breakout479 import S6ConfirmPlan482
 from .b2_context516 import eligible516, rows516
 from .b4_transition538 import B4TransitionIngredient538
 from .b5_breakout549 import B5BreakoutIngredient549
@@ -102,3 +109,63 @@ def group_origins592(inputs: BaselineResolvedInputs, evidence: tuple[VariantEvid
             if w is not None:
                 witnesses.append(w)
     return _group592(evidence,tuple(witnesses))
+
+
+@dataclass(frozen=True)
+class TriggerWitness593:
+    key: VariantKey589
+    event_id: str
+    private_bar: CanonicalCandleV12
+
+
+def _trigger_plan593(plan: object) -> tuple[Timeframe,int,str|None,str|None,datetime|None]|None:
+    value=plan
+    for _ in range(16):
+        if type(value) in (B2ConfirmPlan519,B4ConfirmPlan541,B5ConfirmPlan553):
+            p=cast(B2ConfirmPlan519|B4ConfirmPlan541|B5ConfirmPlan553,value)
+            return p.timeframe,p.target_index,p.event_id,p.event_revision,p.event_known_at_utc
+        if type(value) is B8BoundPlan579:
+            rf=value.prior.rf
+            return None if rf is None else (rf.timeframe,rf.breakout_index,value.rf_event_id,value.rf_revision,value.rf_known_at_utc)
+        if type(value) in (S4ConfirmPlan470,S6ConfirmPlan482):
+            q=cast(S4ConfirmPlan470|S6ConfirmPlan482,value)
+            return q.timeframe,q.target_index,None,None,None
+        next_value=getattr(value,"scenario",None)
+        if next_value is None:
+            next_value=getattr(value,"prior",None)
+        if next_value is None:
+            next_value=getattr(value,"geometry",None)
+        if next_value is None:
+            return None
+        value=next_value
+    return None
+
+
+def inspect_trigger593(inputs: BaselineResolvedInputs,e: VariantEvidence590) -> TriggerWitness593|None:
+    row=e.private_variant
+    if not e.complete or row.private_request is None or row.key.zone_id not in ("B2","B4","B5","B8","S4","S6"):
+        return None
+    req=row.private_request
+    if (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id):
+        return None
+    target=_trigger_plan593(req.plan)
+    if target is None:
+        return None
+    frame,index,event,revision,known=target
+    if e.rf_frame is not frame:
+        return None
+    rows=rows516(inputs,frame)
+    if type(index) is not int or not 0<=index<len(rows):
+        return None
+    b=eligible516(rows[index],inputs.as_of_utc)
+    if b is None or b.verified_at_utc is None:
+        return None
+    if event is None:
+        if len(b.source_event_ids)!=1:
+            return None
+        event=b.source_event_ids[0]
+    elif b.verified_at_utc!=known or b.observation_revision.source_revision_or_payload_digest!=revision:
+        return None
+    if b.source_event_ids.count(event)!=1:
+        return None
+    return TriggerWitness593(row.key,event,b)

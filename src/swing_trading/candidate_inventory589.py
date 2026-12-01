@@ -30,6 +30,7 @@ class VariantRow589:
     key: VariantKey589
     private_row: BaselineZonePreview375 | None
     reason: str
+    private_request: BaselinePreviewRequest375|None = None
 
 
 @dataclass(frozen=True)
@@ -91,11 +92,11 @@ def _lane589(inputs: BaselineResolvedInputs, lane: tuple[BaselinePreviewRequest3
         if row.decision.status is not DecisionStatus.UNVERIFIED:
             raise ValueError("MST_589_ENGINE_AUTHORITY_DRIFT")
         if row.private_preview is None:
-            out.append(VariantRow589(key,row,"CONFIG_REJECTED"))
+            out.append(VariantRow589(key,row,"CONFIG_REJECTED",request))
         elif row.variant_id!=request.variant_id:
             raise ValueError("MST_589_VARIANT_DRIFT")
         else:
-            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED"))
+            out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED",request))
     return tuple(out)
 
 
