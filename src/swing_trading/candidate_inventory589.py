@@ -167,7 +167,7 @@ def _frame590(route: RoutedPhaseInputs) -> Timeframe | None:
 def _trigger_frame593(row: VariantRow589, route: RoutedPhaseInputs) -> Timeframe | None:
     """Use the exact evaluated price-confirmation frame, not a support/volume frame."""
     rf = _frame590(route)
-    if row.key.zone_id in TARGETS599:
+    if row.key.zone_id in TARGETS599 and row.key.zone_id not in ("B4","B5"):
         req = row.private_request
         if req is None or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id):
             return None
@@ -182,7 +182,8 @@ def _trigger_frame593(row: VariantRow589, route: RoutedPhaseInputs) -> Timeframe
     plan = req.plan
     if row.key.zone_id == "B4" and type(plan) is B4StrictPlan548:
         # B4 has no source-locked RF route frame; the strict plan carries it.
-        return plan.scenario.prior.prior.prior.prior.prior.prior.timeframe
+        ref=target599(row.key.zone_id,plan)
+        return ref.frame if ref is not None and ref==row.private_target599 else None
     if row.key.zone_id == "B5" and type(plan) is B5StrictPlan561:
         # The route selects the support frame, not the distinct micro breakout.
         confirm = plan.scenario.prior.prior.prior.prior.prior.prior.prior
