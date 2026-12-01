@@ -13,11 +13,13 @@ from .b2_context516 import eligible516, rows516
 from .b4_transition538 import B4TransitionIngredient538
 from .b5_breakout549 import B5BreakoutIngredient549
 from .candidate_rf599 import TARGETS599, target599, resolve599
-from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590
+from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590, _route590, _complete590
 from .contracts import Strategy
 from .market_data import Timeframe
 from .private_multitf_readiness import BaselineResolvedInputs
 from .s6_breakout479 import S6Ingredient479
+from .s5_holdings477 import S5StrictPlan478, S5StrictIngredient478
+from .s5_transition473 import S5Ingredient473, S5TransitionPlan473
 from .source_quality import CanonicalCandleV12
 
 
@@ -57,8 +59,50 @@ def _resolve591(inputs: BaselineResolvedInputs, event: str, start: datetime,
     return matches[0] if len(matches)==1 else None
 
 
+def _prior_bar609(inputs: BaselineResolvedInputs, frame: Timeframe, index: int,
+                  event: str, start: datetime, known: datetime,
+                  revision: str) -> CanonicalCandleV12|None:
+    rows=rows516(inputs,frame)
+    if type(index) is not int or not 0<=index<len(rows):
+        return None
+    b=eligible516(rows[index],inputs.as_of_utc)
+    if (b is None or b.verified_at_utc is None
+            or b.market_bar_key.bar_start_utc!=start
+            or not b.verified_at_utc<=known<=inputs.as_of_utc
+            or b.source_event_ids.count(event)!=1
+            or b.observation_revision.source_revision_or_payload_digest!=revision):
+        return None
+    return b
+
+
+def _bearish_transition609(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
+    row=evidence.private_variant
+    req=row.private_request
+    if (row.private_inputs599!=inputs or req is None
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)
+            or type(req.plan) is not S5StrictPlan478 or "R0" not in evidence.completed_phases):
+        return None
+    a=_assessments590(row)
+    if not a:
+        return None
+    route,proof=a[0]
+    if (route.phase!="R0" or not _route590(route,row.key) or not _complete590(route,proof)
+            or type(proof) is not S5StrictIngredient478):
+        return None
+    ingredient=proof.private_ingredient
+    p=req.plan.scenario.geometry.early.rally.context
+    if (type(p) is not S5TransitionPlan473 or type(ingredient) is not S5Ingredient473
+            or ingredient.private_event_id!=p.event_id or ingredient.private_event_start!=p.bar_start_utc):
+        return None
+    b=_prior_bar609(inputs,p.timeframe,p.target_index,p.event_id,p.bar_start_utc,
+                    p.event_known_at_utc,p.revision_digest)
+    return OriginWitness591(row.key,p.event_id,b,"BEARISH_TRANSITION") if b is not None else None
+
+
 def inspect_origin591(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
     row=evidence.private_variant
+    if row.key.zone_id=="S5":
+        return _bearish_transition609(inputs,evidence)
     if row.key.zone_id not in ("B4","B5","S6") or "R0" not in evidence.completed_phases:
         return None
     a=_assessments590(row)
