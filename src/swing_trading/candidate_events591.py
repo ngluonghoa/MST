@@ -273,7 +273,19 @@ class CandidateSelection594:
     reason: str
 
 
-def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589]) -> VariantKey589|None:
+def _prior_specific617(origin: OriginWitness591, trigger: TriggerWitness593|None) -> bool:
+    if trigger is None or origin.key!=trigger.key:
+        return False
+    bar=origin.private_bar
+    target=trigger.private_bar
+    return (bar.verified_at_utc is not None
+            and bar.market_bar_key.instrument_id==target.market_bar_key.instrument_id
+            and origin.event_id!=trigger.event_id
+            and bar.verified_at_utc<=target.market_bar_key.bar_start_utc
+            and bar.market_bar_key!=target.market_bar_key)
+
+
+def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589], transition_keys: set[VariantKey589]) -> VariantKey589|None:
     if len(members)==1:
         return members[0]
     zones={k.zone_id for k in members}
@@ -283,6 +295,8 @@ def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey5
         return next((k for k in members if k.zone_id=="B5" and k in origin_keys),None)
     if zones=={"S4","S6"}:
         return next((k for k in members if k.zone_id=="S6" and k in origin_keys),None)
+    if zones=={"S2","S5"}:
+        return next((k for k in members if k.zone_id=="S5" and k in transition_keys),None)
     return None
 
 
@@ -293,6 +307,7 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     if len(set(complete))!=len(complete) or len(by_key)!=len(triggers) or not set(by_key)<=set(complete):
         raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
     origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
+    transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
     groups: dict[tuple[object,...],list[VariantKey589]]={}
     for k in complete:
         w=by_key.get(k)
@@ -302,7 +317,7 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     out=[]
     for members in groups.values():
         m=tuple(members)
-        primary=_specific594(m,origin_keys) if m[0] in by_key else None
+        primary=_specific594(m,origin_keys,transition_keys) if m[0] in by_key else None
         reason="EXACT_TRIGGER_SPECIFICITY_CANDIDATE" if primary is not None else "PRIMARY_UNRESOLVED"
         out.append(CandidateSelection594(m,primary,tuple(k for k in m if k!=primary) if primary else (),reason))
     return tuple(out)
