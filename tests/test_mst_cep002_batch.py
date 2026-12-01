@@ -246,7 +246,7 @@ class TestCEP002(unittest.TestCase):
                 api("//other.example")
 
 
-from scripts.mst_cep002_batch import native_review, NATIVE_START, GROUP_RECEIPT
+from scripts.mst_cep002_batch import ledger_snapshot, native_review, NATIVE_START, GROUP_RECEIPT
 
 
 class TestBatchNative(unittest.TestCase):
