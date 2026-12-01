@@ -4,6 +4,9 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import Enum
 
+from .b2_context516 import eligible516, rows516
+from .market_data import Timeframe, PriceBasis
+from .source_quality import CanonicalCandleV12
 from .contracts import Strategy
 from .private_multitf_readiness import BaselineResolvedInputs
 
@@ -91,3 +94,45 @@ def resolve_position596(inputs: BaselineResolvedInputs, *,strategy: Strategy,
         return PositionEvidence596(PositionState596.STALE,"EXPLICIT_POSITION_FRESHNESS_EXCEEDED")
     state=PositionState596.OPEN_CANDIDATE if p.shares else PositionState596.FLAT_CANDIDATE
     return PositionEvidence596(state,"HYPOTHETICAL_POSITION_ONLY",p)
+
+
+@dataclass(frozen=True)
+class ProtectiveExit597:
+    state: str
+    reason: str
+    private_position: PositionEvidence596
+    private_bar: CanonicalCandleV12|None = None
+
+    @property
+    def sell_quantity(self) -> None:
+        return None
+
+    @property
+    def action_eligible(self) -> bool:
+        return False
+
+
+def inspect_protective_exit597(inputs: BaselineResolvedInputs, *,strategy: Strategy,
+                              snapshots: tuple[PositionSnapshot596,...],max_age_seconds: int,
+                              timeframe: Timeframe) -> ProtectiveExit597:
+    if type(timeframe) is not Timeframe or timeframe not in (Timeframe.M15,Timeframe.H1,Timeframe.D1):
+        raise ValueError("MST_597_EXPLICIT_CLOSED_FRAME")
+    p=resolve_position596(inputs,strategy=strategy,snapshots=snapshots,max_age_seconds=max_age_seconds)
+    q=p.private_snapshot
+    if p.state is not PositionState596.OPEN_CANDIDATE or q is None:
+        return ProtectiveExit597("BLOCKED","OPEN_POSITION_CANDIDATE_REQUIRED",p)
+    if q.protective_stop is None or q.stop_known_at_utc is None:
+        return ProtectiveExit597("MISSING_INPUT","EXPLICIT_PROTECTIVE_STOP_REQUIRED",p)
+    rows=rows516(inputs,timeframe)
+    if not rows:
+        return ProtectiveExit597("MISSING_INPUT","LATEST_RAW_BAR_MISSING",p)
+    b=eligible516(rows[-1],inputs.as_of_utc)
+    if b is None or b.market_bar_key.price_basis is not PriceBasis.RAW:
+        return ProtectiveExit597("BLOCKED","LATEST_RAW_BAR_NOT_CAUSAL",p)
+    if max(q.known_at_utc,q.stop_known_at_utc)>b.market_bar_key.bar_start_utc:
+        return ProtectiveExit597("BLOCKED","POSITION_OR_STOP_KNOWN_AFTER_BAR_START",p,b)
+    if b.close>q.protective_stop:
+        return ProtectiveExit597("NONMATCH","CLOSED_PRICE_ABOVE_STOP",p,b)
+    if q.settled_shares<=0:
+        return ProtectiveExit597("BLOCKED","STOP_BREACH_WITHOUT_SETTLED_SHARES",p,b)
+    return ProtectiveExit597("PROTECTIVE_EXIT_CANDIDATE","CLOSED_STOP_BREACH_NO_ORDER_AUTHORITY",p,b)
