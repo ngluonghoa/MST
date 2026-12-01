@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Protocol, cast
 
+from .market_data import Timeframe
+from .phase_input_routing369 import RoutedPhaseInputs
+from .zone_manifest_v03 import PHASES
 from .contracts import DecisionStatus, Strategy, ZONE_IDS
 from .engine import BaselineEnginePreview375, BaselinePreviewRequest375, BaselineZonePreview375, evaluate_baseline_preview
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -104,3 +107,69 @@ def evaluate_variants589(inputs: BaselineResolvedInputs, *,
     results={row.key:row for lane in _lanes589(indexed) for row in _lane589(inputs,lane)}
     return VariantInventory589(inputs.as_of_utc,tuple(results.get(k,VariantRow589(k,None,"NOT_REQUESTED"))
                                                       for k in keys589()))
+
+@dataclass(frozen=True)
+class VariantEvidence590:
+    private_variant: VariantRow589
+    completed_phases: tuple[str,...]
+    rf_frame: Timeframe | None
+    reason: str
+
+    @property
+    def complete(self) -> bool:
+        return self.completed_phases==PHASES
+
+
+def _assessments590(row: VariantRow589) -> tuple[tuple[RoutedPhaseInputs,object],...]:
+    v=row.private_row
+    if v is None or v.private_preview is None:
+        return ()
+    a=getattr(v.private_preview,"assessments",None)
+    if type(a) is not tuple:
+        return ()
+    if any(type(pair) is not tuple or len(pair)!=2 or type(pair[0]) is not RoutedPhaseInputs for pair in a):
+        raise ValueError("MST_590_EXACT_PHASE_EVIDENCE")
+    return cast(tuple[tuple[RoutedPhaseInputs,object],...],a)
+
+
+def _route590(route: RoutedPhaseInputs, key: VariantKey589) -> bool:
+    return (route.zone_id==key.zone_id and route.strategy is key.strategy
+            and route.variant_id==key.variant_id and route.phase in PHASES
+            and route.predicate_ref==MANIFESTS[key.zone_id].predicate_for(route.phase))
+
+
+def _complete590(route: RoutedPhaseInputs, proof: object) -> bool:
+    state=getattr(getattr(proof,"state",None),"value",None)
+    allowed=("GEOMETRY_MATCH_UNVERIFIED","CAUSAL_DISTANCE_UNCALIBRATED") if route.phase=="R_C" else ("GEOMETRY_MATCH_UNVERIFIED",)
+    return (getattr(proof,"candidate_evidence_complete",None) is True
+            and state in allowed and not getattr(proof,"mandatory_gaps",()))
+
+
+def _frame590(route: RoutedPhaseInputs) -> Timeframe | None:
+    if route.selected_frame is not None:
+        return route.selected_frame
+    return route.fixed_frames[0] if not route.choice_frames and len(route.fixed_frames)==1 else None
+
+
+def evidence590(row: VariantRow589) -> VariantEvidence590:
+    a=_assessments590(row)
+    if not a:
+        return VariantEvidence590(row,(),None,row.reason if row.reason!="EVALUATED_UNVERIFIED" else "NO_PHASE_EVIDENCE")
+    phases=tuple(r.phase for r,_ in a)
+    if phases!=tuple(p for p in PHASES if p in phases) or not all(_route590(r,row.key) for r,_ in a):
+        raise ValueError("MST_590_PHASE_SCOPE_OR_ORDER")
+    by_phase={r.phase:(r,p) for r,p in a}
+    done=[]
+    for phase in PHASES:
+        item=by_phase.get(phase)
+        if item is None or not _complete590(*item):
+            break
+        done.append(phase)
+    rf=_frame590(by_phase["R_F"][0]) if "R_F" in by_phase else None
+    return VariantEvidence590(row,tuple(done),rf,"STRICT_CANDIDATE_ONLY" if tuple(done)==PHASES else "INCOMPLETE_UNVERIFIED")
+
+
+def inventory_evidence590(inventory: VariantInventory589) -> tuple[VariantEvidence590,...]:
+    if type(inventory) is not VariantInventory589 or tuple(r.key for r in inventory.rows)!=keys589():
+        raise ValueError("MST_590_COMPLETE_MANIFEST_INVENTORY")
+    return tuple(evidence590(r) for r in inventory.rows)
