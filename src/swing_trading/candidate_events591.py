@@ -385,6 +385,8 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     complete=tuple(e.private_variant.key for e in evidence if e.complete)
     if len(set(complete))!=len(complete) or len(by_key)!=len(triggers) or not set(by_key)<=set(complete):
         raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
+    if len({w.key for w in origins})!=len(origins) or not {w.key for w in origins}<=set(complete):
+        raise ValueError("MST_623_EXACT_ORIGIN_INVENTORY")
     origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
     transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
     breakdown_keys={w.key for w in origins if w.kind=="BEARISH_BREAKDOWN" and _prior_specific617(w,by_key.get(w.key))}
