@@ -1,7 +1,7 @@
 """§591 exact historical origin witness from same-snapshot strict candidates."""
 from dataclasses import dataclass
 from datetime import datetime
-from typing import cast
+from typing import AbstractSet, cast
 
 from .b2_confirm519 import B2ConfirmPlan519
 from .b4_confirm541 import B4ConfirmPlan541
@@ -13,11 +13,15 @@ from .b2_context516 import eligible516, rows516
 from .b4_transition538 import B4TransitionIngredient538
 from .b5_breakout549 import B5BreakoutIngredient549
 from .candidate_rf599 import TARGETS599, target599, resolve599
-from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590
+from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590, _route590, _complete590
 from .contracts import Strategy
 from .market_data import Timeframe
 from .private_multitf_readiness import BaselineResolvedInputs
 from .s6_breakout479 import S6Ingredient479
+from .s5_holdings477 import S5StrictPlan478, S5StrictIngredient478
+from .s5_transition473 import S5Ingredient473, S5TransitionPlan473
+from .s7_holdings490 import S7StrictPlan491, S7StrictIngredient491
+from .s7_breakdown486 import S7Ingredient486, S7BreakdownPlan486
 from .source_quality import CanonicalCandleV12
 
 
@@ -57,8 +61,77 @@ def _resolve591(inputs: BaselineResolvedInputs, event: str, start: datetime,
     return matches[0] if len(matches)==1 else None
 
 
+def _prior_bar609(inputs: BaselineResolvedInputs, frame: Timeframe, index: int,
+                  event: str, start: datetime, known: datetime,
+                  revision: str) -> CanonicalCandleV12|None:
+    rows=rows516(inputs,frame)
+    if type(index) is not int or not 0<=index<len(rows):
+        return None
+    b=eligible516(rows[index],inputs.as_of_utc)
+    if (b is None or b.verified_at_utc is None
+            or b.market_bar_key.bar_start_utc!=start
+            or not b.verified_at_utc<=known<=inputs.as_of_utc
+            or b.source_event_ids.count(event)!=1
+            or b.observation_revision.source_revision_or_payload_digest!=revision):
+        return None
+    return b
+
+
+def _bearish_transition609(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
+    row=evidence.private_variant
+    req=row.private_request
+    if (row.private_inputs599!=inputs or req is None
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)
+            or type(req.plan) is not S5StrictPlan478 or "R0" not in evidence.completed_phases):
+        return None
+    a=_assessments590(row)
+    if not a:
+        return None
+    route,proof=a[0]
+    if (route.phase!="R0" or not _route590(route,row.key) or not _complete590(route,proof)
+            or type(proof) is not S5StrictIngredient478):
+        return None
+    ingredient=proof.private_ingredient
+    p=req.plan.scenario.geometry.early.rally.context
+    if (type(p) is not S5TransitionPlan473 or type(ingredient) is not S5Ingredient473
+            or ingredient.private_event_id!=p.event_id or ingredient.private_event_start!=p.bar_start_utc):
+        return None
+    b=_prior_bar609(inputs,p.timeframe,p.target_index,p.event_id,p.bar_start_utc,
+                    p.event_known_at_utc,p.revision_digest)
+    return OriginWitness591(row.key,p.event_id,b,"BEARISH_TRANSITION") if b is not None else None
+
+
+def _bearish_breakdown610(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
+    row=evidence.private_variant
+    req=row.private_request
+    if (row.private_inputs599!=inputs or req is None
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)
+            or type(req.plan) is not S7StrictPlan491 or "R0" not in evidence.completed_phases):
+        return None
+    a=_assessments590(row)
+    if not a:
+        return None
+    route,proof=a[0]
+    if (route.phase!="R0" or not _route590(route,row.key) or not _complete590(route,proof)
+            or type(proof) is not S7StrictIngredient491):
+        return None
+    ingredient=proof.private_ingredient
+    p=req.plan.scenario.geometry.early.retest.breakdown
+    if (type(p) is not S7BreakdownPlan486 or type(ingredient) is not S7Ingredient486
+            or ingredient.private_event_id!=p.event_id or ingredient.private_event_start!=p.bar_start_utc
+            or ingredient.private_event_known!=p.event_known_at_utc):
+        return None
+    b=_prior_bar609(inputs,p.timeframe,p.target_index,p.event_id,p.bar_start_utc,
+                    p.event_known_at_utc,p.revision_digest)
+    return OriginWitness591(row.key,p.event_id,b,"BEARISH_BREAKDOWN") if b is not None else None
+
+
 def inspect_origin591(inputs: BaselineResolvedInputs, evidence: VariantEvidence590) -> OriginWitness591|None:
     row=evidence.private_variant
+    if row.key.zone_id=="S5":
+        return _bearish_transition609(inputs,evidence)
+    if row.key.zone_id=="S7":
+        return _bearish_breakdown610(inputs,evidence)
     if row.key.zone_id not in ("B4","B5","S6") or "R0" not in evidence.completed_phases:
         return None
     a=_assessments590(row)
@@ -200,7 +273,19 @@ class CandidateSelection594:
     reason: str
 
 
-def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589]) -> VariantKey589|None:
+def _prior_specific617(origin: OriginWitness591, trigger: TriggerWitness593|None) -> bool:
+    if trigger is None or origin.key!=trigger.key:
+        return False
+    bar=origin.private_bar
+    target=trigger.private_bar
+    return (bar.verified_at_utc is not None
+            and bar.market_bar_key.instrument_id==target.market_bar_key.instrument_id
+            and origin.event_id!=trigger.event_id
+            and bar.verified_at_utc<=target.market_bar_key.bar_start_utc
+            and bar.market_bar_key!=target.market_bar_key)
+
+
+def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589], transition_keys: AbstractSet[VariantKey589]=frozenset(), breakdown_keys: AbstractSet[VariantKey589]=frozenset()) -> VariantKey589|None:
     if len(members)==1:
         return members[0]
     zones={k.zone_id for k in members}
@@ -210,6 +295,10 @@ def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey5
         return next((k for k in members if k.zone_id=="B5" and k in origin_keys),None)
     if zones=={"S4","S6"}:
         return next((k for k in members if k.zone_id=="S6" and k in origin_keys),None)
+    if zones=={"S2","S5"}:
+        return next((k for k in members if k.zone_id=="S5" and k in transition_keys),None)
+    if zones=={"S2","S7"}:
+        return next((k for k in members if k.zone_id=="S7" and k in breakdown_keys),None)
     return None
 
 
@@ -220,6 +309,8 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     if len(set(complete))!=len(complete) or len(by_key)!=len(triggers) or not set(by_key)<=set(complete):
         raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
     origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
+    transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
+    breakdown_keys={w.key for w in origins if w.kind=="BEARISH_BREAKDOWN" and _prior_specific617(w,by_key.get(w.key))}
     groups: dict[tuple[object,...],list[VariantKey589]]={}
     for k in complete:
         w=by_key.get(k)
@@ -229,7 +320,7 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     out=[]
     for members in groups.values():
         m=tuple(members)
-        primary=_specific594(m,origin_keys) if m[0] in by_key else None
+        primary=_specific594(m,origin_keys,transition_keys,breakdown_keys) if m[0] in by_key else None
         reason="EXACT_TRIGGER_SPECIFICITY_CANDIDATE" if primary is not None else "PRIMARY_UNRESOLVED"
         out.append(CandidateSelection594(m,primary,tuple(k for k in m if k!=primary) if primary else (),reason))
     return tuple(out)

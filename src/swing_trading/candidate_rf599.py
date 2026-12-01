@@ -7,6 +7,12 @@ from .b1_major508 import B1MajorPlan508
 from .b1_market507 import B1MarketPlan507
 from .b1_strict515 import B1StrictPlan515
 from .b2_context516 import eligible516, rows516
+from .s6_holdings484 import S6StrictPlan485
+from .s4_holdings471 import S4StrictPlan472
+from .b8_causal_execution579 import B8StrictPlan588
+from .b5_strict561 import B5StrictPlan561
+from .b4_strict548 import B4StrictPlan548
+from .b2_strict526 import B2StrictPlan526
 from .b3_strict537 import B3StrictPlan537
 from .b6_strict569 import B6StrictPlan569
 from .b6_volume562 import _frame562
@@ -193,3 +199,60 @@ def _s8608(plan: object) -> RFRef599 | None:
     return RFRef599(g.timeframe,g.target_index)
 
 TARGETS599["S8"] = _s8608
+
+
+def _b2611(plan: object) -> RFRef599 | None:
+    if type(plan) is not B2StrictPlan526:
+        return None
+    g=plan.scenario.prior.prior.prior.prior.prior.prior
+    return RFRef599(g.timeframe,g.target_index,g.event_id,g.event_revision,g.event_known_at_utc)
+
+TARGETS599["B2"] = _b2611
+
+
+def _b4612(plan: object) -> RFRef599 | None:
+    if type(plan) is not B4StrictPlan548:
+        return None
+    g=plan.scenario.prior.prior.prior.prior.prior.prior
+    return RFRef599(g.timeframe,g.target_index,g.event_id,g.event_revision,g.event_known_at_utc)
+
+TARGETS599["B4"] = _b4612
+
+
+def _b5613(plan: object) -> RFRef599 | None:
+    if type(plan) is not B5StrictPlan561:
+        return None
+    g=plan.scenario.prior.prior.prior.prior.prior.prior.prior
+    return RFRef599(g.timeframe,g.target_index,g.event_id,g.event_revision,g.event_known_at_utc)
+
+TARGETS599["B5"] = _b5613
+
+
+def _b8614(plan: object) -> RFRef599 | None:
+    if type(plan) is not B8StrictPlan588:
+        return None
+    b=plan.scenario.prior.prior.prior.prior.prior.prior.prior.prior
+    rf=b.prior.rf
+    if rf is None:
+        return None
+    return RFRef599(rf.timeframe,rf.breakout_index,b.rf_event_id,b.rf_revision,b.rf_known_at_utc)
+
+TARGETS599["B8"] = _b8614
+
+
+def _s4615(plan: object) -> RFRef599 | None:
+    if type(plan) is not S4StrictPlan472:
+        return None
+    g=plan.scenario.geometry
+    return RFRef599(g.timeframe,g.target_index)
+
+TARGETS599["S4"] = _s4615
+
+
+def _s6616(plan: object) -> RFRef599 | None:
+    if type(plan) is not S6StrictPlan485:
+        return None
+    g=plan.scenario.geometry.geometry
+    return RFRef599(g.timeframe,g.target_index)
+
+TARGETS599["S6"] = _s6616
