@@ -6,6 +6,9 @@ from typing import Callable, Protocol, cast
 
 from .b1_market506 import B1MarketWindow506, B1MarketIngredient506, _validate506, _market506
 from .b1_market507 import _lineage507
+from .b4_risk542 import B4RiskTerms542, _rates542
+from .feature_engine460 import inspect_target_d1_atr
+from decimal import localcontext
 from .b2_context516 import eligible516, rows516, sequence516
 from .b8_base_preview415 import B8BasePlan415, B8ConfirmPlan418, B8Ingredient415, B8Preview415, B8State415, inspect_b8_preview
 from .causal_structure_geometry import _cross_tf_identity
@@ -185,3 +188,78 @@ def inspect_b8_market580_preview(inputs: BaselineResolvedInputs, *, strategy: St
     cast(Callable[[B1MarketWindow506],None],_validate506)(plan.rf)
     a=inspect_b8_bound579_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_market580(inputs,plan,a[-1][1])),))
+
+@dataclass(frozen=True)
+class B8RiskPlan581:
+    prior: B8MarketPlan580
+    terms: B4RiskTerms542
+
+
+@dataclass(frozen=True)
+class B8RiskIngredient581:
+    state: RangeState385
+    reason: str
+    private_prior: B8MarketIngredient580
+    private_reference: Decimal | None = None
+    private_stop: Decimal | None = None
+    private_target: Decimal | None = None
+    private_atr: Decimal | None = None
+    private_net_risk: Decimal | None = None
+    private_net_reward: Decimal | None = None
+    private_entry_factor: Decimal | None = None
+    private_exit_factor: Decimal | None = None
+
+
+def _validate581(p: B8RiskPlan581) -> None:
+    if type(p) is not B8RiskPlan581 or type(p.prior) is not B8MarketPlan580:
+        raise ValueError("MST_581_EXACT_MARKET")
+    r=p.terms
+    if type(r) is not B4RiskTerms542 or type(r.strategy) is not Strategy:
+        raise ValueError("MST_581_EXPLICIT_TERMS")
+    if type(r.policy_version) is not str or not r.policy_version.strip():
+        raise ValueError("MST_581_POLICY_VERSION")
+    if type(r.known_at_utc) is not datetime or r.known_at_utc.utcoffset()!=timedelta(0):
+        raise ValueError("MST_581_POLICY_CLOCK")
+    if type(r.atr_start) is not int or type(r.atr_stop) is not int or not 0<=r.atr_start<=r.atr_stop-15<r.atr_stop<=512:
+        raise ValueError("MST_581_EXACT_ATR_WINDOW")
+    _rates542(r)
+
+
+def _net581(p: B4RiskTerms542, prior: B8MarketIngredient580, ref: Decimal,
+            atr: Decimal, stop: Decimal, target: Decimal) -> B8RiskIngredient581:
+    with localcontext() as ctx:
+        ctx.prec=50
+        ef=(1+p.buy_fee_rate)*(1+p.buy_slippage_rate)
+        xf=(1-p.sell_fee_rate-p.sell_tax_rate)*(1-p.sell_slippage_rate)
+        risk=ref*ef-stop*xf
+        reward=target*xf-ref*ef
+        if not 0<stop<ref<target or risk<=0:
+            return B8RiskIngredient581(RangeState385.NONMATCH,"B8_INVALID_MEASURED_REWARD_GEOMETRY",prior)
+        k=p.candidate_min_net_rr
+        state=RangeState385.NONMATCH if reward<=0 else RangeState385.DISTANCE if k is None else RangeState385.MATCH if reward>=k*risk else RangeState385.NONMATCH
+    return B8RiskIngredient581(state,"B8_MEASURED_BASE_NET_RISK_CANDIDATE_ONLY",prior,
+                               ref,stop,target,atr,risk,reward,ef,xf)
+
+
+def _risk581(inputs: BaselineResolvedInputs,p: B8RiskPlan581,strategy: Strategy,
+             prior: B8MarketIngredient580) -> B8RiskIngredient581:
+    b,r=prior.private_prior,p.terms
+    bar=b.private_rf_bar
+    if prior.state is not RangeState385.MATCH or bar is None or r.strategy is not strategy:
+        return B8RiskIngredient581(RangeState385.BLOCKED,"B8_MARKET_OR_STRATEGY_NOT_MATCHED",prior)
+    if r.known_at_utc>bar.market_bar_key.bar_start_utc:
+        return B8RiskIngredient581(RangeState385.BLOCKED,"B8_RISK_POLICY_KNOWN_TOO_LATE",prior)
+    atr=cast(Callable[[BaselineResolvedInputs,B4RiskTerms542,CanonicalCandleV12],Decimal|None],inspect_target_d1_atr)(inputs,r,bar)
+    pivot,floor=b.private_pivot,b.private_floor
+    if atr is None or atr<=0 or pivot is None or floor is None:
+        return B8RiskIngredient581(RangeState385.BLOCKED,"B8_LATEST_ATR_OR_BASE_UNRESOLVED",prior)
+    with localcontext() as ctx:
+        ctx.prec=50
+        return _net581(r,prior,bar.close,atr,floor-r.candidate_stop_buffer_atr*atr,pivot+(pivot-floor))
+
+
+def inspect_b8_risk581_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                               variant_id: str, plan: B8RiskPlan581) -> RangeEnginePreview385:
+    _validate581(plan)
+    a=inspect_b8_market580_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_risk581(inputs,plan,strategy,a[-1][1])),))
