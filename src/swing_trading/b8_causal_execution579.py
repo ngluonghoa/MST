@@ -14,6 +14,7 @@ from .b4_risk542 import _nonnegative542
 from decimal import ROUND_FLOOR
 from .b8_price_band426 import B8PriceBand426, B8PriceBandResult426, inspect_band426, validate_band426
 from .b8_settlement427 import B8SettlementPlan427, B8SettlementResult427, inspect_settlement427, validate_settlement427
+from .b8_portfolio429 import B8PortfolioPlan429, B8PortfolioResult429, inspect_portfolio429, validate_portfolio429
 from .b2_context516 import Rows516
 from .b8_liquidity428 import B8LiquidityPlan428, B8LiquidityResult428, inspect_liquidity428, validate_liquidity428
 from .b2_context516 import history516
@@ -519,3 +520,52 @@ def inspect_b8_liquidity586_preview(inputs: BaselineResolvedInputs, *, strategy:
     cast(Callable[[B8LiquidityPlan428],None],validate_liquidity428)(plan.liquidity)
     a=inspect_b8_settlement585_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
     return RangeEnginePreview385(a[:-1]+((a[-1][0],_liquid586(inputs,plan,a[-1][1],strategy)),))
+
+@dataclass(frozen=True)
+class B8LaterPortfolioPlan587:
+    prior: B8LaterLiquidityPlan586
+    portfolio: B8PortfolioPlan429
+
+
+@dataclass(frozen=True)
+class B8LaterPortfolioIngredient587:
+    state: RangeState385
+    reason: str
+    private_prior: B8LaterLiquidityIngredient586
+    private_portfolio: B8PortfolioResult429 | None = None
+
+
+class _Budget587(Protocol):
+    def __call__(self,target: CanonicalCandleV12,p: B8PortfolioPlan429,*,strategy: Strategy,
+                 shares: int,net_risk: Decimal|None,buy_fee_rate: Decimal) -> B8PortfolioResult429: ...
+
+
+def _portfolio587(p: B8LaterPortfolioPlan587,l: B8LaterLiquidityIngredient586,
+                  strategy: Strategy) -> B8LaterPortfolioIngredient587:
+    if l.state is not RangeState385.MATCH:
+        return B8LaterPortfolioIngredient587(l.state,"B8_LIQUIDITY_NOT_MATCHED",l)
+    settlement=l.private_prior
+    grid=settlement.private_prior
+    target=grid.private_prior.private_candidate
+    risk=grid.private_risk
+    if (settlement.state is not RangeState385.MATCH or settlement.private_settlement is None
+            or settlement.private_settlement.candidate_match is not True or l.private_liquidity is None
+            or l.private_liquidity.candidate_match is not True or grid.state is not RangeState385.MATCH):
+        return B8LaterPortfolioIngredient587(RangeState385.BLOCKED,"B8_INCOMPLETE_EXECUTION_PREDECESSOR",l)
+    if target is None or risk is None or risk.state is not RangeState385.MATCH or risk.private_reference!=target.close or risk.private_entry_factor is None:
+        return B8LaterPortfolioIngredient587(RangeState385.BLOCKED,"B8_LATER_RISK_NOT_BOUND",l)
+    with localcontext() as ctx:
+        ctx.prec=50
+        cost=risk.private_entry_factor-1
+    r=cast(_Budget587,inspect_portfolio429)(target,p.portfolio,strategy=strategy,
+        shares=p.prior.liquidity.order_shares,net_risk=risk.private_net_risk,buy_fee_rate=cost)
+    return B8LaterPortfolioIngredient587(_result_state586(r.state,r.candidate_match),r.reason,l,r)
+
+
+def inspect_b8_portfolio587_preview(inputs: BaselineResolvedInputs, *, strategy: Strategy,
+                                     variant_id: str, plan: B8LaterPortfolioPlan587) -> RangeEnginePreview385:
+    if type(plan) is not B8LaterPortfolioPlan587 or type(plan.prior) is not B8LaterLiquidityPlan586:
+        raise ValueError("MST_587_EXACT_LIQUIDITY")
+    cast(Callable[[B8PortfolioPlan429],None],validate_portfolio429)(plan.portfolio)
+    a=inspect_b8_liquidity586_preview(inputs,strategy=strategy,variant_id=variant_id,plan=plan.prior).assessments
+    return RangeEnginePreview385(a[:-1]+((a[-1][0],_portfolio587(plan,a[-1][1],strategy)),))
