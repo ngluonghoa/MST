@@ -6,6 +6,7 @@ from typing import Callable
 from .b1_major508 import B1MajorPlan508
 from .b1_strict515 import B1StrictPlan515
 from .b2_context516 import eligible516, rows516
+from .b3_strict537 import B3StrictPlan537
 from .market_data import Timeframe
 from .phase_input_routing369 import RoutedPhaseInputs
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -87,3 +88,12 @@ def resolve599(inputs: BaselineResolvedInputs, ref: RFRef599) -> tuple[str, Cano
         if weekly is None or weekly.market_bar_key.bar_start_utc < bar.verified_at_utc:
             return None
     return event, bar, weekly
+
+
+def _b3600(plan: object) -> RFRef599 | None:
+    if type(plan) is not B3StrictPlan537:
+        return None
+    g = plan.scenario.prior.prior.prior.prior.prior.prior
+    return RFRef599(g.timeframe,g.target_index,g.event_id,g.event_revision,g.event_known_at_utc)
+
+TARGETS599["B3"] = _b3600
