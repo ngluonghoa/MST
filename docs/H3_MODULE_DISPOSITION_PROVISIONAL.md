@@ -26,7 +26,7 @@ these require separate consumer, migration and rollback evidence.
 | b1_settlement512 | domain_and_reference | 42 | 5 | 10 | 4 | KEEP | none |
 | b1_strict515 | domain_and_reference | 185 | 13 | 19 | 1 | KEEP | none |
 | b2_confirm519 | domain_and_reference | 156 | 13 | 21 | 3 | KEEP | none |
-| b2_context516 | domain_and_reference | 261 | 9 | 18 | 42 | KEEP | HIGH_FAN_IN |
+| b2_context516 | domain_and_reference | 261 | 9 | 18 | 43 | KEEP | HIGH_FAN_IN |
 | b2_early518 | domain_and_reference | 104 | 10 | 23 | 3 | KEEP | none |
 | b2_entry521 | domain_and_reference | 88 | 15 | 18 | 3 | KEEP | none |
 | b2_liquidity524 | domain_and_reference | 63 | 5 | 10 | 3 | KEEP | none |
@@ -77,25 +77,26 @@ these require separate consumer, migration and rollback evidence.
 | b5_support552 | domain_and_reference | 117 | 10 | 17 | 3 | KEEP | none |
 | b5_temporal_split_audit | domain_and_reference | 235 | 35 | 91 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | b5_volume554 | domain_and_reference | 103 | 12 | 20 | 3 | KEEP | none |
-| b6_baseline_preview387 | domain_and_reference | 473 | 18 | 49 | 4 | KEEP | none |
-| b6_entry564 | domain_and_reference | 81 | 15 | 19 | 2 | KEEP | none |
-| b6_liquidity567 | domain_and_reference | 63 | 5 | 10 | 2 | KEEP | none |
-| b6_portfolio568 | domain_and_reference | 86 | 7 | 17 | 1 | KEEP | none |
+| b6_baseline_preview387 | domain_and_reference | 473 | 18 | 49 | 5 | KEEP | none |
+| b6_entry564 | domain_and_reference | 81 | 15 | 19 | 3 | KEEP | none |
+| b6_liquidity567 | domain_and_reference | 63 | 5 | 10 | 3 | KEEP | none |
+| b6_portfolio568 | domain_and_reference | 86 | 7 | 17 | 2 | KEEP | none |
 | b6_rf_volume405 | domain_and_reference | 82 | 10 | 19 | 3 | KEEP | none |
-| b6_risk563 | domain_and_reference | 179 | 15 | 25 | 4 | KEEP | none |
-| b6_session565 | domain_and_reference | 149 | 10 | 22 | 3 | KEEP | none |
-| b6_settlement566 | domain_and_reference | 53 | 5 | 10 | 3 | KEEP | none |
-| b6_volume562 | domain_and_reference | 109 | 12 | 20 | 3 | KEEP | none |
+| b6_risk563 | domain_and_reference | 179 | 15 | 25 | 5 | KEEP | none |
+| b6_session565 | domain_and_reference | 149 | 10 | 22 | 4 | KEEP | none |
+| b6_settlement566 | domain_and_reference | 53 | 5 | 10 | 4 | KEEP | none |
+| b6_strict569 | domain_and_reference | 205 | 24 | 30 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
+| b6_volume562 | domain_and_reference | 109 | 12 | 20 | 4 | KEEP | none |
 | b7_support_preview409 | domain_and_reference | 469 | 16 | 38 | 1 | KEEP | none |
 | b8_base_preview415 | domain_and_reference | 497 | 12 | 44 | 1 | KEEP | none |
 | b8_execution_preview430 | domain_and_reference | 122 | 9 | 20 | 1 | KEEP | none |
-| b8_liquidity428 | domain_and_reference | 95 | 10 | 15 | 19 | KEEP | HIGH_FAN_IN |
+| b8_liquidity428 | domain_and_reference | 95 | 10 | 15 | 20 | KEEP | HIGH_FAN_IN |
 | b8_mandatory435 | domain_and_reference | 59 | 9 | 14 | 1 | KEEP | none |
-| b8_portfolio429 | domain_and_reference | 97 | 11 | 11 | 13 | KEEP | HIGH_FAN_IN |
-| b8_price_band426 | domain_and_reference | 82 | 8 | 18 | 13 | KEEP | HIGH_FAN_IN |
+| b8_portfolio429 | domain_and_reference | 97 | 11 | 11 | 14 | KEEP | HIGH_FAN_IN |
+| b8_price_band426 | domain_and_reference | 82 | 8 | 18 | 14 | KEEP | HIGH_FAN_IN |
 | b8_risk_geometry424 | domain_and_reference | 105 | 8 | 17 | 2 | KEEP | none |
 | b8_rs_stock434 | domain_and_reference | 64 | 7 | 11 | 1 | KEEP | none |
-| b8_settlement427 | domain_and_reference | 75 | 9 | 13 | 13 | KEEP | HIGH_FAN_IN |
+| b8_settlement427 | domain_and_reference | 75 | 9 | 13 | 14 | KEEP | HIGH_FAN_IN |
 | b8_tod_preview432 | domain_and_reference | 67 | 18 | 25 | 1 | KEEP | none |
 | backtest | domain_and_reference | 71 | 4 | 23 | 0 | KEEP | none |
 | baseline_ui10_runtime379 | domain_and_reference | 159 | 7 | 20 | 1 | KEEP | none |
@@ -108,24 +109,24 @@ these require separate consumer, migration and rollback evidence.
 | causal | domain_and_reference | 22 | 4 | 7 | 1 | KEEP | none |
 | causal_compression_approach403 | domain_and_reference | 110 | 10 | 19 | 2 | KEEP | none |
 | causal_compression_breakout404 | domain_and_reference | 136 | 8 | 29 | 2 | KEEP | none |
-| causal_compression_candidate395 | domain_and_reference | 86 | 7 | 27 | 3 | KEEP | none |
-| causal_compression_pivot402 | domain_and_reference | 76 | 11 | 30 | 2 | KEEP | none |
-| causal_contraction_candidate386 | domain_and_reference | 140 | 10 | 25 | 1 | KEEP | none |
+| causal_compression_candidate395 | domain_and_reference | 86 | 7 | 27 | 4 | KEEP | none |
+| causal_compression_pivot402 | domain_and_reference | 76 | 11 | 30 | 3 | KEEP | none |
+| causal_contraction_candidate386 | domain_and_reference | 140 | 10 | 25 | 2 | KEEP | none |
 | causal_cross_tf_candidate392 | domain_and_reference | 97 | 10 | 33 | 2 | KEEP | none |
 | causal_exhaustion492 | domain_and_reference | 113 | 15 | 24 | 2 | KEEP | none |
-| causal_indicators | domain_and_reference | 404 | 18 | 58 | 34 | KEEP | HIGH_FAN_IN |
+| causal_indicators | domain_and_reference | 404 | 18 | 58 | 35 | KEEP | HIGH_FAN_IN |
 | causal_range_candidate384 | domain_and_reference | 129 | 8 | 37 | 6 | KEEP | none |
-| causal_range_percentile397 | domain_and_reference | 75 | 7 | 27 | 3 | KEEP | none |
+| causal_range_percentile397 | domain_and_reference | 75 | 7 | 27 | 4 | KEEP | none |
 | causal_structure_geometry | domain_and_reference | 334 | 32 | 89 | 75 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
 | causal_trend_candidate382 | domain_and_reference | 88 | 11 | 19 | 4 | KEEP | none |
-| causal_volume_dryup399 | domain_and_reference | 109 | 9 | 27 | 1 | KEEP | none |
-| contracts | domain_and_reference | 70 | 5 | 7 | 94 | KEEP | HIGH_FAN_IN |
+| causal_volume_dryup399 | domain_and_reference | 109 | 9 | 27 | 2 | KEEP | none |
+| contracts | domain_and_reference | 70 | 5 | 7 | 95 | KEEP | HIGH_FAN_IN |
 | d1_atr_reconciliation | domain_and_reference | 288 | 27 | 113 | 2 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | d1_mcp_transport_bridge | source_adapter_and_quality | 292 | 11 | 44 | 2 | KEEP | none |
 | d1_three_source_observation_audit | domain_and_reference | 336 | 45 | 117 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | dnse_d1_reference_fallback | source_adapter_and_quality | 368 | 30 | 69 | 5 | IMPROVE | HIGH_BRANCH_SCORE |
 | durable_evidence | evidence_and_rights | 184 | 12 | 35 | 3 | IMPROVE | DUPLICATE_AST |
-| engine | domain_and_reference | 751 | 125 | 249 | 3 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
+| engine | domain_and_reference | 754 | 126 | 251 | 3 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | engineering_contracts | engineering_governance | 175 | 10 | 27 | 5 | KEEP | none |
 | engineering_release | engineering_governance | 102 | 19 | 20 | 0 | KEEP | none |
 | evidence_checkpoint | evidence_and_rights | 184 | 12 | 36 | 1 | KEEP | none |
@@ -137,21 +138,21 @@ these require separate consumer, migration and rollback evidence.
 | legacy_migration | domain_and_reference | 205 | 24 | 98 | 1 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | locked_ui10_binding | domain_and_reference | 413 | 87 | 131 | 3 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | locked_ui10_renderer | domain_and_reference | 352 | 10 | 129 | 1 | IMPROVE | FUNCTION_90_PLUS |
-| market_data | domain_and_reference | 162 | 23 | 29 | 116 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
+| market_data | domain_and_reference | 162 | 23 | 29 | 117 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
 | migration_archive | domain_and_reference | 126 | 24 | 69 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | native_minute_bar_source_plan | source_adapter_and_quality | 252 | 15 | 61 | 3 | KEEP | none |
 | partition_chunk_cache | cache_and_persistence | 483 | 26 | 49 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
-| phase_input_routing369 | domain_and_reference | 241 | 16 | 36 | 45 | KEEP | HIGH_FAN_IN |
+| phase_input_routing369 | domain_and_reference | 241 | 16 | 36 | 46 | KEEP | HIGH_FAN_IN |
 | private_cache_signal_ui_preview | domain_and_reference | 164 | 34 | 60 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | private_cache_source_bridge | domain_and_reference | 357 | 27 | 64 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
-| private_multitf_readiness | domain_and_reference | 308 | 35 | 91 | 74 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE, HIGH_FAN_IN |
+| private_multitf_readiness | domain_and_reference | 308 | 35 | 91 | 75 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE, HIGH_FAN_IN |
 | provider_custody_host_plan | evidence_and_rights | 393 | 25 | 47 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | provider_head_custody | evidence_and_rights | 432 | 40 | 84 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | provider_review_packet | evidence_and_rights | 264 | 37 | 104 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | provider_rights_review | evidence_and_rights | 197 | 17 | 58 | 2 | KEEP | none |
 | provider_signed_event_chain | evidence_and_rights | 306 | 26 | 81 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | quality_audit | domain_and_reference | 181 | 14 | 27 | 1 | KEEP | none |
-| range_baseline_preview385 | domain_and_reference | 158 | 10 | 17 | 45 | KEEP | HIGH_FAN_IN |
+| range_baseline_preview385 | domain_and_reference | 158 | 10 | 17 | 46 | KEEP | HIGH_FAN_IN |
 | reference_checkpoint_mac | evidence_and_rights | 168 | 11 | 22 | 0 | KEEP | none |
 | reference_checkpoint_signature | evidence_and_rights | 176 | 15 | 35 | 1 | KEEP | none |
 | reference_host_dryrun | evidence_and_rights | 154 | 8 | 29 | 0 | KEEP | none |
@@ -195,7 +196,7 @@ these require separate consumer, migration and rollback evidence.
 | segmented_cache | cache_and_persistence | 295 | 27 | 58 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | session_calendar | domain_and_reference | 128 | 14 | 21 | 3 | KEEP | none |
 | source_capability_evidence | domain_and_reference | 231 | 32 | 76 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
-| source_quality | domain_and_reference | 296 | 39 | 58 | 71 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
+| source_quality | domain_and_reference | 296 | 39 | 58 | 72 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
 | ssi_historical_availability | source_adapter_and_quality | 95 | 12 | 45 | 0 | KEEP | none |
 | ssi_intraday_label_diagnostics | source_adapter_and_quality | 181 | 17 | 87 | 0 | KEEP | none |
 | ssi_intraday_session_probe209 | domain_and_reference | 202 | 38 | 104 | 1 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
