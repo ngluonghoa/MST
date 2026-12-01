@@ -285,7 +285,7 @@ def _prior_specific617(origin: OriginWitness591, trigger: TriggerWitness593|None
             and bar.market_bar_key!=target.market_bar_key)
 
 
-def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589], transition_keys: set[VariantKey589]) -> VariantKey589|None:
+def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey589], transition_keys: set[VariantKey589], breakdown_keys: set[VariantKey589]) -> VariantKey589|None:
     if len(members)==1:
         return members[0]
     zones={k.zone_id for k in members}
@@ -297,6 +297,8 @@ def _specific594(members: tuple[VariantKey589,...], origin_keys: set[VariantKey5
         return next((k for k in members if k.zone_id=="S6" and k in origin_keys),None)
     if zones=={"S2","S5"}:
         return next((k for k in members if k.zone_id=="S5" and k in transition_keys),None)
+    if zones=={"S2","S7"}:
+        return next((k for k in members if k.zone_id=="S7" and k in breakdown_keys),None)
     return None
 
 
@@ -308,6 +310,7 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
         raise ValueError("MST_594_EXACT_TRIGGER_INVENTORY")
     origin_keys={w.key for w in origins if w.kind=="BULLISH_BREAKOUT"}
     transition_keys={w.key for w in origins if w.kind=="BEARISH_TRANSITION" and _prior_specific617(w,by_key.get(w.key))}
+    breakdown_keys={w.key for w in origins if w.kind=="BEARISH_BREAKDOWN" and _prior_specific617(w,by_key.get(w.key))}
     groups: dict[tuple[object,...],list[VariantKey589]]={}
     for k in complete:
         w=by_key.get(k)
@@ -317,7 +320,7 @@ def _select594(evidence: tuple[VariantEvidence590,...], triggers: tuple[TriggerW
     out=[]
     for members in groups.values():
         m=tuple(members)
-        primary=_specific594(m,origin_keys,transition_keys) if m[0] in by_key else None
+        primary=_specific594(m,origin_keys,transition_keys,breakdown_keys) if m[0] in by_key else None
         reason="EXACT_TRIGGER_SPECIFICITY_CANDIDATE" if primary is not None else "PRIMARY_UNRESOLVED"
         out.append(CandidateSelection594(m,primary,tuple(k for k in m if k!=primary) if primary else (),reason))
     return tuple(out)
