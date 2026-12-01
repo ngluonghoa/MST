@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-0818-turn-start",
-  "operation": "turn_start",
-  "pending_digest": "567a78f82e39bbd47aa52883f28bd91413ac7df914cee1eb3f16ef30d28fb005",
-  "last_operation": "mst37-reconcile-mst36-end",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-0818-turn-start",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -196,8 +196,9 @@
     "mst36-541-receipt",
     "mst36-542-commit",
     "mst36-542-branch",
-    "mst37-reconcile-mst36-end"
+    "mst37-reconcile-mst36-end",
+    "mst37-0818-turn-start"
   ],
-  "sequence": 399,
-  "evidence": "begin"
+  "sequence": 400,
+  "evidence": "exact ledger comment https://github.com/ngluonghoa/MST/issues/214#issuecomment-7297387060"
 }
