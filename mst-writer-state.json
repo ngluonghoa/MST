@@ -4,10 +4,10 @@
   "epoch": 13,
   "owner": "MST37-20261201-0818",
   "deadline": 1796091543,
-  "pending": "mst37-550-draft",
-  "operation": "commit",
-  "pending_digest": "655eb1077735d43770862d5cd841b1043777405ae0fece8db5eb8705106ddf14",
-  "last_operation": "mst37-543-pr",
+  "pending": null,
+  "operation": null,
+  "pending_digest": null,
+  "last_operation": "mst37-550-draft",
   "used_operations": [
     "reconcile-524-handoff",
     "reconcile-524-receipt",
@@ -213,8 +213,9 @@
     "mst37-542-receipt",
     "mst37-543-commit",
     "mst37-543-branch",
-    "mst37-543-pr"
+    "mst37-543-pr",
+    "mst37-550-draft"
   ],
-  "sequence": 433,
-  "evidence": "begin"
+  "sequence": 434,
+  "evidence": "untested §550 exact-pivot retest draft cf9170ab2578553988f9f619f45c447ae3fe5859 from 9eefdd845296425524558e0bfb45cd29f7f52d0d; source locked §15.5/24.4 candidate observed-session window, no calendar authority; H3 estimates unverified; no commit/PR/credit"
 }
