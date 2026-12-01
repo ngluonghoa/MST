@@ -226,3 +226,48 @@ def select_candidates594(inputs: BaselineResolvedInputs,evidence: tuple[VariantE
             if o is not None:
                 origins.append(o)
     return _select594(evidence,tuple(triggers),tuple(origins))
+
+
+@dataclass(frozen=True)
+class CandidateConflict595:
+    buy: VariantKey589
+    sell: VariantKey589
+    reason: str
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+
+def _conflict595(b: VariantEvidence590,s: VariantEvidence590,
+                 by_key: dict[VariantKey589,TriggerWitness593]) -> str:
+    if b.rf_frame is None or s.rf_frame is None:
+        return "FRAME_UNRESOLVED_NO_TRADE"
+    if b.rf_frame is not s.rf_frame:
+        return "CROSS_FRAME_WATCH_BOTH_PRESERVED"
+    x,y=by_key.get(b.private_variant.key),by_key.get(s.private_variant.key)
+    if x is None or y is None:
+        return "SAME_FRAME_TIMING_UNRESOLVED_NO_TRADE"
+    if x.private_bar.market_bar_key==y.private_bar.market_bar_key:
+        return "SAME_FRAME_CONFLICT_NO_TRADE"
+    return "DISTINCT_TRIGGER_TIMES_NO_TRADE"
+
+
+def _conflicts595(evidence: tuple[VariantEvidence590,...],triggers: tuple[TriggerWitness593,...]) -> tuple[CandidateConflict595,...]:
+    by_key={w.key:w for w in triggers}
+    complete=tuple(e for e in evidence if e.complete)
+    if len(by_key)!=len(triggers) or not set(by_key)<={e.private_variant.key for e in complete}:
+        raise ValueError("MST_595_EXACT_TRIGGER_SCOPE")
+    return tuple(CandidateConflict595(b.private_variant.key,s.private_variant.key,_conflict595(b,s,by_key))
+                 for b in complete for s in complete
+                 if b.private_variant.key.zone_id.startswith("B") and s.private_variant.key.zone_id.startswith("S")
+                 and b.private_variant.key.strategy is s.private_variant.key.strategy)
+
+
+def inspect_conflicts595(inputs: BaselineResolvedInputs,evidence: tuple[VariantEvidence590,...]) -> tuple[CandidateConflict595,...]:
+    triggers=[]
+    for e in evidence:
+        w=inspect_trigger593(inputs,e)
+        if w is not None:
+            triggers.append(w)
+    return _conflicts595(evidence,tuple(triggers))
