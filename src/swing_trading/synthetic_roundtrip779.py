@@ -108,3 +108,26 @@ def equity_rows783(evidence: RoundTripMarks781) -> tuple[EquityRow783, ...]:
     keys = transition_keys780(evidence.trip)
     states = roundtrip_states779(evidence.trip)
     return tuple(_row783(k,s,p) for k,s,p in zip(keys,states,evidence.points()))
+
+@dataclass(frozen=True)
+class SettlementDelta784:
+    transition: Transition780
+    released_cash: Fraction
+
+
+def settlement_deltas784(evidence: RoundTripMarks781) -> tuple[SettlementDelta784, ...]:
+    rows = equity_rows783(evidence)
+    receipts = {r.terms.sale.proof.fill.observation_id:r.proceeds for r in evidence.trip.sell.evidence.receipts}
+    result = []
+    for before,after in zip(rows,rows[1:]):
+        if after.transition.kind != "CashReceipt684":
+            continue
+        amount = receipts.pop(after.transition.identity)
+        if (after.settled_cash-before.settled_cash,before.receivables-after.receivables)!= (amount,amount):
+            raise ValueError("MST_784_EXACT_SETTLEMENT_TRANSFER")
+        if before.total_risk!=after.total_risk or before.reserved_cash!=after.reserved_cash:
+            raise ValueError("MST_784_SETTLEMENT_NO_RISK_OR_RESERVATION_CHANGE")
+        result.append(SettlementDelta784(after.transition,amount))
+    if receipts:
+        raise ValueError("MST_784_UNREPLAYED_RECEIPTS")
+    return tuple(result)
