@@ -222,3 +222,32 @@ def freeze826(verified: VerifiedSelection824) -> Freeze826:
     digest = _digest819((m.family.digest,asdict(m.family.selection),scores))
     return Freeze826(m.family.digest,verified.selected.digest,len(m.family.selection.scoring_ids),
                      len(m.family.candidates),digest)
+
+from .synthetic_temporal809 import holdout_review818
+
+
+@dataclass(frozen=True)
+class Holdout827:
+    verified: VerifiedSelection824
+    frozen: Freeze826
+    samples: tuple[Footprint811,...]
+    scores: tuple[Score821,...]
+    as_of: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.as_of)
+        if type(self.frozen) is not Freeze826 or self.frozen!=freeze826(self.verified):
+            raise ValueError("MST_827_EXACT_PRECOMMITTED_FREEZE")
+        review = holdout_review818(self.verified.matrix.family.selection,self.samples,self.as_of)
+        if not review.eligible_ids:
+            raise ValueError("MST_827_NO_ELIGIBLE_HOLDOUT")
+        _holdout_scores827(self,review.eligible_ids)
+
+
+def _holdout_scores827(evidence: Holdout827, ids: tuple[str,...]) -> None:
+    if type(evidence.scores) is not tuple or len(evidence.scores)!=len(ids):
+        raise ValueError("MST_827_COMPLETE_HOLDOUT_SCORES")
+    eligible = {s.sample_id:s for s in evidence.samples if s.sample_id in ids}
+    seen: set[tuple[str,str]] = set()
+    for s in evidence.scores:
+        _cell822(s,eligible,{evidence.frozen.selected_digest},evidence.as_of,seen)
