@@ -203,3 +203,22 @@ def paired_deltas825(verified: VerifiedSelection824, policy: BootstrapPolicy716)
             result.append(PairedDelta825(c.candidate_id,len(delta),sum(delta,Fraction(0))/len(delta),
                                         nominal_mean_interval716(delta,policy)))
     return tuple(result)
+
+@dataclass(frozen=True)
+class Freeze826:
+    family_digest: str
+    selected_digest: str
+    validation_count: int
+    candidate_count: int
+    digest: str
+
+
+def freeze826(verified: VerifiedSelection824) -> Freeze826:
+    if type(verified) is not VerifiedSelection824:
+        raise ValueError("MST_826_EXACT_VERIFIED_SELECTION")
+    verified.__post_init__()
+    m = verified.matrix
+    scores = tuple(asdict(s) for s in sorted(m.scores,key=lambda s:(s.candidate_digest,s.sample_id)))
+    digest = _digest819((m.family.digest,asdict(m.family.selection),scores))
+    return Freeze826(m.family.digest,verified.selected.digest,len(m.family.selection.scoring_ids),
+                     len(m.family.candidates),digest)
