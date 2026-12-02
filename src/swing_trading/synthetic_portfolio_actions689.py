@@ -75,3 +75,18 @@ def remaining_holdings690(base: PortfolioLiquidation685) -> tuple[Holding690, ..
                                        Fraction(lot.risk.unit_multiplier)))
     return tuple(holdings)
 
+
+def _matching691(holding: Holding690, action: Action689) -> bool:
+    return (holding.instrument_id, holding.venue) == (action.instrument_id, action.venue)
+
+
+def split_holding691(holding: Holding690, action: Action689) -> Holding690:
+    if type(holding) is not Holding690 or type(action) is not Action689:
+        raise ValueError("MST_691_TYPED_SPLIT")
+    if action.split_ratio is None or not _matching691(holding, action):
+        raise ValueError("MST_691_EXACT_SPLIT_SCOPE")
+    shares = holding.shares * action.split_ratio
+    if shares.denominator != 1 or shares <= 0:
+        raise ValueError("MST_691_FRACTIONAL_SHARE_POLICY_UNSPECIFIED")
+    return replace(holding, shares=shares.numerator)
+
