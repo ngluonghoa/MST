@@ -48,3 +48,26 @@ def _validate_orders709(inventory: SubmissionInventory709) -> None:
         ids.add(o.order_id)
         alerts.add(o.alert_id)
 
+
+@dataclass(frozen=True)
+class OrderHistory710:
+    order: OrderIntent660
+    fills: tuple[SimulatedFill665, ...]
+    terminal: Terminal666 | None
+    cutoff: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.order) is not OrderIntent660:
+            raise ValueError("MST_710_EXACT_HISTORY_ORDER")
+        self.order.__post_init__()
+        if self.terminal is not None:
+            if type(self.terminal) is not Terminal666:
+                raise ValueError("MST_710_TYPED_TERMINAL")
+            self.terminal.__post_init__()
+        reconcile_order666(self.order,self.fills,self.cutoff,terminal=self.terminal)
+
+    @property
+    def result(self) -> OrderState666:
+        return reconcile_order666(self.order,self.fills,self.cutoff,terminal=self.terminal)
+
