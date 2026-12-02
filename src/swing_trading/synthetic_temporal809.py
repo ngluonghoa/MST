@@ -117,3 +117,23 @@ def assignment812(plan: TemporalPlan810, sample: Footprint811, as_of: datetime) 
     reason = (Disposition812.EMBARGO if plan.development.start <= sample.decision_at < plan.holdout.stop
               else Disposition812.OUTSIDE)
     return Assignment812(sample.sample_id,None,reason)
+
+def _inventory813(samples: tuple[Footprint811,...]) -> tuple[Footprint811,...]:
+    if type(samples) is not tuple or len(samples)>32768:
+        raise ValueError("MST_813_BOUNDED_SAMPLE_INVENTORY")
+    if any(type(s) is not Footprint811 for s in samples):
+        raise ValueError("MST_813_EXACT_FOOTPRINTS")
+    for sample in samples:
+        sample.__post_init__()
+    if len({s.sample_id for s in samples})!=len(samples):
+        raise ValueError("MST_813_UNIQUE_SAMPLE_IDS")
+    return tuple(sorted(samples,key=lambda s:(s.decision_at,s.sample_id)))
+
+
+def partition813(plan: TemporalPlan810, samples: tuple[Footprint811,...],
+                 as_of: datetime) -> tuple[Assignment812,...]:
+    if type(plan) is not TemporalPlan810:
+        raise ValueError("MST_813_EXACT_PLAN")
+    plan.__post_init__()
+    require_utc(as_of)
+    return tuple(assignment812(plan,s,as_of) for s in _inventory813(samples))
