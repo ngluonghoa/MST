@@ -110,3 +110,21 @@ def order_events762(buy: ConcurrentBuy759) -> tuple[ConcurrentEvent762,...]:
         events.append(Release721(buy.risk.order.order_id,buy.risk.order.expires_utc))
     return tuple(events)
 
+
+def event_key763(event: ConcurrentEvent762) -> tuple[datetime,int,str]:
+    if isinstance(event,Reserve719):
+        return event.risk.order.submitted_utc,0,event.risk.order.order_id
+    if isinstance(event,Buy720):
+        return event.proof.fill.event_utc,1,event.proof.order.order_id
+    if isinstance(event,Release721):
+        return event.cutoff,2,event.order_id
+    raise ValueError("MST_763_EXACT_EVENT")
+
+
+def ordered_events763(plan: ConcurrentPlan760) -> tuple[ConcurrentEvent762,...]:
+    validate_inventory761(plan)
+    events = tuple(e for b in plan.buys for e in order_events762(b))
+    if len(events)>16384:
+        raise ValueError("MST_763_BOUNDED_EVENT_COUNT")
+    return tuple(sorted(events,key=event_key763))
+
