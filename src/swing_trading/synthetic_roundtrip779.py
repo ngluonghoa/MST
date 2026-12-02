@@ -37,3 +37,26 @@ def transition_keys780(trip: ConcurrentRoundTrip777) -> tuple[Transition780, ...
     if len(labels) != len(states):
         raise ValueError("MST_780_EXACT_EVENT_STATE_CARDINALITY")
     return tuple(Transition780(i,s.as_of,k,v) for i,(s,(k,v)) in enumerate(zip(states,labels)))
+
+from .synthetic_timeline719 import SnapshotMarks726,equity_at726
+from .synthetic_portfolio_actions689 import EquityPoint697
+
+
+@dataclass(frozen=True)
+class RoundTripMarks781:
+    trip: ConcurrentRoundTrip777
+    observations: tuple[SnapshotMarks726, ...]
+
+    def __post_init__(self) -> None:
+        self.points()
+
+    def points(self) -> tuple[EquityPoint697, ...]:
+        states = roundtrip_states779(self.trip)
+        if type(self.observations) is not tuple or len(self.observations)!=len(states):
+            raise ValueError("MST_781_COMPLETE_TRANSITION_MARKS")
+        points = []
+        for i,(state,obs) in enumerate(zip(states,self.observations)):
+            if type(obs) is not SnapshotMarks726 or obs.ordinal!=i:
+                raise ValueError("MST_781_EXACT_MARK_ORDINAL")
+            points.append(equity_at726(state,obs))
+        return tuple(points)
