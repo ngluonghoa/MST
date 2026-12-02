@@ -49,3 +49,50 @@ def _observations729(e: SessionEvidence729) -> None:
             raise ValueError("MST_729_CAUSAL_COVERAGE")
         seen.add(q.observation_id)
 
+
+@dataclass(frozen=True)
+class BuySchedule730:
+    order: OrderIntent660
+    cutoff: datetime
+    calendar_revision: str
+    sessions: tuple[SessionEvidence729, ...]
+    complete_fixture_inventory: bool
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.order) is not OrderIntent660 or self.order.action is not VNAction.BUY:
+            raise ValueError("MST_730_BUY_ORDER_SCOPE")
+        self.order.__post_init__()
+        if not _identifier(self.calendar_revision) or self.cutoff < self.order.submitted_utc:
+            raise ValueError("MST_730_EXPLICIT_CALENDAR_CUTOFF")
+        if self.complete_fixture_inventory is not True:
+            raise ValueError("MST_730_DECLARED_COMPLETE_FIXTURE")
+        if type(self.sessions) is not tuple or len(self.sessions) > 4096:
+            raise ValueError("MST_730_BOUNDED_SESSIONS")
+        _schedule730(self)
+
+
+def _schedule730(schedule: BuySchedule730) -> None:
+    order = schedule.order
+    horizon = min(schedule.cutoff,order.expires_utc)
+    previous: SessionWindow662 | None = None
+    seen: set[str] = set()
+    for e in schedule.sessions:
+        if type(e) is not SessionEvidence729:
+            raise ValueError("MST_730_TYPED_SESSION_EVIDENCE")
+        e.__post_init__()
+        s = e.session
+        if (s.venue,s.calendar_revision) != (order.venue,schedule.calendar_revision):
+            raise ValueError("MST_730_EXACT_CALENDAR_SCOPE")
+        if not s.opened_utc <= horizon or s.closed_utc <= order.submitted_utc:
+            raise ValueError("MST_730_SESSION_OUTSIDE_ORDER_HORIZON")
+        if e.observed_through != min(s.closed_utc,horizon):
+            raise ValueError("MST_730_INCOMPLETE_SESSION_COVERAGE")
+        if previous is not None and (s.opened_utc < previous.closed_utc or s.session_index != previous.session_index+1):
+            raise ValueError("MST_730_ORDERED_CONSECUTIVE_SESSIONS")
+        ids = {q.observation_id for q in e.observations}
+        if seen & ids:
+            raise ValueError("MST_730_REUSED_GLOBAL_OBSERVATION")
+        seen.update(ids)
+        previous = s
+
