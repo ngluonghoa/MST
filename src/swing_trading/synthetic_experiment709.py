@@ -252,3 +252,25 @@ def nominal_mean_interval716(values: tuple[Fraction, ...], policy: BootstrapPoli
     means.sort()
     return means[(policy.replicates-1)//40], means[39*(policy.replicates-1)//40]
 
+
+@dataclass(frozen=True)
+class Uncertainty717:
+    moments: OutcomeMoments715
+    nominal_mean_net_r_interval: tuple[Fraction,Fraction] | None
+    nominal_win_rate_interval: tuple[float,float] | None
+    nominal_any_fill_interval: tuple[float,float] | None
+    policy: BootstrapPolicy716
+    assumption_verified: bool = False
+
+
+def uncertainty717(scope: ReconciledBook713, policy: BootstrapPolicy716) -> Uncertainty717:
+    lifecycle = lifecycle_metrics714(scope)
+    metrics = scope.book.submissions.scope
+    values = tuple(l.net_r for l in closed_lots701(metrics))
+    distribution = outcome_distribution702(metrics)
+    interval = nominal_mean_interval716(values,policy)
+    return Uncertainty717(outcome_moments715(values),interval,
+                          nominal_wilson708(distribution.wins,distribution.count,assume_iid=policy.assume_iid),
+                          nominal_wilson708(lifecycle.rates.any_fill_orders,lifecycle.rates.tracked_orders,assume_iid=policy.assume_iid),
+                          policy)
+
