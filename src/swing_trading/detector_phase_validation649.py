@@ -171,3 +171,20 @@ def phase_history652(inventory: PhaseInventory651) -> tuple[PhaseHistory652,...]
     for r in inventory.records:
         grouped.setdefault(r.setup,[]).append(r)
     return tuple(_history652(k,tuple(v)) for k,v in grouped.items())
+
+
+@dataclass(frozen=True)
+class PhaseTimes653:
+    candidate_utc: datetime|None
+    early_utc: datetime|None
+    confirmed_utc: datetime|None
+    invalidated_utc: datetime|None
+
+
+def phase_times653(history: PhaseHistory652) -> PhaseTimes653:
+    first: dict[SyntheticPhase649,datetime]={}
+    for r in history.observations:
+        first.setdefault(r.phase,r.observed_utc)
+    return PhaseTimes653(first.get(SyntheticPhase649.CANDIDATE),first.get(SyntheticPhase649.EARLY),
+                         first.get(SyntheticPhase649.CONFIRMED),
+                         history.invalidation.observed_utc if history.invalidation is not None else None)
