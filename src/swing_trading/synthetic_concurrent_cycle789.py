@@ -93,3 +93,42 @@ def next_config793(previous: ClosedConcurrent792, at: datetime, *, risk_limit: F
                   risk_limit=risk_limit,max_instruments=max_instruments)
     funding793(previous,new)
     return new
+
+from .synthetic_roundtrip779 import mark_revisions782
+from .synthetic_portfolio_actions689 import Mark695
+
+
+@dataclass(frozen=True)
+class CycleIdentity794:
+    orders: frozenset[str]
+    alerts: frozenset[str]
+    observations: frozenset[str]
+
+
+def identity794(cycle: ClosedConcurrent792) -> CycleIdentity794:
+    if type(cycle) is not ClosedConcurrent792:
+        raise ValueError("MST_794_EXACT_CYCLE")
+    trip = cycle.evidence.trip
+    orders = submissions789(trip).orders
+    sessions = (tuple(e for b in trip.buy.plan.buys for e in b.result.schedule.sessions)
+                +tuple(e for r in trip.sell.evidence.plan.results for e in r.inventory.schedule.sessions))
+    return CycleIdentity794(frozenset(o.order_id for o in orders),frozenset(o.alert_id for o in orders),
+                            frozenset(q.observation_id for e in sessions for q in e.observations))
+
+
+def disjoint794(cycles: tuple[ClosedConcurrent792,...]) -> None:
+    orders: set[str] = set()
+    alerts: set[str] = set()
+    observations: set[str] = set()
+    revisions: dict[tuple[str,str,str],Mark695] = {}
+    for cycle in cycles:
+        ids = identity794(cycle)
+        if orders & ids.orders or alerts & ids.alerts or observations & ids.observations:
+            raise ValueError("MST_794_GLOBAL_ID_REUSE")
+        orders.update(ids.orders)
+        alerts.update(ids.alerts)
+        observations.update(ids.observations)
+        for mark in mark_revisions782(cycle.evidence):
+            key = mark.instrument_id,mark.venue,mark.revision
+            if revisions.setdefault(key,mark)!=mark:
+                raise ValueError("MST_794_MARK_REVISION_REWRITE")
