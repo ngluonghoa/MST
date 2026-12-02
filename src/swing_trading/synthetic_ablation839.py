@@ -293,3 +293,26 @@ def paired847(a: Ablation843) -> tuple[Paired847,...]:
     a.__post_init__()
     modes = tuple(Mode840)
     return tuple(_pair847(a,x,y) for i,x in enumerate(modes) for y in modes[i+1:])
+
+@dataclass(frozen=True)
+class AblationReport848:
+    quality: tuple[Quality844,...]
+    latency: tuple[Latency845,...]
+    resources: tuple[Resource846,...]
+    paired: tuple[Paired847,...]
+    evidence_digest: str
+    scope: str = "SYNTHETIC_MATCHED_ABLATION_ONLY"
+    measured_real_performance: bool = False
+    decision: str = "NO_TRADE"
+
+
+def ablation_report848(a: Ablation843) -> AblationReport848:
+    if type(a) is not Ablation843:
+        raise ValueError("MST_848_EXACT_ABLATION")
+    a.__post_init__()
+    workload = asdict(a.workload)
+    workload["cases"] = tuple(asdict(c) for c in sorted(a.workload.cases,key=lambda c:c.case_id))
+    trials = tuple(asdict(t) for t in sorted(a.trials,key=lambda t:(t.mode.value,t.case_id)))
+    digest = sha256(json.dumps((workload,trials),default=_encode678,sort_keys=True,
+                              separators=(",",":")).encode("utf-8")).hexdigest()
+    return AblationReport848(quality844(a),latency845(a),resources846(a),paired847(a),digest)
