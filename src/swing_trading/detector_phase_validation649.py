@@ -287,3 +287,22 @@ def phase_geometry657(sequence: CrossZoneSequence630) -> dict[str,object]:
                 counts[phase]+=1
     return {"requested_slots":len(requested)*len(sequence.private_frames),"unavailable_slots":unavailable,
             "geometry_counts":counts,"phase_promotion_allowed":False,"decision":"NO_TRADE"}
+
+
+def _conversion_report658(inventory: PhaseInventory651, warning: SyntheticPhase649) -> dict[str,object]:
+    s=conversion_stats655(inventory,warning)
+    rate=None if s.rate is None else (s.rate.numerator,s.rate.denominator)
+    return {"converted":s.converted,"invalidated":s.invalidated,"expired":s.expired,"censored":s.censored,
+            "unresolved":s.unresolved,"no_warning":s.no_warning,"rate":rate,
+            "latency_microseconds":tuple((t.days*86400+t.seconds)*1_000_000+t.microseconds
+                for t in warning_latencies656(inventory,warning))}
+
+
+def phase_report658(inventory: PhaseInventory651) -> dict[str,object]:
+    encode=cast(Callable[[object],object],_typed)
+    digest=sha256(json.dumps(encode(inventory),ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    return {"schema":"mst.private.synthetic_detector_phase.v1","input_sha256":digest,
+            "candidate":_conversion_report658(inventory,SyntheticPhase649.CANDIDATE),
+            "early":_conversion_report658(inventory,SyntheticPhase649.EARLY),
+            "source_released":False,"validation_qualified":False,"oos_qualified":False,
+            "production_qualified":False,"publication_allowed":False,"decision":"NO_TRADE"}
