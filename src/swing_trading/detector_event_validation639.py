@@ -98,3 +98,35 @@ class SyntheticLabel640:
     def mature(self, protocol: LabelProtocol640, as_of: datetime) -> bool:
         require_utc(as_of)
         return max(self.known_utc,self.target_utc+timedelta(seconds=protocol.horizon_seconds))<=as_of
+
+
+@dataclass(frozen=True)
+class CoverageWindow641:
+    scope: EventScope639
+    symbol_day_id: str
+    start_utc: datetime
+    end_utc: datetime
+    detector_complete: bool
+    labels_complete: bool
+
+    def __post_init__(self) -> None:
+        require_utc(self.start_utc)
+        require_utc(self.end_utc)
+        if type(self.scope) is not EventScope639 or not self.symbol_day_id or self.end_utc<=self.start_utc:
+            raise ValueError("MST_641_EXACT_COVERAGE_WINDOW")
+        if type(self.detector_complete) is not bool or type(self.labels_complete) is not bool:
+            raise ValueError("MST_641_EXPLICIT_COVERAGE_FLAGS")
+
+    def covers(self, start: datetime, end: datetime) -> bool:
+        return self.detector_complete and self.labels_complete and self.start_utc<=start<=end<=self.end_utc
+
+
+def coverage641(scope: EventScope639, windows: tuple[CoverageWindow641,...]) -> tuple[CoverageWindow641,...]:
+    if type(windows) is not tuple or any(type(w) is not CoverageWindow641 or w.scope!=scope for w in windows):
+        raise ValueError("MST_641_EXACT_COVERAGE_SCOPE")
+    ordered=tuple(sorted(windows,key=lambda w:w.start_utc))
+    if len({w.symbol_day_id for w in ordered})!=len(ordered):
+        raise ValueError("MST_641_DUPLICATE_SYMBOL_DAY")
+    if any(a.end_utc>b.start_utc for a,b in zip(ordered,ordered[1:])):
+        raise ValueError("MST_641_OVERLAPPING_WINDOWS")
+    return ordered
