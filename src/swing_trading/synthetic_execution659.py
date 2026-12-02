@@ -73,3 +73,44 @@ class OrderIntent660:
             raise ValueError("MST_660_CAUSAL_ORDER_CLOCK")
         if type(self.shares) is not int or self.shares <= 0 or not _positive(self.limit):
             raise ValueError("MST_660_EXPLICIT_SIZE_LIMIT")
+
+@dataclass(frozen=True)
+class VenueTerms661:
+    venue: str
+    revision: str
+    known_utc: datetime
+    effective_from: datetime
+    effective_until: datetime
+    lot: int
+    tick: Decimal
+    lower: Decimal
+    upper: Decimal
+    buy_fee: Decimal
+    sell_fee: Decimal
+    sell_tax: Decimal
+    slippage_per_share: Decimal
+
+    def __post_init__(self) -> None:
+        for t in (self.known_utc, self.effective_from, self.effective_until):
+            require_utc(t)
+        if self.venue not in ("HOSE", "HNX", "UPCOM") or not _identifier(self.revision):
+            raise ValueError("MST_661_EXACT_RULE_SCOPE")
+        if not self.effective_from < self.effective_until:
+            raise ValueError("MST_661_DATED_TERMS")
+        if type(self.lot) is not int or self.lot <= 0:
+            raise ValueError("MST_661_EXPLICIT_LOT")
+        if not all(_positive(x) for x in (self.tick, self.lower, self.upper)) or self.lower > self.upper:
+            raise ValueError("MST_661_TICK_BAND")
+        if not all(_nonnegative(x) and x < 1 for x in (self.buy_fee, self.sell_fee, self.sell_tax)):
+            raise ValueError("MST_661_EXPLICIT_RATES")
+        if not _nonnegative(self.slippage_per_share):
+            raise ValueError("MST_661_EXPLICIT_SLIPPAGE")
+
+    def permits(self, order: OrderIntent660, at: datetime) -> bool:
+        require_utc(at)
+        return (self.venue == order.venue and self.known_utc <= at
+                and self.effective_from <= at < self.effective_until
+                and order.shares % self.lot == 0 and self.price_valid(order.limit))
+
+    def price_valid(self, price: Decimal) -> bool:
+        return _positive(price) and self.lower <= price <= self.upper and price % self.tick == 0
