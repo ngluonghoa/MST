@@ -67,3 +67,33 @@ def validate_sell_inventory770(plan: ConcurrentSellPlan769) -> None:
         observations.update(ids)
         instruments.add(key)
 
+
+@dataclass(frozen=True)
+class ConcurrentReceipts771:
+    plan: ConcurrentSellPlan769
+    observed_through: datetime
+    receipts: tuple[CashReceipt684,...]
+
+    def __post_init__(self) -> None:
+        require_utc(self.observed_through)
+        validate_sell_inventory770(self.plan)
+        if self.observed_through < self.plan.cutoff:
+            raise ValueError("MST_771_CAUSAL_SETTLEMENT_HORIZON")
+        if type(self.receipts) is not tuple or len(self.receipts)>4096:
+            raise ValueError("MST_771_BOUNDED_RECEIPTS")
+        _receipts771(self)
+
+
+def _receipts771(evidence: ConcurrentReceipts771) -> None:
+    expected = {s.proof.fill.observation_id:s for r in evidence.plan.results for s in r.records}
+    for r in evidence.receipts:
+        if type(r) is not CashReceipt684:
+            raise ValueError("MST_771_TYPED_RECEIPT")
+        r.terms.__post_init__()
+        r.__post_init__()
+        sale = r.terms.sale
+        if expected.pop(sale.proof.fill.observation_id,None)!=sale:
+            raise ValueError("MST_771_UNIQUE_EXACT_NEW_SALE_RECEIPT")
+        if r.known_utc>evidence.observed_through:
+            raise ValueError("MST_771_FUTURE_RECEIPT")
+
