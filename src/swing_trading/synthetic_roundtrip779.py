@@ -154,3 +154,22 @@ def drawdown785(evidence: RoundTripMarks781) -> TransitionDrawdown785:
         if loss>maximum:
             maximum,start,end = loss,peak_i,i
     return TransitionDrawdown785(high,maximum,start,end)
+
+@dataclass(frozen=True)
+class PhaseEquity786:
+    initial: Fraction
+    buy_cutoff: Fraction
+    liquidation_final: Fraction
+    buy_change: Fraction
+    liquidation_change: Fraction
+
+
+def phase_equity786(evidence: RoundTripMarks781) -> PhaseEquity786:
+    rows = equity_rows783(evidence)
+    i = len(evidence.trip.buy.states)
+    a,b = rows[i],rows[i+1]
+    if (a.transition.at,a.settled_cash,a.reserved_cash,a.receivables,a.marked_holdings,a.total_risk)!=(
+            b.transition.at,b.settled_cash,b.reserved_cash,b.receivables,b.marked_holdings,b.total_risk):
+        raise ValueError("MST_786_FREEZE_EQUITY_CONTINUITY")
+    initial,buy,final = rows[0].equity,a.equity,rows[-1].equity
+    return PhaseEquity786(initial,buy,final,buy-initial,final-buy)
