@@ -37,6 +37,7 @@ class VariantRow589:
     private_request: BaselinePreviewRequest375|None = None
     private_inputs599: BaselineResolvedInputs|None = None
     private_target599: RFRef599|None = None
+    private_request627: BaselinePreviewRequest375|None = None
 
 
 @dataclass(frozen=True)
@@ -103,7 +104,7 @@ def _lane589(inputs: BaselineResolvedInputs, lane: tuple[BaselinePreviewRequest3
             raise ValueError("MST_589_VARIANT_DRIFT")
         else:
             out.append(VariantRow589(key,row,"EVALUATED_UNVERIFIED",request,inputs,
-                                     target599(key.zone_id,request.plan)))
+                                     target599(key.zone_id,request.plan),request))
     return tuple(out)
 
 

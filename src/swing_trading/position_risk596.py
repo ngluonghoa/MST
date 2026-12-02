@@ -214,8 +214,10 @@ def _portfolio_proof598(e: VariantEvidence590) -> B8PortfolioResult429|None:
 
 
 def _portfolio_terms598(e: VariantEvidence590) -> B8PortfolioPlan429|None:
-    req=e.private_variant.private_request
-    if req is None:
+    row=e.private_variant
+    req=row.private_request
+    if (req is None or req!=row.private_request627
+            or (req.zone_id,req.strategy,req.variant_id)!=(row.key.zone_id,row.key.strategy,row.key.variant_id)):
         return None
     value: object=req.plan
     for _ in range(16):
@@ -238,6 +240,13 @@ def _exposure598(e: VariantEvidence590,p: AggregateBudget598) -> tuple[Decimal,D
     cash,risk=proof.cash_required,proof.added_risk
     if cash is None or risk is None or not _decimal596(cash) or not _decimal596(risk):
         return None
+    with localcontext() as ctx:
+        ctx.prec=50
+        total=terms.reserved_risk+risk
+        if (proof.state!="COMPUTED_UNCALIBRATED" or proof.total_risk!=total
+                or cash>terms.available_cash or risk>terms.equity*terms.candidate_trade_risk_fraction
+                or total>terms.equity*terms.candidate_total_risk_fraction):
+            return None
     return cash,risk
 
 
@@ -249,6 +258,10 @@ def aggregate_risk598(inputs: BaselineResolvedInputs,evidence: tuple[VariantEvid
     age=inputs.as_of_utc-budget.known_at_utc
     if age<timedelta(0) or age>timedelta(seconds=budget.max_age_seconds):
         return AggregateRisk598("BLOCKED","BUDGET_CLOCK_OR_FRESHNESS")
+    if any(e.complete and e.private_variant.key.strategy is budget.strategy
+           and e.private_variant.key.zone_id.startswith("B")
+           and e.private_variant.private_inputs599!=inputs for e in evidence):
+        return AggregateRisk598("BLOCKED","AGGREGATE_EVIDENCE_SNAPSHOT_MISMATCH")
     ideas=group_origins592(inputs,evidence)
     selections=select_candidates594(inputs,evidence)
     groups=_components598(ideas,selections,budget.strategy)
