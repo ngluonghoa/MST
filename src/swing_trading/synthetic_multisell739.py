@@ -215,3 +215,35 @@ def multi_sell746(inventory: ReleaseInventory740, terminal: Terminal666 | None =
     records,state,liquidation = resolve_sell745(inventory,terminal)
     return SellResult746(inventory,terminal,records,state,liquidation)
 
+
+@dataclass(frozen=True)
+class SellReport747:
+    filled_shares: int
+    remaining_shares: int
+    state: Lifecycle666
+    net_proceeds: Fraction
+    cost_basis: Fraction
+    net_pnl: Fraction
+    released_risk: Fraction
+    pending_cash_increase: Fraction
+    available_cash: Fraction
+    digest: str
+    scope: str = "SYNTHETIC_ISOLATED_SELL_DECLARED_SESSION_INVENTORY"
+    validated_backtest: bool = False
+    decision: str = "NO_TRADE"
+
+
+def sell_report747(result: SellResult746) -> SellReport747:
+    if type(result) is not SellResult746:
+        raise ValueError("MST_747_EXACT_RESULT")
+    result.__post_init__()
+    initial = result.inventory.schedule.initial
+    proceeds = sum((s.proceeds for s in result.records),Fraction(0))
+    cost = sum((s.cost_basis for s in result.records),Fraction(0))
+    risk = sum((s.risk_released for s in result.records),Fraction(0))
+    pending = result.liquidation.pending_proceeds-initial.pending_proceeds
+    encoded = json.dumps(asdict(result),default=_encode678,sort_keys=True,separators=(",",":"))
+    return SellReport747(result.order_state.filled,result.order_state.remaining,result.order_state.state,
+                         proceeds,cost,proceeds-cost,risk,pending,result.liquidation.available_cash,
+                         sha256(encoded.encode("utf-8")).hexdigest())
+
