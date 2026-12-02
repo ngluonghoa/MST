@@ -4,13 +4,12 @@ from datetime import datetime
 from fractions import Fraction
 from hashlib import sha256
 import json
-from math import sqrt
 from random import Random
 from .replay import require_utc
 from .synthetic_execution659 import OrderIntent660, SimulatedFill665, Terminal666, Lifecycle666, OrderState666, reconcile_order666, _identifier
 from .synthetic_portfolio669 import _encode678
-from .synthetic_portfolio_metrics699 import MetricScope699, closed_lots701, outcome_distribution702, outcome_quality703, holding_duration704, turnover705, nominal_wilson708, FillRates707
-from .synthetic_portfolio_actions689 import EquityPoint697, drawdown_report698
+from .synthetic_portfolio_metrics699 import MetricScope699, closed_lots701, outcome_distribution702, outcome_quality703, holding_duration704, turnover705, nominal_wilson708, FillRates707, OutcomeQuality703, OutcomeDistribution702, HoldingDuration704, Turnover705
+from .synthetic_portfolio_actions689 import EquityPoint697, drawdown_report698, DrawdownReport698
 from .vn_backtest_execution_fixture import VNAction
 
 
@@ -274,3 +273,32 @@ def uncertainty717(scope: ReconciledBook713, policy: BootstrapPolicy716) -> Unce
                           nominal_wilson708(lifecycle.rates.any_fill_orders,lifecycle.rates.tracked_orders,assume_iid=policy.assume_iid),
                           policy)
 
+
+@dataclass(frozen=True)
+class ExperimentReport718:
+    lifecycle: LifecycleMetrics714
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+    duration: HoldingDuration704
+    turnover: Turnover705
+    uncertainty: Uncertainty717
+    post_liquidation_drawdown: DrawdownReport698
+    digest: str
+    scope: str = "SYNTHETIC_FROZEN_LIQUIDATION_AND_POST_LIQUIDATION_MARKS"
+    validated_backtest: bool = False
+    decision: str = "NO_TRADE"
+
+
+def experiment_report718(book: ReconciledBook713, policy: BootstrapPolicy716,
+                         points: tuple[EquityPoint697, ...]) -> ExperimentReport718:
+    lifecycle = lifecycle_metrics714(book)
+    scope = book.book.submissions.scope
+    drawdown = drawdown_report698(points)
+    if any(p.state.actions.base != scope.state for p in points):
+        raise ValueError("MST_718_EXACT_FROZEN_EQUITY_SCOPE")
+    uncertainty = uncertainty717(book,policy)
+    evidence = {"book":asdict(book),"policy":asdict(policy),"points":[asdict(p) for p in points]}
+    encoded = json.dumps(evidence,default=_encode678,sort_keys=True,separators=(",",":"))
+    return ExperimentReport718(lifecycle,outcome_distribution702(scope),outcome_quality703(scope),
+                               holding_duration704(scope),turnover705(scope),uncertainty,drawdown,
+                               sha256(encoded.encode("utf-8")).hexdigest())
