@@ -46,3 +46,38 @@ class ListingEvent830:
         require_utc(self.known_at)
         if not _id829(self.symbol) or not _id829(self.revision_id):
             raise ValueError("MST_830_EXACT_REVISION_AND_SYMBOL")
+
+@dataclass(frozen=True)
+class Universe831:
+    instruments: tuple[Instrument829,...]
+    events: tuple[ListingEvent830,...]
+    inventory_id: str
+
+    def __post_init__(self) -> None:
+        if not _id829(self.inventory_id):
+            raise ValueError("MST_831_EXACT_INVENTORY_ID")
+        if type(self.instruments) is not tuple or not 1<=len(self.instruments)<=8192:
+            raise ValueError("MST_831_BOUNDED_INSTRUMENT_INVENTORY")
+        if any(type(i) is not Instrument829 for i in self.instruments):
+            raise ValueError("MST_831_EXACT_INSTRUMENTS")
+        if len(set(self.instruments))!=len(self.instruments):
+            raise ValueError("MST_831_UNIQUE_INSTRUMENTS")
+        _events831(self)
+
+
+def _events831(universe: Universe831) -> None:
+    if type(universe.events) is not tuple or len(universe.events)>131072:
+        raise ValueError("MST_831_BOUNDED_EVENT_INVENTORY")
+    instruments = set(universe.instruments)
+    revisions: set[tuple[Instrument829,str]] = set()
+    clocks: set[tuple[Instrument829,datetime,datetime]] = set()
+    for e in universe.events:
+        if type(e) is not ListingEvent830 or e.instrument not in instruments:
+            raise ValueError("MST_831_EVENT_OUTSIDE_INVENTORY")
+        e.__post_init__()
+        revision = e.instrument,e.revision_id
+        clock = e.instrument,e.effective_at,e.known_at
+        if revision in revisions or clock in clocks:
+            raise ValueError("MST_831_AMBIGUOUS_REVISION")
+        revisions.add(revision)
+        clocks.add(clock)
