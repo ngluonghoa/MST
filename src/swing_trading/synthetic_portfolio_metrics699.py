@@ -188,3 +188,54 @@ def turnover705(scope: MetricScope699) -> Turnover705:
     capital = state.base.config.initial_cash
     return Turnover705(buys,sells,capital,(buys+sells)/capital)
 
+
+def _tracked706(scope: MetricScope699) -> dict[str, str]:
+    state = scope.state
+    tracked = dict(zip(state.base.order_ids,state.base.alert_ids))
+    for sale in state.sales:
+        o = sale.proof.order
+        tracked[o.order_id] = o.alert_id
+    return tracked
+
+
+def _known706(scope: MetricScope699) -> tuple[OrderIntent660, ...]:
+    state = scope.state
+    return (tuple(l.proof.order for l in state.base.lots)
+            + tuple(r.risk.order for r in state.base.reservations)
+            + tuple(s.proof.order for s in state.sales))
+
+
+@dataclass(frozen=True)
+class TrackedOrders706:
+    scope: MetricScope699
+    orders: tuple[OrderIntent660, ...]
+    inventory_revision: str
+
+    def __post_init__(self) -> None:
+        if type(self.scope) is not MetricScope699 or not _identifier(self.inventory_revision):
+            raise ValueError("MST_706_EXACT_TRACKED_SCOPE")
+        if type(self.orders) is not tuple or len(self.orders) > 8192:
+            raise ValueError("MST_706_BOUNDED_ORDER_INVENTORY")
+        mapping = _orders706(self)
+        if {k:o.alert_id for k,o in mapping.items()} != _tracked706(self.scope):
+            raise ValueError("MST_706_MISSING_OR_ORPHAN_TRACKED_ORDER")
+        if any(mapping[o.order_id] != o for o in _known706(self.scope)):
+            raise ValueError("MST_706_CONFLICTING_ORDER_EVIDENCE")
+
+
+def _orders706(inventory: TrackedOrders706) -> dict[str, OrderIntent660]:
+    mapping: dict[str,OrderIntent660] = {}
+    config = inventory.scope.state.base.config
+    for o in inventory.orders:
+        if type(o) is not OrderIntent660:
+            raise ValueError("MST_706_TYPED_ORDER")
+        o.__post_init__()
+        if o.order_id in mapping or o.plan.strategy is not config.strategy:
+            raise ValueError("MST_706_DUPLICATE_OR_STRATEGY_SCOPE")
+        if not config.frozen_utc <= o.submitted_utc <= inventory.scope.cutoff:
+            raise ValueError("MST_706_CAUSAL_TRACKED_ORDER")
+        if o.order_id in inventory.scope.state.base.order_ids and o.action is not VNAction.BUY:
+            raise ValueError("MST_706_TRACKED_BUY_SIDE")
+        mapping[o.order_id] = o
+    return mapping
+
