@@ -215,3 +215,26 @@ def exposure767(result: ConcurrentResult765) -> Exposure767:
                        max(_instrument_count767(s) for s in states),
                        max(initial-s.available_cash for s in states))
 
+
+@dataclass(frozen=True)
+class ConcurrentReport768:
+    orders: tuple[ConcurrentOrder766,...]
+    exposure: Exposure767
+    settled_cash: Fraction
+    cash_reserved: Fraction
+    available_cash: Fraction
+    position_risk: Fraction
+    digest: str
+    scope: str = "SYNTHETIC_SHARED_BUY_BUDGET_DISTINCT_MATCHING_INVENTORIES"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def concurrent_report768(result: ConcurrentResult765) -> ConcurrentReport768:
+    orders = reconcile_orders766(result)
+    exposure = exposure767(result)
+    final = result.final
+    encoded = json.dumps(asdict(result),default=_encode678,sort_keys=True,separators=(",",":"))
+    return ConcurrentReport768(orders,exposure,final.cash,final.cash_reserved,
+                               final.available_cash,final.total_risk,
+                               sha256(encoded.encode("utf-8")).hexdigest())
