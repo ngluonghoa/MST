@@ -60,3 +60,18 @@ class RoundTripMarks781:
                 raise ValueError("MST_781_EXACT_MARK_ORDINAL")
             points.append(equity_at726(state,obs))
         return tuple(points)
+
+from .synthetic_portfolio_actions689 import Mark695
+
+
+def mark_revisions782(evidence: RoundTripMarks781) -> tuple[Mark695, ...]:
+    if type(evidence) is not RoundTripMarks781:
+        raise ValueError("MST_782_EXACT_MARK_HISTORY")
+    evidence.__post_init__()
+    revisions: dict[tuple[str,str,str],Mark695] = {}
+    for obs in evidence.observations:
+        for mark in obs.marks:
+            key = mark.instrument_id,mark.venue,mark.revision
+            if revisions.setdefault(key,mark)!=mark:
+                raise ValueError("MST_782_MARK_REVISION_REWRITE")
+    return tuple(revisions[k] for k in sorted(revisions))
