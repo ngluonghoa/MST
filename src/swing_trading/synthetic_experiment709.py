@@ -162,3 +162,34 @@ class ReconciledBook713:
             if h.order.action is VNAction.BUY:
                 _check_buy713(self.book,h)
 
+
+@dataclass(frozen=True)
+class LifecycleMetrics714:
+    open_orders: int
+    partial_orders: int
+    filled_orders: int
+    cancelled_orders: int
+    rejected_orders: int
+    expired_orders: int
+    rates: FillRates707
+
+
+def lifecycle_metrics714(scope: ReconciledBook713) -> LifecycleMetrics714:
+    if type(scope) is not ReconciledBook713:
+        raise ValueError("MST_714_EXACT_RECONCILED_BOOK")
+    scope.__post_init__()
+    histories = scope.book.histories
+    states = tuple(h.result for h in histories)
+    counts = {s:sum(r.state is s for r in states) for s in Lifecycle666}
+    full = sum(r.remaining == 0 for r in states)
+    partial = sum(r.filled > 0 and r.remaining > 0 for r in states)
+    executed = sum(r.filled for r in states)
+    requested = sum(h.order.shares for h in histories)
+    n = len(states)
+    rates = FillRates707(n,full+partial,full,partial,n-full-partial,requested,executed,
+                        Fraction(full+partial,n) if n else None,Fraction(full,n) if n else None,
+                        Fraction(executed,requested) if requested else None)
+    return LifecycleMetrics714(counts[Lifecycle666.OPEN],counts[Lifecycle666.PARTIAL],
+                               counts[Lifecycle666.FILLED],counts[Lifecycle666.CANCELLED],
+                               counts[Lifecycle666.REJECTED],counts[Lifecycle666.EXPIRED],rates)
+
