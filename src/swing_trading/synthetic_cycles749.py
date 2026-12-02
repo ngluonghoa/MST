@@ -237,3 +237,27 @@ class ChainCurve757:
             drawdown = max(drawdown,(peak-v)/peak)
         return drawdown
 
+
+@dataclass(frozen=True)
+class ChainReport758:
+    cycles: int
+    cash: ChainCash753
+    outcomes: ChainOutcomes754
+    turnover: ChainTurnover755
+    fills: ChainFill756
+    max_drawdown: Fraction
+    digest: str
+    scope: str = "SEQUENTIAL_SETTLED_SYNTHETIC_CYCLES_TRANSITION_MARKS"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def chain_report758(curve: ChainCurve757) -> ChainReport758:
+    if type(curve) is not ChainCurve757:
+        raise ValueError("MST_758_EXACT_CURVE")
+    curve.__post_init__()
+    chain = curve.chain
+    encoded = json.dumps(asdict(curve),default=_encode678,sort_keys=True,separators=(",",":"))
+    return ChainReport758(len(chain.cycles),chain_cash753(chain),chain_outcomes754(chain),
+                          chain_turnover755(chain),chain_fill756(chain),curve.max_drawdown,
+                          sha256(encoded.encode("utf-8")).hexdigest())
