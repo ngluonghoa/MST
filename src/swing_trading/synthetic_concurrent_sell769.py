@@ -152,3 +152,36 @@ def concurrent_sell774(evidence: ConcurrentReceipts771) -> ConcurrentSellResult7
     states = replay_sell773(evidence)
     return ConcurrentSellResult774(evidence,states,replace(states[-1],as_of=evidence.observed_through))
 
+
+@dataclass(frozen=True)
+class SellOrder775:
+    order_id: str
+    requested: int
+    filled: int
+    remaining: int
+    lifecycle: Lifecycle666
+    proceeds: Fraction
+    settled: Fraction
+    pending: Fraction
+
+
+def _sell_order775(result: ConcurrentSellResult774,isolated: SellResult746) -> SellOrder775:
+    order = isolated.inventory.schedule.order
+    actual = tuple(s for s in result.final.sales if s.proof.order.order_id==order.order_id)
+    if actual!=isolated.records:
+        raise ValueError("MST_775_EXACT_REPLAYED_SALE_RECORDS")
+    proceeds = sum((s.proceeds for s in actual),Fraction(0))
+    settled = sum((r.proceeds for r in result.final.receipts
+                   if r.terms.sale.proof.order.order_id==order.order_id),Fraction(0))
+    state = isolated.order_state
+    return SellOrder775(order.order_id,order.shares,state.filled,state.remaining,
+                         state.state,proceeds,settled,proceeds-settled)
+
+
+def sell_orders775(result: ConcurrentSellResult774) -> tuple[SellOrder775,...]:
+    if type(result) is not ConcurrentSellResult774:
+        raise ValueError("MST_775_EXACT_RESULT")
+    result.__post_init__()
+    rows = tuple(_sell_order775(result,r) for r in result.evidence.plan.results)
+    return tuple(sorted(rows,key=lambda row:row.order_id))
+
