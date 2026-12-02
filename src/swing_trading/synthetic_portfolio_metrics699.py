@@ -239,3 +239,45 @@ def _orders706(inventory: TrackedOrders706) -> dict[str, OrderIntent660]:
         mapping[o.order_id] = o
     return mapping
 
+
+@dataclass(frozen=True)
+class FillRates707:
+    tracked_orders: int
+    any_fill_orders: int
+    fully_filled_orders: int
+    partial_orders: int
+    zero_fill_orders: int
+    requested_shares: int
+    executed_shares: int
+    any_fill_rate: Fraction | None
+    full_fill_rate: Fraction | None
+    share_fill_rate: Fraction | None
+
+
+def _fills707(scope: MetricScope699) -> tuple[SimulatedFill665, ...]:
+    return (tuple(l.proof.fill for l in scope.state.base.lots)
+            + tuple(s.proof.fill for s in scope.state.sales))
+
+
+def fill_rates707(inventory: TrackedOrders706) -> FillRates707:
+    if type(inventory) is not TrackedOrders706:
+        raise ValueError("MST_707_EXACT_TRACKED_INVENTORY")
+    inventory.__post_init__()
+    quantities: dict[str,int] = {}
+    for f in _fills707(inventory.scope):
+        quantities[f.order_id] = quantities.get(f.order_id,0) + f.shares
+    count = len(inventory.orders)
+    full = partial = requested = executed = 0
+    for order in inventory.orders:
+        filled = quantities.get(order.order_id,0)
+        if filled > order.shares:
+            raise ValueError("MST_707_ORDER_OVERFILL")
+        full += int(filled == order.shares)
+        partial += int(0 < filled < order.shares)
+        requested += order.shares
+        executed += filled
+    return FillRates707(count,full+partial,full,partial,count-full-partial,
+                        requested,executed,Fraction(full+partial,count) if count else None,
+                        Fraction(full,count) if count else None,
+                        Fraction(executed,requested) if requested else None)
+
