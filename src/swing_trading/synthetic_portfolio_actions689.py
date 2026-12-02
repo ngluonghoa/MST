@@ -35,3 +35,43 @@ class Action689:
         if type(value) is not Fraction or value <= 0:
             raise ValueError("MST_689_POSITIVE_EXACT_ACTION_VALUE")
 
+
+@dataclass(frozen=True)
+class Holding690:
+    lot_id: str
+    instrument_id: str
+    venue: str
+    shares: int
+    cost_basis: Fraction
+    unit_multiplier: Fraction
+
+    def __post_init__(self) -> None:
+        if not all(_identifier(x) for x in (self.lot_id, self.instrument_id)):
+            raise ValueError("MST_690_LOT_IDENTITY")
+        if self.venue not in {"HOSE", "HNX", "UPCOM"} or type(self.shares) is not int or self.shares <= 0:
+            raise ValueError("MST_690_LOT_SCOPE_QUANTITY")
+        if type(self.cost_basis) is not Fraction or self.cost_basis < 0:
+            raise ValueError("MST_690_EXACT_COST")
+        if type(self.unit_multiplier) is not Fraction or self.unit_multiplier <= 0:
+            raise ValueError("MST_690_EXACT_UNITS")
+
+
+def remaining_holdings690(base: PortfolioLiquidation685) -> tuple[Holding690, ...]:
+    if type(base) is not PortfolioLiquidation685:
+        raise ValueError("MST_690_EXACT_LIQUIDATION")
+    base.__post_init__()
+    consumed: dict[str, int] = {}
+    for sale in base.sales:
+        for allocation in sale.allocations:
+            key = allocation.acquisition_id
+            consumed[key] = consumed.get(key, 0) + allocation.shares
+    holdings = []
+    for lot in base.base.lots:
+        fill = lot.proof.fill
+        left = fill.shares - consumed.get(fill.observation_id, 0)
+        if left:
+            holdings.append(Holding690(fill.observation_id, fill.instrument_id, fill.venue,
+                                       left, lot.acquisition_cost * Fraction(left, fill.shares),
+                                       Fraction(lot.risk.unit_multiplier)))
+    return tuple(holdings)
+
