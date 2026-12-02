@@ -118,3 +118,25 @@ def candidates731(schedule: BuySchedule730) -> tuple[Liquidity663, ...]:
     schedule.__post_init__()
     return tuple(q for _,q in _candidates731(schedule))
 
+
+@dataclass(frozen=True)
+class MatchStep732:
+    order: OrderIntent660
+    evidence: SessionEvidence729
+    observation: Liquidity663
+    remaining: int
+    fill: SimulatedFill665
+
+    def __post_init__(self) -> None:
+        if type(self.order) is not OrderIntent660 or self.order.action is not VNAction.BUY:
+            raise ValueError("MST_732_BUY_MATCH_ONLY")
+        if type(self.evidence) is not SessionEvidence729 or type(self.observation) is not Liquidity663:
+            raise ValueError("MST_732_EXACT_OBSERVATION_EVIDENCE")
+        if self.observation not in self.evidence.observations or self.observation.known_utc != self.observation.event_utc:
+            raise ValueError("MST_732_CAUSAL_OBSERVATION_MEMBERSHIP")
+        q, e = self.observation, self.evidence
+        actual = simulate_fill665(self.order,e.terms,e.session,(q,),q.event_utc,
+                                  remaining=self.remaining,complete_inventory=True)
+        if type(self.fill) is not SimulatedFill665 or actual != self.fill:
+            raise ValueError("MST_732_EXACT_RECOMPUTED_FILL")
+
