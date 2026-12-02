@@ -78,3 +78,42 @@ class Footprint811:
     @property
     def exposure_end(self) -> datetime:
         return max(self.label_end,self.label_known_at,self.holding_end)
+
+class Disposition812(str, Enum):
+    ELIGIBLE = "ELIGIBLE"
+    PURGED = "PURGED"
+    EMBARGO = "EMBARGO"
+    OUTSIDE = "OUTSIDE"
+    NOT_KNOWN = "NOT_KNOWN"
+    HOLDOUT_SEALED = "HOLDOUT_SEALED"
+
+
+@dataclass(frozen=True)
+class Assignment812:
+    sample_id: str
+    fold: Fold809 | None
+    disposition: Disposition812
+
+
+def _inside812(sample: Footprint811, window: Window809, as_of: datetime) -> Disposition812:
+    if window.fold is Fold809.HOLDOUT:
+        return Disposition812.HOLDOUT_SEALED
+    if sample.exposure_end >= window.stop:
+        return Disposition812.PURGED
+    if sample.exposure_end > as_of:
+        return Disposition812.NOT_KNOWN
+    return Disposition812.ELIGIBLE
+
+
+def assignment812(plan: TemporalPlan810, sample: Footprint811, as_of: datetime) -> Assignment812:
+    require_utc(as_of)
+    if type(plan) is not TemporalPlan810 or type(sample) is not Footprint811:
+        raise ValueError("MST_812_EXACT_PLAN_AND_FOOTPRINT")
+    plan.__post_init__()
+    sample.__post_init__()
+    for window in plan.windows:
+        if window.contains(sample.decision_at):
+            return Assignment812(sample.sample_id,window.fold,_inside812(sample,window,as_of))
+    reason = (Disposition812.EMBARGO if plan.development.start <= sample.decision_at < plan.holdout.stop
+              else Disposition812.OUTSIDE)
+    return Assignment812(sample.sample_id,None,reason)
