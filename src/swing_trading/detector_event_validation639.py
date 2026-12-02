@@ -130,3 +130,53 @@ def coverage641(scope: EventScope639, windows: tuple[CoverageWindow641,...]) -> 
     if any(a.end_utc>b.start_utc for a,b in zip(ordered,ordered[1:])):
         raise ValueError("MST_641_OVERLAPPING_WINDOWS")
     return ordered
+
+
+@dataclass(frozen=True)
+class EventCohort642:
+    scope: EventScope639
+    protocol: LabelProtocol640
+    as_of: datetime
+    events: tuple[DetectorEvent639,...]
+    labels: tuple[SyntheticLabel640,...]
+    coverage: tuple[CoverageWindow641,...]
+    scorable_events: tuple[int,...]
+    scorable_labels: tuple[int,...]
+
+
+def _covered642(windows: tuple[CoverageWindow641,...], start: datetime, end: datetime) -> bool:
+    return any(w.covers(start,end) for w in windows)
+
+
+def cohort642(scope: EventScope639, protocol: LabelProtocol640, as_of: datetime, *,
+              events: tuple[DetectorEvent639,...], labels: tuple[SyntheticLabel640,...],
+              windows: tuple[CoverageWindow641,...]) -> EventCohort642:
+    require_utc(as_of)
+    if type(protocol) is not LabelProtocol640 or protocol.frozen_utc>as_of:
+        raise ValueError("MST_642_FROZEN_PROTOCOL")
+    if type(events) is not tuple or type(labels) is not tuple:
+        raise ValueError("MST_642_IMMUTABLE_INVENTORY")
+    if any(type(e) is not DetectorEvent639 or e.scope!=scope for e in events):
+        raise ValueError("MST_642_EVENT_SCOPE")
+    if any(type(l) is not SyntheticLabel640 or l.scope!=scope for l in labels):
+        raise ValueError("MST_642_LABEL_SCOPE")
+    if len({(e.private_witness.event_id,e.private_witness.private_bar.market_bar_key) for e in events})!=len(events):
+        raise ValueError("MST_642_DUPLICATE_LOGICAL_EVENT")
+    if len({l.label_id for l in labels})!=len(labels):
+        raise ValueError("MST_642_DUPLICATE_LABEL")
+    if any(e.observed_utc<protocol.frozen_utc or e.observed_utc>as_of for e in events):
+        raise ValueError("MST_642_EVENT_OUTSIDE_FROZEN_WINDOW")
+    if any(l.target_utc<protocol.frozen_utc for l in labels):
+        raise ValueError("MST_642_LABEL_BEFORE_FREEZE")
+    if len({(e.code_sha,e.profile_sha) for e in events})>1:
+        raise ValueError("MST_642_MIXED_PROFILE")
+    covered=coverage641(scope,windows)
+    if any(w.end_utc>as_of or w.start_utc<protocol.frozen_utc for w in covered):
+        raise ValueError("MST_642_COVERAGE_OUTSIDE_FROZEN_WINDOW")
+    early=timedelta(seconds=protocol.early_seconds)
+    late=timedelta(seconds=protocol.late_seconds)
+    horizon=timedelta(seconds=protocol.horizon_seconds)
+    ei=tuple(i for i,e in enumerate(events) if _covered642(covered,e.observed_utc-late,e.observed_utc+early+horizon))
+    li=tuple(i for i,l in enumerate(labels) if l.mature(protocol,as_of)
+             and _covered642(covered,l.target_utc-early,l.target_utc+max(late,horizon)))
+    return EventCohort642(scope,protocol,as_of,events,labels,covered,ei,li)
