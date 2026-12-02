@@ -244,3 +244,8 @@ class Exposure646:
 def exposure646(cohort: EventCohort642) -> Exposure646:
     count=sum(w.detector_complete and w.labels_complete for w in cohort.coverage)
     return Exposure646(len(cohort.coverage),count,_ratio645(counts644(cohort).false_alerts,count))
+
+
+def lead_times647(cohort: EventCohort642) -> tuple[timedelta,...]:
+    return tuple(cohort.labels[j].target_utc-cohort.events[i].observed_utc
+                 for i,j in match643(cohort).pairs)
