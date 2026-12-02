@@ -81,3 +81,11 @@ def _releases740(inventory: ReleaseInventory740) -> None:
     if any(r.lot.proof.fill.observation_id in prior and prior[r.lot.proof.fill.observation_id] != r for r in inventory.releases):
         raise ValueError("MST_740_CONFLICTING_RELEASE_REVISION")
 
+
+def sell_candidates741(inventory: ReleaseInventory740) -> tuple[Liquidity663, ...]:
+    if type(inventory) is not ReleaseInventory740:
+        raise ValueError("MST_741_EXACT_RELEASE_INVENTORY")
+    inventory.__post_init__()
+    s = inventory.schedule
+    return tuple(q for _,q in _candidates731(s.order,s.sessions))
+
