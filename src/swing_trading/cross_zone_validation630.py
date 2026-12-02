@@ -28,6 +28,17 @@ class CrossZoneSequence630:
     def action_eligible(self) -> bool:
         return False
 
+    def safe_summary(self) -> dict[str,object]:
+        previews=tuple(f.private_preview for f in self.private_frames if f.private_preview is not None)
+        evidence=tuple(e for p in previews for e in p.private_evidence)
+        return {"schema":"mst.private.cross_zone_validation.v1", "frames":len(self.private_frames),
+                "evaluated_frames":len(previews), "blocked_frames":len(self.private_frames)-len(previews),
+                "complete_candidates":sum(e.complete for e in evidence),
+                "unrequested_variants":sum(e.reason=="NOT_REQUESTED" for e in evidence),
+                "incomplete_requested_variants":sum(not e.complete and e.reason!="NOT_REQUESTED" for e in evidence),
+                "source_released":False,"oos_qualified":False,"validation_qualified":False,
+                "production_qualified":False,"publication_allowed":False,"decision":"NO_TRADE"}
+
 
 def replay_cross_zone630(plan: ValidationPlan461, *, instrument_id: str, exchange: str,
                          m5_armed: bool, market_bar_keys: tuple[MarketBarKey,...],
