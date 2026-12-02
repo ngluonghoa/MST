@@ -39,3 +39,28 @@ class ClosedCycle749:
     def settled_cash(self) -> Fraction:
         return self.final.available_cash
 
+
+def validate_funding750(previous: ClosedCycle749, config: PortfolioConfig671) -> None:
+    if type(previous) is not ClosedCycle749 or type(config) is not PortfolioConfig671:
+        raise ValueError("MST_750_TYPED_CAPITAL_ROLLOVER")
+    previous.__post_init__()
+    config.__post_init__()
+    old = previous.timeline.config
+    if (config.account_id,config.strategy,config.currency_policy,config.unit_multiplier) != (
+            old.account_id,old.strategy,old.currency_policy,old.unit_multiplier):
+        raise ValueError("MST_750_EXACT_ACCOUNT_POLICY")
+    if config.frozen_utc < previous.final.as_of or config.initial_cash != previous.settled_cash:
+        raise ValueError("MST_750_SETTLED_CAUSAL_FUNDING")
+
+
+def next_config750(previous: ClosedCycle749, at: datetime, *, risk_limit: Fraction,
+                   max_instruments: int) -> PortfolioConfig671:
+    require_utc(at)
+    if type(previous) is not ClosedCycle749:
+        raise ValueError("MST_750_EXACT_PREVIOUS_CYCLE")
+    old = previous.timeline.config
+    config = PortfolioConfig671(old.account_id,old.strategy,old.currency_policy,old.unit_multiplier,
+                                at,previous.settled_cash,risk_limit,max_instruments)
+    validate_funding750(previous,config)
+    return config
+
