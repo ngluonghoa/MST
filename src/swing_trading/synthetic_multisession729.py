@@ -96,3 +96,25 @@ def _schedule730(schedule: BuySchedule730) -> None:
         seen.update(ids)
         previous = s
 
+
+def _candidates731(schedule: BuySchedule730) -> tuple[tuple[SessionEvidence729,Liquidity663], ...]:
+    result = []
+    for e in schedule.sessions:
+        for q in e.observations:
+            if not _eligible664(schedule.order,e.terms,e.session,q,e.observed_through):
+                continue
+            if q.known_utc != q.event_utc:
+                raise ValueError("MST_731_DELAYED_EXECUTABLE_OBSERVATION")
+            result.append((e,q))
+    result.sort(key=lambda item:item[1].event_utc)
+    if any(a[1].event_utc == b[1].event_utc for a,b in zip(result,result[1:])):
+        raise ValueError("MST_731_AMBIGUOUS_EXECUTABLE_TIMESTAMP")
+    return tuple(result)
+
+
+def candidates731(schedule: BuySchedule730) -> tuple[Liquidity663, ...]:
+    if type(schedule) is not BuySchedule730:
+        raise ValueError("MST_731_EXACT_SCHEDULE")
+    schedule.__post_init__()
+    return tuple(q for _,q in _candidates731(schedule))
+
