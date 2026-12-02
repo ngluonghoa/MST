@@ -166,3 +166,40 @@ class Liquidity663:
             raise ValueError("MST_663_SESSION_INDEX")
         if type(self.available_shares) is not int or self.available_shares < 0:
             raise ValueError("MST_663_EXPLICIT_LIQUIDITY")
+
+def _eligible664(order: OrderIntent660, terms: VenueTerms661, session: SessionWindow662,
+                 quote: Liquidity663, cutoff: datetime) -> bool:
+    if (quote.instrument_id, quote.venue, quote.action) != (order.instrument_id, order.venue, order.action):
+        return False
+    if not order.submitted_utc <= quote.event_utc < order.expires_utc or quote.known_utc > cutoff:
+        return False
+    if quote.session_index != session.session_index or not session.permits(quote.venue, quote.event_utc, cutoff):
+        return False
+    if not terms.permits(order, quote.event_utc) or not terms.price_valid(quote.price):
+        return False
+    if quote.available_shares < terms.lot:
+        return False
+    if order.action is VNAction.BUY:
+        return quote.price <= order.limit
+    return quote.price >= order.limit
+
+
+def next_liquidity664(order: OrderIntent660, terms: VenueTerms661, session: SessionWindow662,
+                      quotes: tuple[Liquidity663, ...], cutoff: datetime, *,
+                      complete_inventory: bool) -> Liquidity663 | None:
+    require_utc(cutoff)
+    if type(complete_inventory) is not bool or type(quotes) is not tuple or len(quotes) > 4096:
+        raise ValueError("MST_664_BOUNDED_EXPLICIT_INVENTORY")
+    if any(type(q) is not Liquidity663 for q in quotes):
+        raise ValueError("MST_664_EXACT_OBSERVATIONS")
+    if len({q.observation_id for q in quotes}) != len(quotes):
+        raise ValueError("MST_664_DUPLICATE_OBSERVATION")
+    if not complete_inventory:
+        return None
+    eligible = sorted((q for q in quotes if _eligible664(order, terms, session, q, cutoff)),
+                      key=lambda q: q.event_utc)
+    if not eligible:
+        return None
+    if len(eligible) > 1 and eligible[0].event_utc == eligible[1].event_utc:
+        return None
+    return eligible[0]
