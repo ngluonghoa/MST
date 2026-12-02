@@ -69,20 +69,20 @@ class BuySchedule730:
             raise ValueError("MST_730_DECLARED_COMPLETE_FIXTURE")
         if type(self.sessions) is not tuple or len(self.sessions) > 4096:
             raise ValueError("MST_730_BOUNDED_SESSIONS")
-        _schedule730(self)
+        _schedule730(self.order,self.cutoff,self.calendar_revision,self.sessions)
 
 
-def _schedule730(schedule: BuySchedule730) -> None:
-    order = schedule.order
-    horizon = min(schedule.cutoff,order.expires_utc)
+def _schedule730(order: OrderIntent660, cutoff: datetime, calendar_revision: str,
+                 sessions: tuple[SessionEvidence729, ...]) -> None:
+    horizon = min(cutoff,order.expires_utc)
     previous: SessionWindow662 | None = None
     seen: set[str] = set()
-    for e in schedule.sessions:
+    for e in sessions:
         if type(e) is not SessionEvidence729:
             raise ValueError("MST_730_TYPED_SESSION_EVIDENCE")
         e.__post_init__()
         s = e.session
-        if (s.venue,s.calendar_revision) != (order.venue,schedule.calendar_revision):
+        if (s.venue,s.calendar_revision) != (order.venue,calendar_revision):
             raise ValueError("MST_730_EXACT_CALENDAR_SCOPE")
         if not s.opened_utc <= horizon or s.closed_utc <= order.submitted_utc:
             raise ValueError("MST_730_SESSION_OUTSIDE_ORDER_HORIZON")
@@ -97,11 +97,11 @@ def _schedule730(schedule: BuySchedule730) -> None:
         previous = s
 
 
-def _candidates731(schedule: BuySchedule730) -> tuple[tuple[SessionEvidence729,Liquidity663], ...]:
+def _candidates731(order: OrderIntent660, sessions: tuple[SessionEvidence729, ...]) -> tuple[tuple[SessionEvidence729,Liquidity663], ...]:
     result = []
-    for e in schedule.sessions:
+    for e in sessions:
         for q in e.observations:
-            if not _eligible664(schedule.order,e.terms,e.session,q,e.observed_through):
+            if not _eligible664(order,e.terms,e.session,q,e.observed_through):
                 continue
             if q.known_utc != q.event_utc:
                 raise ValueError("MST_731_DELAYED_EXECUTABLE_OBSERVATION")
@@ -116,7 +116,7 @@ def candidates731(schedule: BuySchedule730) -> tuple[Liquidity663, ...]:
     if type(schedule) is not BuySchedule730:
         raise ValueError("MST_731_EXACT_SCHEDULE")
     schedule.__post_init__()
-    return tuple(q for _,q in _candidates731(schedule))
+    return tuple(q for _,q in _candidates731(schedule.order,schedule.sessions))
 
 
 @dataclass(frozen=True)
@@ -151,7 +151,7 @@ def replay_steps733(schedule: BuySchedule730, *, before: datetime | None = None)
             raise ValueError("MST_733_EXPLICIT_STOP_CLOCK")
     remaining = schedule.order.shares
     steps = []
-    for e,q in _candidates731(schedule):
+    for e,q in _candidates731(schedule.order,schedule.sessions):
         if not remaining or (before is not None and q.event_utc >= before):
             break
         fill = simulate_fill665(schedule.order,e.terms,e.session,(q,),q.event_utc,
