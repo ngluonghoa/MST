@@ -133,3 +133,22 @@ def replay_sell773(evidence: ConcurrentReceipts771) -> tuple[PortfolioLiquidatio
         states.append(state)
     return tuple(states)
 
+
+@dataclass(frozen=True)
+class ConcurrentSellResult774:
+    evidence: ConcurrentReceipts771
+    states: tuple[PortfolioLiquidation685,...]
+    final: PortfolioLiquidation685
+
+    def __post_init__(self) -> None:
+        expected = replay_sell773(self.evidence)
+        if type(self.states) is not tuple or self.states!=expected:
+            raise ValueError("MST_774_EXACT_REPLAY_STATES")
+        if type(self.final) is not PortfolioLiquidation685 or self.final!=replace(expected[-1],as_of=self.evidence.observed_through):
+            raise ValueError("MST_774_EXACT_FINAL_LIQUIDATION")
+
+
+def concurrent_sell774(evidence: ConcurrentReceipts771) -> ConcurrentSellResult774:
+    states = replay_sell773(evidence)
+    return ConcurrentSellResult774(evidence,states,replace(states[-1],as_of=evidence.observed_through))
+
