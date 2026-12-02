@@ -31,3 +31,36 @@ class ConcurrentBuy759:
         if terminal is not None and terminal.event_utc != terminal.known_utc:
             raise ValueError("MST_759_DELAYED_TERMINAL_UNSUPPORTED")
 
+
+@dataclass(frozen=True)
+class ConcurrentPlan760:
+    config: PortfolioConfig671
+    cutoff: datetime
+    buys: tuple[ConcurrentBuy759,...]
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.config) is not PortfolioConfig671:
+            raise ValueError("MST_760_EXACT_CONFIG")
+        self.config.__post_init__()
+        if self.cutoff < self.config.frozen_utc:
+            raise ValueError("MST_760_CAUSAL_CUTOFF")
+        if type(self.buys) is not tuple or len(self.buys) > 256:
+            raise ValueError("MST_760_BOUNDED_BUY_INVENTORY")
+        for b in self.buys:
+            _scope760(self,b)
+
+
+def _scope760(plan: ConcurrentPlan760, buy: ConcurrentBuy759) -> None:
+    if type(buy) is not ConcurrentBuy759:
+        raise ValueError("MST_760_TYPED_BUY")
+    buy.__post_init__()
+    config,risk = plan.config,buy.risk
+    if (risk.order.plan.strategy,risk.currency_policy,risk.unit_multiplier) != (
+            config.strategy,config.currency_policy,config.unit_multiplier):
+        raise ValueError("MST_760_EXACT_UNITS_STRATEGY")
+    if not config.frozen_utc <= risk.order.plan.frozen_utc <= risk.order.submitted_utc:
+        raise ValueError("MST_760_CAUSAL_ORDER")
+    if buy.result.schedule.cutoff != plan.cutoff:
+        raise ValueError("MST_760_COMMON_CUTOFF")
+
