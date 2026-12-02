@@ -196,3 +196,113 @@ class CashReceipt684:
     @property
     def proceeds(self) -> Fraction:
         return self.terms.sale.proceeds
+
+
+def _inventory685(base: PortfolioState674, record: SaleRecord682,
+                  consumed: dict[str, int]) -> None:
+    order = record.proof.order
+    relevant = {x.proof.fill.observation_id: x for x in base.lots
+                if (x.proof.fill.instrument_id, x.proof.fill.venue, x.proof.fill.strategy) ==
+                (order.instrument_id, order.venue, order.plan.strategy)}
+    if set(relevant) != {r.lot.proof.fill.observation_id for r in record.releases}:
+        raise ValueError("MST_685_COMPLETE_ACQUIRED_LOT_SCOPE")
+    for release in record.releases:
+        key = release.lot.proof.fill.observation_id
+        if relevant[key] != release.lot:
+            raise ValueError("MST_685_EXACT_ACQUISITION_PROVENANCE")
+    for snapshot in record.proof.inventory:
+        key = snapshot.acquisition.observation_id
+        if snapshot.consumed_shares != consumed.get(key, 0):
+            raise ValueError("MST_685_EXACT_PRIOR_CONSUMPTION")
+    for allocation in record.allocations:
+        key = allocation.acquisition_id
+        consumed[key] = consumed.get(key, 0) + allocation.shares
+        if consumed[key] > relevant[key].proof.fill.shares:
+            raise ValueError("MST_685_NO_OVERSELL")
+
+
+def _sales685(state: "PortfolioLiquidation685") -> None:
+    consumed: dict[str, int] = {}
+    orders: dict[str, OrderIntent660] = {}
+    filled: dict[str, int] = {}
+    alerts: dict[str, str] = {}
+    release_revisions: dict[str, ShareRelease679] = {}
+    seen = {x.proof.fill.observation_id for x in state.base.lots}
+    previous = state.base.as_of
+    for sale in state.sales:
+        p = sale.proof
+        order = p.order
+        if p.fill.event_utc < previous or p.cutoff > state.as_of:
+            raise ValueError("MST_685_CAUSAL_SALE_SEQUENCE")
+        if order.plan.strategy is not state.base.config.strategy or order.order_id in state.base.order_ids or order.alert_id in state.base.alert_ids:
+            raise ValueError("MST_685_SEPARATE_SALE_ORDER_SCOPE")
+        if alerts.setdefault(order.alert_id, order.order_id) != order.order_id or orders.setdefault(order.order_id, order) != order:
+            raise ValueError("MST_685_CONFLICTING_SALE_ORDER")
+        if p.remaining != order.shares - filled.get(order.order_id, 0) or p.fill.observation_id in seen:
+            raise ValueError("MST_685_REUSED_LIQUIDITY_OR_ORDER_OVERFILL")
+        for release in sale.releases:
+            key = release.lot.proof.fill.observation_id
+            if release_revisions.setdefault(key, release) != release:
+                raise ValueError("MST_685_CONFLICTING_RELEASE_EVIDENCE")
+        _inventory685(state.base, sale, consumed)
+        filled[order.order_id] = filled.get(order.order_id, 0) + p.fill.shares
+        seen.add(p.fill.observation_id)
+        previous = p.cutoff
+
+
+def _receipts685(state: "PortfolioLiquidation685") -> None:
+    sales = {s.proof.fill.observation_id: s for s in state.sales}
+    seen: set[str] = set()
+    previous = state.base.as_of
+    for receipt in state.receipts:
+        key = receipt.terms.sale.proof.fill.observation_id
+        if key in seen or sales.get(key) != receipt.terms.sale:
+            raise ValueError("MST_685_DUPLICATE_OR_ORPHAN_CASH_RECEIPT")
+        if not previous <= receipt.known_utc <= state.as_of:
+            raise ValueError("MST_685_CAUSAL_CASH_RECEIPT_SEQUENCE")
+        seen.add(key)
+        previous = receipt.known_utc
+
+
+@dataclass(frozen=True)
+class PortfolioLiquidation685:
+    base: PortfolioState674
+    as_of: datetime
+    sales: tuple[SaleRecord682, ...] = ()
+    receipts: tuple[CashReceipt684, ...] = ()
+
+    def __post_init__(self) -> None:
+        require_utc(self.as_of)
+        if type(self.base) is not PortfolioState674 or self.as_of < self.base.as_of:
+            raise ValueError("MST_685_EXACT_FROZEN_BUY_STATE")
+        if type(self.sales) is not tuple or len(self.sales) > 4096 or any(type(s) is not SaleRecord682 for s in self.sales):
+            raise ValueError("MST_685_TYPED_SALE_INVENTORY")
+        if type(self.receipts) is not tuple or len(self.receipts) > 4096 or any(type(r) is not CashReceipt684 for r in self.receipts):
+            raise ValueError("MST_685_TYPED_RECEIPT_INVENTORY")
+        self.base.__post_init__()
+        _sales685(self)
+        _receipts685(self)
+
+    @property
+    def settled_proceeds(self) -> Fraction:
+        return sum((r.proceeds for r in self.receipts), Fraction(0))
+
+    @property
+    def pending_proceeds(self) -> Fraction:
+        return sum((s.proceeds for s in self.sales), Fraction(0)) - self.settled_proceeds
+
+    @property
+    def available_cash(self) -> Fraction:
+        return self.base.available_cash + self.settled_proceeds
+
+    @property
+    def total_risk(self) -> Fraction:
+        return self.base.total_risk - sum((s.risk_released for s in self.sales), Fraction(0))
+
+    @property
+    def held_shares(self) -> int:
+        return sum(x.proof.fill.shares for x in self.base.lots) - sum(s.proof.fill.shares for s in self.sales)
+
+
+def initial_liquidation685(base: PortfolioState674) -> PortfolioLiquidation685:
+    return PortfolioLiquidation685(base, base.as_of)
