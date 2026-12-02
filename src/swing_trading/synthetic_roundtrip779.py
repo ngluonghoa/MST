@@ -193,3 +193,31 @@ def equity_metrics787(evidence: RoundTripMarks781) -> EquityMetrics787:
     return EquityMetrics787(change,change/phase.initial,min(r.available_cash for r in rows),
                             max(r.receivables for r in rows),max(r.reserved_cash for r in rows),
                             max(r.total_risk for r in rows))
+
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from .synthetic_portfolio669 import _encode678
+from .synthetic_concurrent_sell769 import RoundTripReport778,round_trip_report778
+
+
+@dataclass(frozen=True)
+class MarkedRoundTrip788:
+    execution: RoundTripReport778
+    phases: PhaseEquity786
+    drawdown: TransitionDrawdown785
+    metrics: EquityMetrics787
+    rows: tuple[EquityRow783, ...]
+    settlements: tuple[SettlementDelta784, ...]
+    digest: str
+    scope: str = "SYNTHETIC_CONCURRENT_TRANSITION_MARKS_ONLY"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def marked_round_trip788(evidence: RoundTripMarks781) -> MarkedRoundTrip788:
+    rows = equity_rows783(evidence)
+    encoded = json.dumps(asdict(evidence),default=_encode678,sort_keys=True,separators=(",",":"))
+    return MarkedRoundTrip788(round_trip_report778(evidence.trip),phase_equity786(evidence),
+                              drawdown785(evidence),equity_metrics787(evidence),rows,
+                              settlement_deltas784(evidence),sha256(encoded.encode("utf-8")).hexdigest())
