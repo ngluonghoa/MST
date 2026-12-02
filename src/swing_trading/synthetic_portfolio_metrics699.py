@@ -147,3 +147,23 @@ def outcome_quality703(scope: MetricScope699) -> OutcomeQuality703:
     mean_r = sum((l.net_r for l in lots),Fraction(0))/len(lots) if lots else None
     return OutcomeQuality703(len(lots),mean_r,gains,losses,gains/losses if losses else None)
 
+
+@dataclass(frozen=True)
+class HoldingDuration704:
+    realized_shares: int
+    remaining_shares: int
+    weighted_mean_seconds: Fraction | None
+    min_seconds: Fraction | None
+    max_seconds: Fraction | None
+
+
+def holding_duration704(scope: MetricScope699) -> HoldingDuration704:
+    outcomes = allocation_outcomes700(scope)
+    quantity = sum(a.allocation.shares for a in outcomes)
+    if not quantity:
+        return HoldingDuration704(0,scope.remaining_shares,None,None,None)
+    weighted = sum((a.holding_seconds*a.allocation.shares for a in outcomes),Fraction(0))
+    return HoldingDuration704(quantity,scope.remaining_shares,weighted/quantity,
+                              min(a.holding_seconds for a in outcomes),
+                              max(a.holding_seconds for a in outcomes))
+
