@@ -108,3 +108,25 @@ def closed_lots701(scope: MetricScope699) -> tuple[ClosedLot701, ...]:
             closed.append(ClosedLot701(lot,matched))
     return tuple(closed)
 
+
+@dataclass(frozen=True)
+class OutcomeDistribution702:
+    wins: int
+    losses: int
+    flats: int
+
+    @property
+    def count(self) -> int:
+        return self.wins + self.losses + self.flats
+
+    @property
+    def win_rate(self) -> Fraction | None:
+        return Fraction(self.wins,self.count) if self.count else None
+
+
+def outcome_distribution702(scope: MetricScope699) -> OutcomeDistribution702:
+    values = tuple(l.net_pnl for l in closed_lots701(scope))
+    return OutcomeDistribution702(sum(v > 0 for v in values),
+                                  sum(v < 0 for v in values),
+                                  sum(v == 0 for v in values))
+
