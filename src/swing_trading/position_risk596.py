@@ -240,6 +240,13 @@ def _exposure598(e: VariantEvidence590,p: AggregateBudget598) -> tuple[Decimal,D
     cash,risk=proof.cash_required,proof.added_risk
     if cash is None or risk is None or not _decimal596(cash) or not _decimal596(risk):
         return None
+    with localcontext() as ctx:
+        ctx.prec=50
+        total=terms.reserved_risk+risk
+        if (proof.state!="COMPUTED_UNCALIBRATED" or proof.total_risk!=total
+                or cash>terms.available_cash or risk>terms.equity*terms.candidate_trade_risk_fraction
+                or total>terms.equity*terms.candidate_total_risk_fraction):
+            return None
     return cash,risk
 
 

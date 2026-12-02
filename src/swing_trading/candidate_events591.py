@@ -13,7 +13,7 @@ from .b2_context516 import eligible516, rows516
 from .b4_transition538 import B4TransitionIngredient538
 from .b5_breakout549 import B5BreakoutIngredient549
 from .candidate_rf599 import TARGETS599, target599, resolve599
-from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _frame590, _route590, _complete590
+from .candidate_inventory589 import VariantEvidence590, VariantKey589, _assessments590, _route590, _complete590
 from .contracts import Strategy
 from .market_data import Timeframe
 from .private_multitf_readiness import BaselineResolvedInputs
@@ -209,20 +209,7 @@ def inspect_origin591(inputs: BaselineResolvedInputs, evidence: VariantEvidence5
         return _bearish_transition609(inputs,evidence)
     if row.key.zone_id=="S7":
         return _bearish_breakdown610(inputs,evidence)
-    if row.key.zone_id not in ("B4","B5","S6") or "R0" not in evidence.completed_phases:
-        return None
-    a=_assessments590(row)
-    if not a or a[0][0].phase!="R0":
-        return None
-    route,proof=a[0]
-    fields=_origin_fields591(proof)
-    if fields is None:
-        return None
-    event,start,known,revision,kind=fields
-    if event is None or start is None or known is None:
-        return None
-    b=_resolve591(inputs,event,start,known,revision,_frame590(route))
-    return OriginWitness591(row.key,event,b,kind) if b is not None else None
+    return None
 
 
 @dataclass(frozen=True)
@@ -317,29 +304,7 @@ def inspect_trigger593(inputs: BaselineResolvedInputs,e: VariantEvidence590) -> 
         return None
     if row.key.zone_id in TARGETS599:
         return _extended_trigger599(inputs,e)
-    if row.key.zone_id not in ("B2","B4","B5","B8","S4","S6"):
-        return None
-    target=_trigger_plan593(req.plan)
-    if target is None:
-        return None
-    frame,index,event,revision,known=target
-    if e.rf_frame is not frame:
-        return None
-    rows=rows516(inputs,frame)
-    if type(index) is not int or not 0<=index<len(rows):
-        return None
-    b=eligible516(rows[index],inputs.as_of_utc)
-    if b is None or b.verified_at_utc is None:
-        return None
-    if event is None:
-        if len(b.source_event_ids)!=1:
-            return None
-        event=b.source_event_ids[0]
-    elif b.verified_at_utc!=known or b.observation_revision.source_revision_or_payload_digest!=revision:
-        return None
-    if b.source_event_ids.count(event)!=1:
-        return None
-    return TriggerWitness593(row.key,event,b)
+    return None
 
 
 @dataclass(frozen=True)

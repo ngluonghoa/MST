@@ -57,7 +57,7 @@ these require separate consumer, migration and rollback evidence.
 | b4_risk542 | domain_and_reference | 187 | 15 | 22 | 12 | KEEP | HIGH_FAN_IN |
 | b4_session544 | domain_and_reference | 139 | 9 | 22 | 4 | IMPROVE | DUPLICATE_AST |
 | b4_settlement545 | domain_and_reference | 53 | 5 | 10 | 4 | KEEP | none |
-| b4_strict548 | domain_and_reference | 193 | 11 | 17 | 3 | KEEP | none |
+| b4_strict548 | domain_and_reference | 193 | 11 | 17 | 4 | KEEP | none |
 | b4_transition538 | domain_and_reference | 188 | 13 | 20 | 4 | KEEP | none |
 | b5_breakout549 | domain_and_reference | 38 | 5 | 13 | 4 | KEEP | none |
 | b5_calibration_draft | domain_and_reference | 169 | 16 | 33 | 0 | KEEP | none |
@@ -73,7 +73,7 @@ these require separate consumer, migration and rollback evidence.
 | b5_risk555 | domain_and_reference | 157 | 17 | 24 | 5 | KEEP | none |
 | b5_session557 | domain_and_reference | 138 | 9 | 22 | 4 | IMPROVE | DUPLICATE_AST |
 | b5_settlement558 | domain_and_reference | 53 | 5 | 10 | 4 | KEEP | none |
-| b5_strict561 | domain_and_reference | 217 | 14 | 18 | 3 | KEEP | none |
+| b5_strict561 | domain_and_reference | 217 | 14 | 18 | 4 | KEEP | none |
 | b5_support552 | domain_and_reference | 117 | 10 | 17 | 3 | KEEP | none |
 | b5_temporal_split_audit | domain_and_reference | 235 | 35 | 91 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | b5_volume554 | domain_and_reference | 103 | 12 | 20 | 3 | KEEP | none |
@@ -116,8 +116,8 @@ these require separate consumer, migration and rollback evidence.
 | cache_fetch_planner | cache_and_persistence | 150 | 30 | 77 | 3 | IMPROVE | HIGH_BRANCH_SCORE |
 | cache_snapshot_bundle | cache_and_persistence | 359 | 24 | 61 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | cache_swap_preview | domain_and_reference | 133 | 16 | 47 | 0 | KEEP | none |
-| candidate_events591 | domain_and_reference | 385 | 17 | 32 | 1 | KEEP | none |
-| candidate_inventory589 | domain_and_reference | 216 | 19 | 26 | 2 | KEEP | none |
+| candidate_events591 | domain_and_reference | 437 | 25 | 30 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
+| candidate_inventory589 | domain_and_reference | 217 | 19 | 26 | 2 | KEEP | none |
 | candidate_rf599 | domain_and_reference | 258 | 8 | 13 | 2 | KEEP | none |
 | causal | domain_and_reference | 22 | 4 | 7 | 1 | KEEP | none |
 | causal_compression_approach403 | domain_and_reference | 110 | 10 | 19 | 2 | KEEP | none |
@@ -156,7 +156,7 @@ these require separate consumer, migration and rollback evidence.
 | native_minute_bar_source_plan | source_adapter_and_quality | 252 | 15 | 61 | 3 | KEEP | none |
 | partition_chunk_cache | cache_and_persistence | 483 | 26 | 49 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | phase_input_routing369 | domain_and_reference | 241 | 16 | 36 | 50 | KEEP | HIGH_FAN_IN |
-| position_risk596 | domain_and_reference | 309 | 16 | 27 | 0 | KEEP | none |
+| position_risk596 | domain_and_reference | 322 | 17 | 31 | 0 | KEEP | none |
 | private_cache_signal_ui_preview | domain_and_reference | 164 | 34 | 60 | 0 | IMPROVE | HIGH_BRANCH_SCORE |
 | private_cache_source_bridge | domain_and_reference | 357 | 27 | 64 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | private_multitf_readiness | domain_and_reference | 308 | 35 | 91 | 89 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE, HIGH_FAN_IN |
@@ -199,7 +199,7 @@ these require separate consumer, migration and rollback evidence.
 | s5_holdings477 | domain_and_reference | 142 | 10 | 18 | 3 | KEEP | none |
 | s5_transition473 | domain_and_reference | 445 | 15 | 15 | 6 | KEEP | none |
 | s6_breakout479 | domain_and_reference | 431 | 15 | 18 | 6 | IMPROVE | DUPLICATE_AST |
-| s6_holdings484 | domain_and_reference | 152 | 14 | 22 | 2 | KEEP | none |
+| s6_holdings484 | domain_and_reference | 152 | 14 | 22 | 3 | KEEP | none |
 | s6_rf_volume483 | domain_and_reference | 87 | 14 | 17 | 2 | KEEP | none |
 | s7_breakdown486 | domain_and_reference | 444 | 15 | 18 | 4 | IMPROVE | DUPLICATE_AST |
 | s7_holdings490 | domain_and_reference | 148 | 11 | 19 | 3 | KEEP | none |
