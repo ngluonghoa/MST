@@ -239,3 +239,91 @@ def simulate_fill665(order: OrderIntent660, terms: VenueTerms661, session: Sessi
     return SimulatedFill665(order.order_id, q.observation_id, order.instrument_id,
                             order.venue, order.plan.strategy, order.action, q.event_utc,
                             q.known_utc, q.session_index, quantity, q.price, terms.revision)
+
+class Lifecycle666(str, Enum):
+    OPEN = "OPEN"
+    PARTIAL = "PARTIAL"
+    FILLED = "FILLED"
+    CANCELLED = "CANCELLED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+
+
+@dataclass(frozen=True)
+class Terminal666:
+    order_id: str
+    state: Lifecycle666
+    event_utc: datetime
+    known_utc: datetime
+    reason: str
+
+    def __post_init__(self) -> None:
+        require_utc(self.event_utc)
+        require_utc(self.known_utc)
+        if not _identifier(self.order_id) or not _identifier(self.reason):
+            raise ValueError("MST_666_TERMINAL_ID_REASON")
+        if self.state not in (Lifecycle666.CANCELLED, Lifecycle666.REJECTED) or type(self.state) is not Lifecycle666:
+            raise ValueError("MST_666_EXPLICIT_TERMINAL_STATE")
+        if self.event_utc > self.known_utc:
+            raise ValueError("MST_666_TERMINAL_CLOCK")
+
+
+@dataclass(frozen=True)
+class OrderState666:
+    state: Lifecycle666
+    filled: int
+    remaining: int
+    decision: str = "NO_TRADE"
+
+
+def _fill_scope666(order: OrderIntent660, fill: SimulatedFill665, cutoff: datetime) -> None:
+    if type(fill) is not SimulatedFill665:
+        raise ValueError("MST_666_TYPED_FILL")
+    if (fill.order_id, fill.instrument_id, fill.venue, fill.strategy, fill.action) != (
+            order.order_id, order.instrument_id, order.venue, order.plan.strategy, order.action):
+        raise ValueError("MST_666_FILL_SCOPE")
+    if not order.submitted_utc <= fill.event_utc < order.expires_utc or not fill.event_utc <= fill.known_utc <= cutoff:
+        raise ValueError("MST_666_FILL_CLOCK")
+    if type(fill.shares) is not int or fill.shares <= 0 or not _identifier(fill.observation_id):
+        raise ValueError("MST_666_FILL_QUANTITY_ID")
+    if not _positive(fill.price) or not _identifier(fill.terms_revision):
+        raise ValueError("MST_666_FILL_PRICE_TERMS")
+
+
+def reconcile_order666(order: OrderIntent660, fills: tuple[SimulatedFill665, ...],
+                       cutoff: datetime, *, terminal: Terminal666 | None = None) -> OrderState666:
+    require_utc(cutoff)
+    if cutoff < order.submitted_utc or type(fills) is not tuple or len(fills) > 4096:
+        raise ValueError("MST_666_ORDER_NOT_VISIBLE_OR_INVENTORY")
+    for f in fills:
+        _fill_scope666(order, f, cutoff)
+    if len({f.observation_id for f in fills}) != len(fills):
+        raise ValueError("MST_666_REUSED_LIQUIDITY")
+    if any(a.event_utc >= b.event_utc for a, b in zip(fills, fills[1:])):
+        raise ValueError("MST_666_STRICT_FILL_ORDER")
+    quantity = sum(f.shares for f in fills)
+    if quantity > order.shares:
+        raise ValueError("MST_666_OVERFILL")
+    if terminal is not None:
+        return _terminal666(order, fills, cutoff, terminal, quantity)
+    state = Lifecycle666.OPEN
+    if quantity == order.shares:
+        state = Lifecycle666.FILLED
+    elif cutoff >= order.expires_utc:
+        state = Lifecycle666.EXPIRED
+    elif quantity:
+        state = Lifecycle666.PARTIAL
+    return OrderState666(state, quantity, order.shares - quantity)
+
+
+def _terminal666(order: OrderIntent660, fills: tuple[SimulatedFill665, ...], cutoff: datetime,
+                 terminal: Terminal666, quantity: int) -> OrderState666:
+    if type(terminal) is not Terminal666 or terminal.order_id != order.order_id:
+        raise ValueError("MST_666_TERMINAL_SCOPE")
+    if not order.submitted_utc <= terminal.event_utc < order.expires_utc or terminal.known_utc > cutoff:
+        raise ValueError("MST_666_TERMINAL_CAUSALITY")
+    if any(f.event_utc >= terminal.event_utc for f in fills) or quantity == order.shares:
+        raise ValueError("MST_666_TERMINAL_FILL_CONFLICT")
+    if terminal.state is Lifecycle666.REJECTED and quantity:
+        raise ValueError("MST_666_REJECTED_AFTER_FILL")
+    return OrderState666(terminal.state, quantity, order.shares - quantity)
