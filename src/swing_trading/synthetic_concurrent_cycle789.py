@@ -182,3 +182,29 @@ def realized796(chain: ConcurrentChain795) -> ChainRealized796:
                                 sum((l.net_r for l in lots),Fraction(0))/n if n else None,
                                 gains/losses if losses else None)
     return ChainRealized796(ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash),outcomes)
+
+from .synthetic_cycles749 import ChainFill756,ChainTurnover755
+from .synthetic_portfolio_metrics699 import turnover705
+
+
+@dataclass(frozen=True)
+class ChainExecution797:
+    fills: ChainFill756
+    turnover: ChainTurnover755
+
+
+def execution797(chain: ConcurrentChain795) -> ChainExecution797:
+    if type(chain) is not ConcurrentChain795:
+        raise ValueError("MST_797_EXACT_CHAIN")
+    chain.__post_init__()
+    books = tuple(reconciled791(c.evidence.trip) for c in chain.cycles)
+    rates = tuple(lifecycle_metrics714(b).rates for b in books)
+    n = sum(r.tracked_orders for r in rates)
+    any_fill,full = sum(r.any_fill_orders for r in rates),sum(r.fully_filled_orders for r in rates)
+    requested,executed = sum(r.requested_shares for r in rates),sum(r.executed_shares for r in rates)
+    fills = ChainFill756(n,any_fill,full,requested,executed,Fraction(any_fill,n) if n else None,
+                        Fraction(full,n) if n else None,Fraction(executed,requested) if requested else None)
+    values = tuple(turnover705(b.book.submissions.scope) for b in books)
+    buy = sum((v.gross_buy_notional for v in values),Fraction(0))
+    sell = sum((v.gross_sell_notional for v in values),Fraction(0))
+    return ChainExecution797(fills,ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash))
