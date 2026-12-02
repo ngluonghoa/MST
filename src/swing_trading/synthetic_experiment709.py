@@ -193,3 +193,29 @@ def lifecycle_metrics714(scope: ReconciledBook713) -> LifecycleMetrics714:
                                counts[Lifecycle666.FILLED],counts[Lifecycle666.CANCELLED],
                                counts[Lifecycle666.REJECTED],counts[Lifecycle666.EXPIRED],rates)
 
+
+@dataclass(frozen=True)
+class OutcomeMoments715:
+    count: int
+    mean: Fraction | None
+    sample_variance: Fraction | None
+    minimum: Fraction | None
+    maximum: Fraction | None
+
+
+def outcome_moments715(values: tuple[Fraction, ...]) -> OutcomeMoments715:
+    if type(values) is not tuple or len(values) > 4096:
+        raise ValueError("MST_715_BOUNDED_OUTCOME_SAMPLE")
+    if any(type(v) is not Fraction for v in values):
+        raise ValueError("MST_715_EXACT_OUTCOMES")
+    n = len(values)
+    if not n:
+        return OutcomeMoments715(0,None,None,None,None)
+    mean = sum(values,Fraction(0))/n
+    variance = sum(((v-mean)**2 for v in values),Fraction(0))/(n-1) if n>1 else None
+    return OutcomeMoments715(n,mean,variance,min(values),max(values))
+
+
+def closed_moments715(scope: MetricScope699) -> OutcomeMoments715:
+    return outcome_moments715(tuple(l.net_r for l in closed_lots701(scope)))
+
