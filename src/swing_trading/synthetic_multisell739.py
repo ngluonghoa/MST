@@ -108,3 +108,42 @@ def snapshots742(inventory: ReleaseInventory740, state: PortfolioLiquidation685,
     return tuple(r.snapshot(consumed.get(r.lot.proof.fill.observation_id,0),cutoff)
                  for r in inventory.releases)
 
+
+def _allocate743(releases: tuple[ShareRelease679,...], snapshots: tuple[SettlementLot668,...],
+                 session_index: int, quantity: int) -> tuple[SaleAllocation680,...]:
+    by_id = {s.acquisition.observation_id:s for s in snapshots}
+    ordered = sorted(releases,key=lambda r:(r.lot.proof.fill.event_utc,r.lot.proof.fill.observation_id))
+    allocations = []
+    remaining = quantity
+    for r in ordered:
+        snap = by_id[r.lot.proof.fill.observation_id]
+        if r.release_session > session_index:
+            continue
+        take = min(remaining,snap.acquisition.shares-snap.consumed_shares)
+        if take:
+            allocations.append(SaleAllocation680(r,take))
+            remaining -= take
+        if not remaining:
+            break
+    if remaining:
+        raise ValueError("MST_743_INSUFFICIENT_SETTLED_ALLOCATION")
+    return tuple(allocations)
+
+
+def sale_record743(inventory: ReleaseInventory740, state: PortfolioLiquidation685,
+                   evidence: SessionEvidence729, q: Liquidity663, remaining: int) -> SaleRecord682 | None:
+    if type(inventory) is not ReleaseInventory740:
+        raise ValueError("MST_743_EXACT_INVENTORY")
+    schedule = inventory.schedule
+    if (evidence,q) not in _candidates731(schedule.order,schedule.sessions):
+        raise ValueError("MST_743_EXACT_CAUSAL_CANDIDATE")
+    snapshots = snapshots742(inventory,state,q.event_utc)
+    fill = simulate_settled_sell668(schedule.order,evidence.terms,evidence.session,
+                                   snapshots,(q,),q.event_utc,remaining=remaining,complete_inventory=True)
+    if fill is None:
+        return None
+    proof = SaleProof681(schedule.order,evidence.terms,evidence.session,snapshots,(q,),
+                         q.event_utc,remaining,True,fill)
+    allocations = _allocate743(inventory.releases,snapshots,q.session_index,fill.shares)
+    return SaleRecord682(proof,allocations,inventory.releases)
+
