@@ -69,3 +69,18 @@ class PhaseObservation649:
     @property
     def first_actionable_utc(self) -> None:
         return None
+
+
+@dataclass(frozen=True)
+class PhaseInvalidation650:
+    setup: PhaseSetup649
+    event_id: str
+    observed_utc: datetime
+    private_bar: CanonicalCandleV12
+    reason: str
+    synthetic_only: bool=True
+
+    def __post_init__(self) -> None:
+        if self.synthetic_only is not True or not _identifier649(self.reason):
+            raise ValueError("MST_650_EXPLICIT_SYNTHETIC_INVALIDATION")
+        _evidence649(self.setup,self.event_id,self.observed_utc,self.private_bar)
