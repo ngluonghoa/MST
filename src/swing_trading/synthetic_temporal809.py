@@ -282,3 +282,49 @@ def _scoring817(selection: Selection817) -> None:
         raise ValueError("MST_817_COMPLETE_PREHOLDOUT_EVIDENCE")
     if type(selection.scoring_ids) is not tuple or selection.scoring_ids!=expected:
         raise ValueError("MST_817_EXACT_VALIDATION_SAMPLE_IDS")
+
+from dataclasses import asdict
+from hashlib import sha256
+import json
+
+
+@dataclass(frozen=True)
+class HoldoutReview818:
+    selection_digest: str
+    evidence_digest: str
+    eligible_ids: tuple[str,...]
+    purged_ids: tuple[str,...]
+    scope: str = "SYNTHETIC_HOLDOUT_FOOTPRINT_REVIEW_ONLY"
+    historical_backtest_run: bool = False
+    holdout_unsealed: bool = False
+    decision: str = "NO_TRADE"
+
+
+def _digest818(value: object) -> str:
+    payload = json.dumps(value,default=str,sort_keys=True,separators=(",",":"))
+    return sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _holdout818(selection: Selection817, samples: tuple[Footprint811,...]) -> tuple[Footprint811,...]:
+    inventory = _inventory813(samples)
+    used = {s.sample_id for s in selection.samples}
+    for s in inventory:
+        if s.sample_id in used or not selection.plan.holdout.contains(s.decision_at):
+            raise ValueError("MST_818_DISJOINT_HOLDOUT_INVENTORY")
+    return inventory
+
+
+def holdout_review818(selection: Selection817, samples: tuple[Footprint811,...],
+                       as_of: datetime) -> HoldoutReview818:
+    require_utc(as_of)
+    if type(selection) is not Selection817:
+        raise ValueError("MST_818_EXACT_FROZEN_SELECTION")
+    selection.__post_init__()
+    if as_of < selection.plan.holdout.stop:
+        raise ValueError("MST_818_HOLDOUT_WINDOW_NOT_CLOSED")
+    inventory = _holdout818(selection,samples)
+    eligible = tuple(s.sample_id for s in inventory if s.exposure_end < selection.plan.holdout.stop)
+    purged = tuple(s.sample_id for s in inventory if s.exposure_end >= selection.plan.holdout.stop)
+    digest = _digest818(asdict(selection))
+    evidence = _digest818((digest,tuple(asdict(s) for s in inventory),as_of))
+    return HoldoutReview818(digest,evidence,eligible,purged)
