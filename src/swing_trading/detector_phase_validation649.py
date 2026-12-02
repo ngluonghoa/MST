@@ -84,3 +84,58 @@ class PhaseInvalidation650:
         if self.synthetic_only is not True or not _identifier649(self.reason):
             raise ValueError("MST_650_EXPLICIT_SYNTHETIC_INVALIDATION")
         _evidence649(self.setup,self.event_id,self.observed_utc,self.private_bar)
+
+
+@dataclass(frozen=True)
+class PhasePlan651:
+    scope: EventScope639
+    code_sha: str
+    profile_sha: str
+    frozen_utc: datetime
+    as_of: datetime
+    horizon_seconds: int
+
+    def __post_init__(self) -> None:
+        require_utc(self.frozen_utc)
+        require_utc(self.as_of)
+        if type(self.scope) is not EventScope639 or self.frozen_utc>=self.as_of:
+            raise ValueError("MST_651_EXACT_PHASE_PLAN")
+        if not re.fullmatch("[a-f0-9]{40}",self.code_sha) or not re.fullmatch("[a-f0-9]{64}",self.profile_sha):
+            raise ValueError("MST_651_EXACT_PROFILE_DIGEST")
+        if type(self.horizon_seconds) is not int or not 1<=self.horizon_seconds<=31_536_000:
+            raise ValueError("MST_651_BOUNDED_HORIZON")
+
+
+PhaseRecord651=PhaseObservation649|PhaseInvalidation650
+
+
+@dataclass(frozen=True)
+class PhaseInventory651:
+    plan: PhasePlan651
+    records: tuple[PhaseRecord651,...]
+    coverage: tuple[CoverageWindow641,...]
+
+
+def _record_scope651(plan: PhasePlan651, records: tuple[PhaseRecord651,...]) -> None:
+    if type(records) is not tuple or len(records)>4096:
+        raise ValueError("MST_651_BOUNDED_INVENTORY")
+    if any(type(r) not in (PhaseObservation649,PhaseInvalidation650) for r in records):
+        raise ValueError("MST_651_EXACT_RECORD_TYPE")
+    if any(r.setup.scope!=plan.scope or not plan.frozen_utc<=r.observed_utc<=plan.as_of for r in records):
+        raise ValueError("MST_651_OUTSIDE_PHASE_SCOPE")
+    if len({r.event_id for r in records})!=len(records):
+        raise ValueError("MST_651_DUPLICATE_EVENT_ID")
+    if len({r.setup for r in records})!=len({r.setup.setup_id for r in records}):
+        raise ValueError("MST_651_SETUP_ID_COLLISION")
+
+
+def phase_inventory651(plan: PhasePlan651, records: tuple[PhaseRecord651,...], *,
+                       windows: tuple[CoverageWindow641,...]) -> PhaseInventory651:
+    if type(plan) is not PhasePlan651:
+        raise ValueError("MST_651_EXACT_PLAN")
+    _record_scope651(plan,records)
+    c=coverage641(plan.scope,windows)
+    if any(w.start_utc<plan.frozen_utc or w.end_utc>plan.as_of for w in c):
+        raise ValueError("MST_651_COVERAGE_OUTSIDE_PLAN")
+    ordered=tuple(sorted(records,key=lambda r:(r.setup.setup_id,r.observed_utc,r.event_id)))
+    return PhaseInventory651(plan,ordered,c)
