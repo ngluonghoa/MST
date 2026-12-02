@@ -246,3 +246,35 @@ class Mark695:
             raise ValueError("MST_695_EXPLICIT_FRESHNESS")
         return self.known_utc <= cutoff and cutoff-self.event_utc <= timedelta(seconds=max_age_seconds)
 
+
+def _mark_inventory696(state: ActionState693, marks: tuple[Mark695, ...], cutoff: datetime,
+                       max_age_seconds: int) -> dict[tuple[str, str], Mark695]:
+    require_utc(cutoff)
+    if type(state) is not ActionState693 or cutoff < state.as_of:
+        raise ValueError("MST_696_EXACT_STATE_CUTOFF")
+    if type(max_age_seconds) is not int or not 0 <= max_age_seconds <= 31622400:
+        raise ValueError("MST_696_EXPLICIT_FRESHNESS")
+    if type(marks) is not tuple or len(marks) > 4096:
+        raise ValueError("MST_696_BOUNDED_MARKS")
+    result: dict[tuple[str, str], Mark695] = {}
+    for m in marks:
+        if type(m) is not Mark695:
+            raise ValueError("MST_696_TYPED_MARK")
+        m.__post_init__()
+        key = m.instrument_id, m.venue
+        if key in result or not m.visible(cutoff, max_age_seconds):
+            raise ValueError("MST_696_DUPLICATE_OR_UNAVAILABLE_MARK")
+        if any((a.instrument_id, a.venue) == key and a.effective_utc > m.event_utc for a in state.actions):
+            raise ValueError("MST_696_PRE_ACTION_MARK")
+        result[key] = m
+    if set(result) != {(h.instrument_id, h.venue) for h in state.holdings}:
+        raise ValueError("MST_696_INCOMPLETE_OR_ORPHAN_MARK")
+    return result
+
+
+def marked_value696(state: ActionState693, marks: tuple[Mark695, ...], cutoff: datetime,
+                    max_age_seconds: int) -> Fraction:
+    mapping = _mark_inventory696(state, marks, cutoff, max_age_seconds)
+    return sum((h.shares * h.unit_multiplier * mapping[(h.instrument_id, h.venue)].price
+                for h in state.holdings), Fraction(0))
+
