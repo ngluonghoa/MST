@@ -68,3 +68,29 @@ def _instruments800(lots: tuple[LotMark799, ...]) -> tuple[InstrumentMark800, ..
 
 def instrument_marks800(evidence: RoundTripMarks781) -> tuple[tuple[InstrumentMark800, ...], ...]:
     return tuple(_instruments800(row) for row in lot_marks799(evidence))
+
+from .synthetic_roundtrip779 import EquityRow783
+
+
+@dataclass(frozen=True)
+class Allocation801:
+    ordinal: int
+    available: Fraction
+    reserved: Fraction
+    receivables: Fraction
+    instruments: tuple[tuple[str,str,Fraction], ...]
+
+
+def _allocation801(row: EquityRow783, marks: tuple[InstrumentMark800, ...]) -> Allocation801:
+    if row.equity<=0:
+        raise ValueError("MST_801_POSITIVE_OBSERVED_EQUITY")
+    weights = tuple((m.instrument_id,m.venue,m.value/row.equity) for m in marks)
+    available,reserved,receivables = (v/row.equity for v in
+                                      (row.available_cash,row.reserved_cash,row.receivables))
+    if available+reserved+receivables+sum((w for _,_,w in weights),Fraction(0))!=1:
+        raise ValueError("MST_801_EXACT_ALLOCATION_SUM")
+    return Allocation801(row.transition.ordinal,available,reserved,receivables,weights)
+
+
+def allocations801(evidence: RoundTripMarks781) -> tuple[Allocation801, ...]:
+    return tuple(_allocation801(r,m) for r,m in zip(equity_rows783(evidence),instrument_marks800(evidence)))
