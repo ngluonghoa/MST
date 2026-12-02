@@ -136,3 +136,27 @@ def chain_cash753(chain: CycleChain752) -> ChainCash753:
         raise ValueError("MST_753_CASH_CONSERVATION")
     return ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash)
 
+
+@dataclass(frozen=True)
+class ChainOutcomes754:
+    count: int
+    wins: int
+    losses: int
+    flats: int
+    expectancy_net_r: Fraction | None
+    profit_factor: Fraction | None
+
+
+def chain_outcomes754(chain: CycleChain752) -> ChainOutcomes754:
+    if type(chain) is not CycleChain752:
+        raise ValueError("MST_754_EXACT_CHAIN")
+    chain.__post_init__()
+    lots = tuple(l for c in chain.cycles for l in closed_lots701(c.book.book.submissions.scope))
+    gains = sum((l.net_pnl for l in lots if l.net_pnl>0),Fraction(0))
+    losses = sum((-l.net_pnl for l in lots if l.net_pnl<0),Fraction(0))
+    n = len(lots)
+    return ChainOutcomes754(n,sum(l.net_pnl>0 for l in lots),sum(l.net_pnl<0 for l in lots),
+                            sum(l.net_pnl==0 for l in lots),
+                            sum((l.net_r for l in lots),Fraction(0))/n if n else None,
+                            gains/losses if losses else None)
+
