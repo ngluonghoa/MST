@@ -140,3 +140,29 @@ class SessionWindow662:
         require_utc(cutoff)
         return (self.venue == venue and self.matching_allowed and self.known_utc <= event
                 and self.opened_utc <= event < self.closed_utc and event <= cutoff)
+
+@dataclass(frozen=True)
+class Liquidity663:
+    observation_id: str
+    instrument_id: str
+    venue: str
+    action: VNAction
+    event_utc: datetime
+    known_utc: datetime
+    session_index: int
+    price: Decimal
+    available_shares: int
+
+    def __post_init__(self) -> None:
+        require_utc(self.event_utc)
+        require_utc(self.known_utc)
+        if not _identifier(self.observation_id) or not _identifier(self.instrument_id):
+            raise ValueError("MST_663_EXPLICIT_OBSERVATION_ID")
+        if self.venue not in ("HOSE", "HNX", "UPCOM") or type(self.action) is not VNAction:
+            raise ValueError("MST_663_EXPLICIT_SCOPE")
+        if self.event_utc > self.known_utc or not _positive(self.price):
+            raise ValueError("MST_663_CAUSAL_PRICE")
+        if type(self.session_index) is not int or self.session_index < 0:
+            raise ValueError("MST_663_SESSION_INDEX")
+        if type(self.available_shares) is not int or self.available_shares < 0:
+            raise ValueError("MST_663_EXPLICIT_LIQUIDITY")
