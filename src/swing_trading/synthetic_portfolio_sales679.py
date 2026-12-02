@@ -174,3 +174,25 @@ class CashReleaseTerms683:
             raise ValueError("MST_683_EXPLICIT_CASH_RELEASE_SESSION")
         if self.known_utc < self.sale.proof.cutoff:
             raise ValueError("MST_683_CAUSAL_CASH_RELEASE_TERMS")
+
+
+@dataclass(frozen=True)
+class CashReceipt684:
+    terms: CashReleaseTerms683
+    session_index: int
+    event_utc: datetime
+    known_utc: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.event_utc)
+        require_utc(self.known_utc)
+        if type(self.terms) is not CashReleaseTerms683:
+            raise ValueError("MST_684_EXACT_CASH_TERMS")
+        if type(self.session_index) is not int or self.session_index < self.terms.release_session:
+            raise ValueError("MST_684_CASH_NOT_RELEASED")
+        if not self.terms.known_utc <= self.event_utc <= self.known_utc:
+            raise ValueError("MST_684_CAUSAL_CASH_RECEIPT")
+
+    @property
+    def proceeds(self) -> Fraction:
+        return self.terms.sale.proceeds
