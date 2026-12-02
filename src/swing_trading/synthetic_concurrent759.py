@@ -64,3 +64,30 @@ def _scope760(plan: ConcurrentPlan760, buy: ConcurrentBuy759) -> None:
     if buy.result.schedule.cutoff != plan.cutoff:
         raise ValueError("MST_760_COMMON_CUTOFF")
 
+
+def _overlap761(a: ConcurrentBuy759,b: ConcurrentBuy759) -> bool:
+    x,y = a.risk.order,b.risk.order
+    return ((x.instrument_id,x.venue)==(y.instrument_id,y.venue)
+            and max(x.submitted_utc,y.submitted_utc)<min(x.expires_utc,y.expires_utc))
+
+
+def validate_inventory761(plan: ConcurrentPlan760) -> None:
+    if type(plan) is not ConcurrentPlan760:
+        raise ValueError("MST_761_EXACT_PLAN")
+    plan.__post_init__()
+    orders: set[str] = set()
+    alerts: set[str] = set()
+    observations: set[str] = set()
+    for i,b in enumerate(plan.buys):
+        o = b.risk.order
+        if o.order_id in orders or o.alert_id in alerts:
+            raise ValueError("MST_761_REUSED_ORDER_ALERT")
+        if any(_overlap761(b,a) for a in plan.buys[:i]):
+            raise ValueError("MST_761_SHARED_INSTRUMENT_MATCHING_UNSUPPORTED")
+        orders.add(o.order_id)
+        alerts.add(o.alert_id)
+        ids = {q.observation_id for e in b.result.schedule.sessions for q in e.observations}
+        if observations & ids:
+            raise ValueError("MST_761_REUSED_LIQUIDITY_OBSERVATION")
+        observations.update(ids)
+
