@@ -64,3 +64,37 @@ def next_config750(previous: ClosedCycle749, at: datetime, *, risk_limit: Fracti
     validate_funding750(previous,config)
     return config
 
+
+@dataclass(frozen=True)
+class CycleIdentity751:
+    orders: frozenset[str]
+    alerts: frozenset[str]
+    fills: frozenset[str]
+
+
+def identity751(cycle: ClosedCycle749) -> CycleIdentity751:
+    if type(cycle) is not ClosedCycle749:
+        raise ValueError("MST_751_EXACT_CYCLE")
+    cycle.__post_init__()
+    book = cycle.book.book
+    orders = frozenset(o.order_id for o in book.submissions.orders)
+    alerts = frozenset(o.alert_id for o in book.submissions.orders)
+    fills = frozenset(f.observation_id for h in book.histories for f in h.fills)
+    return CycleIdentity751(orders,alerts,fills)
+
+
+def disjoint751(identities: tuple[CycleIdentity751,...]) -> None:
+    if type(identities) is not tuple or len(identities) > 4096:
+        raise ValueError("MST_751_BOUNDED_IDENTITIES")
+    orders: set[str] = set()
+    alerts: set[str] = set()
+    fills: set[str] = set()
+    for i in identities:
+        if type(i) is not CycleIdentity751:
+            raise ValueError("MST_751_TYPED_IDENTITY")
+        if orders & i.orders or alerts & i.alerts or fills & i.fills:
+            raise ValueError("MST_751_REUSED_GLOBAL_IDENTITY")
+        orders.update(i.orders)
+        alerts.update(i.alerts)
+        fills.update(i.fills)
+
