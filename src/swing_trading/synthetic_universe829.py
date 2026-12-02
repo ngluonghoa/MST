@@ -21,3 +21,28 @@ class Instrument829:
     def __post_init__(self) -> None:
         if not _id829(self.instrument_id) or not _id829(self.venue):
             raise ValueError("MST_829_EXACT_INSTRUMENT_IDENTITY")
+
+class Listing830(str, Enum):
+    LISTED = "LISTED"
+    SUSPENDED = "SUSPENDED"
+    DELISTED = "DELISTED"
+    NOT_LISTED = "NOT_LISTED"
+
+
+@dataclass(frozen=True)
+class ListingEvent830:
+    instrument: Instrument829
+    symbol: str
+    state: Listing830
+    effective_at: datetime
+    known_at: datetime
+    revision_id: str
+
+    def __post_init__(self) -> None:
+        if type(self.instrument) is not Instrument829 or type(self.state) is not Listing830:
+            raise ValueError("MST_830_EXACT_LISTING_EVENT")
+        self.instrument.__post_init__()
+        require_utc(self.effective_at)
+        require_utc(self.known_at)
+        if not _id829(self.symbol) or not _id829(self.revision_id):
+            raise ValueError("MST_830_EXACT_REVISION_AND_SYMBOL")
