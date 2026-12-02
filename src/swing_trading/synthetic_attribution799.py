@@ -228,3 +228,34 @@ def mark_lags807(evidence: RoundTripMarks781) -> tuple[MarkLag807,...]:
                             _seconds807(k.at-m.event_utc),_seconds807(m.known_utc-m.event_utc))
                  for k,obs in zip(keys,evidence.observations)
                  for m in sorted(obs.marks,key=lambda x:(x.instrument_id,x.venue)))
+
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from .synthetic_portfolio669 import _encode678
+from .synthetic_roundtrip779 import marked_round_trip788
+
+
+@dataclass(frozen=True)
+class AttributionReport808:
+    roundtrip_digest: str
+    limit: Fraction
+    allocations: tuple[Allocation801,...]
+    changes: tuple[EquityAttribution804,...]
+    peaks: tuple[Concentration805,...]
+    breaches: tuple[Concentration805,...]
+    mark_lags: tuple[MarkLag807,...]
+    digest: str
+    scope: str = "SYNTHETIC_OBSERVED_MARK_ATTRIBUTION_ONLY"
+    convention: str = "PRIOR_MARK_QUANTITY_CURRENT_UNITS_REPRICING_NO_FILL_PNL"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def attribution_report808(evidence: RoundTripMarks781, limit: Fraction) -> AttributionReport808:
+    breaches = concentration_breaches806(evidence,limit)
+    trip = marked_round_trip788(evidence)
+    payload = json.dumps((asdict(evidence),limit),default=_encode678,sort_keys=True,separators=(",",":"))
+    return AttributionReport808(trip.digest,limit,allocations801(evidence),equity_attribution804(evidence),
+                                 concentration_peaks805(evidence),breaches,mark_lags807(evidence),
+                                 sha256(payload.encode("utf-8")).hexdigest())
