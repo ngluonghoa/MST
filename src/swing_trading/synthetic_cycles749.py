@@ -118,3 +118,21 @@ class CycleChain752:
     def final_cash(self) -> Fraction:
         return self.cycles[-1].settled_cash
 
+
+@dataclass(frozen=True)
+class ChainCash753:
+    initial_cash: Fraction
+    final_cash: Fraction
+    realized_net_pnl: Fraction
+    return_on_initial_cash: Fraction
+
+
+def chain_cash753(chain: CycleChain752) -> ChainCash753:
+    if type(chain) is not CycleChain752:
+        raise ValueError("MST_753_EXACT_CHAIN")
+    chain.__post_init__()
+    pnl = sum((s.net_pnl for c in chain.cycles for s in c.final.sales),Fraction(0))
+    if chain.final_cash-chain.initial_cash != pnl:
+        raise ValueError("MST_753_CASH_CONSERVATION")
+    return ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash)
+
