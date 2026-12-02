@@ -184,3 +184,23 @@ def resolve734(schedule: BuySchedule730, terminal: Terminal666 | None = None) ->
     status = reconcile_order666(schedule.order,tuple(s.fill for s in steps),schedule.cutoff,terminal=terminal)
     return steps,status
 
+
+@dataclass(frozen=True)
+class MultiSessionResult735:
+    schedule: BuySchedule730
+    terminal: Terminal666 | None
+    steps: tuple[MatchStep732, ...]
+    state: OrderState666
+
+    def __post_init__(self) -> None:
+        expected_steps,expected_state = resolve734(self.schedule,self.terminal)
+        if type(self.steps) is not tuple or self.steps != expected_steps:
+            raise ValueError("MST_735_EXACT_MATCH_SEQUENCE")
+        if type(self.state) is not OrderState666 or self.state != expected_state:
+            raise ValueError("MST_735_EXACT_LIFECYCLE_RESULT")
+
+
+def multi_session735(schedule: BuySchedule730, terminal: Terminal666 | None = None) -> MultiSessionResult735:
+    steps,state = resolve734(schedule,terminal)
+    return MultiSessionResult735(schedule,terminal,steps,state)
+
