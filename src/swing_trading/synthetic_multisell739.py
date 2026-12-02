@@ -170,3 +170,25 @@ def replay_sales744(inventory: ReleaseInventory740, *, before: datetime | None =
             remaining -= record.proof.fill.shares
     return tuple(records),state
 
+
+def _sell_terminal745(schedule: SellSchedule739, terminal: Terminal666 | None) -> datetime | None:
+    if terminal is None:
+        return None
+    if type(terminal) is not Terminal666:
+        raise ValueError("MST_745_EXACT_TERMINAL")
+    terminal.__post_init__()
+    if terminal.order_id != schedule.order.order_id or terminal.known_utc > schedule.cutoff:
+        raise ValueError("MST_745_CAUSAL_TERMINAL_SCOPE")
+    if not schedule.order.submitted_utc <= terminal.event_utc < schedule.order.expires_utc:
+        raise ValueError("MST_745_TERMINAL_OUTSIDE_ORDER")
+    return terminal.event_utc
+
+
+def resolve_sell745(inventory: ReleaseInventory740, terminal: Terminal666 | None = None) -> tuple[tuple[SaleRecord682,...],OrderState666,PortfolioLiquidation685]:
+    if type(inventory) is not ReleaseInventory740:
+        raise ValueError("MST_745_EXACT_INVENTORY")
+    schedule = inventory.schedule
+    records,liquidation = replay_sales744(inventory,before=_sell_terminal745(schedule,terminal))
+    result = reconcile_order666(schedule.order,tuple(s.proof.fill for s in records),schedule.cutoff,terminal=terminal)
+    return records,result,replace(liquidation,as_of=schedule.cutoff)
+
