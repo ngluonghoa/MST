@@ -10,8 +10,9 @@ from .replay import require_utc
 from .synthetic_execution659 import (
     OrderIntent660, VenueTerms661, SessionWindow662, Liquidity663,
     SimulatedFill665, simulate_fill665, fill_cash667, Terminal666, Lifecycle666,
-    VNAction, _identifier, _positive,
+    _identifier, _positive,
 )
+from .vn_backtest_execution_fixture import VNAction
 
 
 @dataclass(frozen=True)
@@ -214,7 +215,8 @@ def _positions674(state: PortfolioState674) -> None:
     risks: dict[str, BuyRisk670] = {}
     alert_orders: dict[str, str] = {}
     instruments: set[tuple[str, str]] = set()
-    for item in (*state.reservations, *state.lots):
+    items: tuple[Reservation672 | PositionLot673, ...] = (*state.reservations, *state.lots)
+    for item in items:
         risk = item.risk
         _scope674(state.config, risk, state.as_of)
         order = risk.order
@@ -294,3 +296,37 @@ def release_order677(state: PortfolioState674, order_id: str, cutoff: datetime,
         if terminal.state is Lifecycle666.REJECTED and r.remaining != order.shares:
             raise ValueError("MST_677_REJECTED_AFTER_FILL")
     return replace(state, as_of=cutoff, reservations=tuple(x for x in state.reservations if x != r))
+
+
+@dataclass(frozen=True)
+class PortfolioReport678:
+    cash: Fraction
+    cash_reserved: Fraction
+    available_cash: Fraction
+    total_risk: Fraction
+    positions: int
+    open_orders: int
+    digest: str
+    decision: str = "NO_TRADE"
+    live_action_eligible: bool = False
+
+
+def _encode678(value: object) -> object:
+    if isinstance(value, Fraction):
+        return {"fraction": [value.numerator, value.denominator]}
+    if isinstance(value, Decimal):
+        return {"decimal": str(value)}
+    if isinstance(value, datetime):
+        return {"utc": value.isoformat()}
+    raise TypeError("MST_678_UNSUPPORTED_DIGEST_TYPE")
+
+
+def portfolio_report678(state: PortfolioState674) -> PortfolioReport678:
+    if type(state) is not PortfolioState674:
+        raise ValueError("MST_678_EXACT_PORTFOLIO_STATE")
+    state.__post_init__()
+    encoded = json.dumps(asdict(state), default=_encode678, sort_keys=True,
+                         separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return PortfolioReport678(state.cash, state.cash_reserved, state.available_cash,
+                              state.total_risk, len(state.lots), len(state.reservations),
+                              sha256(encoded).hexdigest())
