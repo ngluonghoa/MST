@@ -136,3 +136,29 @@ def reconcile_portfolio712(book: OrderBook711) -> None:
         if o is None or o.alert_id != alert or o.action is not VNAction.BUY:
             raise ValueError("MST_712_MISSING_TRACKED_BUY")
 
+
+def _check_buy713(book: OrderBook711, h: OrderHistory710) -> None:
+    base = book.submissions.scope.state.base
+    reservation = next((r for r in base.reservations if r.risk.order.order_id == h.order.order_id),None)
+    result = h.result
+    active = result.state in (Lifecycle666.OPEN,Lifecycle666.PARTIAL)
+    if active:
+        if reservation is None or reservation.remaining != result.remaining:
+            raise ValueError("MST_713_EXACT_ACTIVE_BUY_RESERVATION")
+    elif reservation is not None:
+        raise ValueError("MST_713_TERMINAL_BUY_HAS_RESERVATION")
+    if h.order.order_id not in base.order_ids:
+        if result.filled or result.state is not Lifecycle666.REJECTED:
+            raise ValueError("MST_713_UNTRACKED_BUY_REJECTION_ONLY")
+
+
+@dataclass(frozen=True)
+class ReconciledBook713:
+    book: OrderBook711
+
+    def __post_init__(self) -> None:
+        reconcile_portfolio712(self.book)
+        for h in self.book.histories:
+            if h.order.action is VNAction.BUY:
+                _check_buy713(self.book,h)
+
