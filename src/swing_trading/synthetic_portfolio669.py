@@ -250,3 +250,27 @@ def reserve_order675(state: PortfolioState674, risk: BuyRisk670) -> PortfolioSta
                    reservations=state.reservations + (reservation,),
                    order_ids=state.order_ids + (order.order_id,),
                    alert_ids=state.alert_ids + (order.alert_id,))
+
+
+def _reservation676(state: PortfolioState674, order_id: str) -> Reservation672:
+    for r in state.reservations:
+        if r.risk.order.order_id == order_id:
+            return r
+    raise ValueError("MST_676_OPEN_RESERVATION_REQUIRED")
+
+
+def apply_buy676(state: PortfolioState674, proof: BuyProof669) -> PortfolioState674:
+    if type(proof) is not BuyProof669 or proof.fill.event_utc < state.as_of:
+        raise ValueError("MST_676_CAUSAL_PROOF")
+    r = _reservation676(state, proof.order.order_id)
+    if (proof.order, proof.terms, proof.remaining) != (r.risk.order, r.risk.terms, r.remaining):
+        raise ValueError("MST_676_EXACT_RESERVATION")
+    lot = PositionLot673(r.risk, proof)
+    remaining = r.remaining - proof.fill.shares
+    if lot.acquisition_cost > r.risk.cash_per_share * proof.fill.shares:
+        raise ValueError("MST_676_COST_EXCEEDS_RESERVATION")
+    updated = tuple(x for x in state.reservations if x != r)
+    if remaining:
+        updated += (Reservation672(r.risk, remaining),)
+    return replace(state, as_of=proof.cutoff, cash=state.cash - lot.acquisition_cost,
+                   reservations=updated, lots=state.lots + (lot,))
