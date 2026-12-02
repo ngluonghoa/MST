@@ -46,3 +46,24 @@ class Buy720:
             raise ValueError("MST_720_BUY_PHASE_REQUIRED")
         return apply_buy676(state,self.proof)
 
+
+@dataclass(frozen=True)
+class Release721:
+    order_id: str
+    cutoff: datetime
+    terminal: Terminal666 | None = None
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.order_id) is not str or not self.order_id.strip():
+            raise ValueError("MST_721_EXACT_ORDER_ID")
+        if self.terminal is not None:
+            if type(self.terminal) is not Terminal666:
+                raise ValueError("MST_721_TYPED_TERMINAL")
+            self.terminal.__post_init__()
+
+    def apply(self, state: PortfolioState674) -> PortfolioState674:
+        if type(state) is not PortfolioState674:
+            raise ValueError("MST_721_BUY_PHASE_REQUIRED")
+        return release_order677(state,self.order_id,self.cutoff,terminal=self.terminal)
+
