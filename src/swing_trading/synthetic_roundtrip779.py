@@ -173,3 +173,23 @@ def phase_equity786(evidence: RoundTripMarks781) -> PhaseEquity786:
         raise ValueError("MST_786_FREEZE_EQUITY_CONTINUITY")
     initial,buy,final = rows[0].equity,a.equity,rows[-1].equity
     return PhaseEquity786(initial,buy,final,buy-initial,final-buy)
+
+@dataclass(frozen=True)
+class EquityMetrics787:
+    net_change: Fraction
+    observed_return: Fraction
+    minimum_available_cash: Fraction
+    maximum_receivables: Fraction
+    maximum_reserved_cash: Fraction
+    maximum_total_risk: Fraction
+
+
+def equity_metrics787(evidence: RoundTripMarks781) -> EquityMetrics787:
+    phase = phase_equity786(evidence)
+    rows = equity_rows783(evidence)
+    if phase.initial<=0:
+        raise ValueError("MST_787_POSITIVE_INITIAL_CAPITAL")
+    change = phase.liquidation_final-phase.initial
+    return EquityMetrics787(change,change/phase.initial,min(r.available_cash for r in rows),
+                            max(r.receivables for r in rows),max(r.reserved_cash for r in rows),
+                            max(r.total_risk for r in rows))
