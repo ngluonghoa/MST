@@ -128,3 +128,15 @@ def ordered_events763(plan: ConcurrentPlan760) -> tuple[ConcurrentEvent762,...]:
         raise ValueError("MST_763_BOUNDED_EVENT_COUNT")
     return tuple(sorted(events,key=event_key763))
 
+
+def replay_states764(plan: ConcurrentPlan760) -> tuple[PortfolioState674,...]:
+    events = ordered_events763(plan)
+    state = initial_portfolio674(plan.config)
+    states = [state]
+    for event in events:
+        state = event.apply(state)
+        if state.as_of > plan.cutoff:
+            raise ValueError("MST_764_EVENT_AFTER_COMMON_CUTOFF")
+        states.append(state)
+    return tuple(states)
+
