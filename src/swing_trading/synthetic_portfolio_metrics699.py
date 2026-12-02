@@ -167,3 +167,24 @@ def holding_duration704(scope: MetricScope699) -> HoldingDuration704:
                               min(a.holding_seconds for a in outcomes),
                               max(a.holding_seconds for a in outcomes))
 
+
+@dataclass(frozen=True)
+class Turnover705:
+    gross_buy_notional: Fraction
+    gross_sell_notional: Fraction
+    initial_capital: Fraction
+    two_sided_turnover: Fraction
+
+
+def turnover705(scope: MetricScope699) -> Turnover705:
+    if type(scope) is not MetricScope699:
+        raise ValueError("MST_705_EXACT_SCOPE")
+    state = scope.state
+    multiplier = Fraction(state.base.config.unit_multiplier)
+    buys = sum((fill_cash667(l.proof.fill,l.proof.terms,l.proof.cutoff).gross
+                for l in state.base.lots),Fraction(0))*multiplier
+    sells = sum((fill_cash667(s.proof.fill,s.proof.terms,s.proof.cutoff).gross
+                 for s in state.sales),Fraction(0))*multiplier
+    capital = state.base.config.initial_cash
+    return Turnover705(buys,sells,capital,(buys+sells)/capital)
+
