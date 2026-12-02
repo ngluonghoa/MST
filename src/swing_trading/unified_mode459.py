@@ -12,8 +12,11 @@ from .engine import (
     evaluate_baseline_preview, _current_d1_context383, _attach_context383,
 )
 from .replay import require_utc
+from .contracts import Strategy
+from .zone_manifest_v03 import MANIFESTS
 
 ENGINE_CONTRACT = "mst.shared-candidate.v1"
+MAX_VARIANT_REQUESTS629 = len(Strategy)*sum(len(m.variants) for m in MANIFESTS.values())
 
 
 class EngineMode(str, Enum):
@@ -53,7 +56,7 @@ def _typed(value):
 
 
 def configuration_digest(requests, *, trend_plan=None):
-    if type(requests) is not tuple or len(requests) > 32:
+    if type(requests) is not tuple or len(requests) > MAX_VARIANT_REQUESTS629:
         raise ValueError("MST_459_EXPLICIT_REQUESTS")
     if any(type(r) is not BaselinePreviewRequest375 for r in requests):
         raise ValueError("MST_459_EXACT_REQUEST")
