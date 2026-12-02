@@ -238,3 +238,28 @@ def latency845(a: Ablation843) -> tuple[Latency845,...]:
         result.append(Latency845(m,len(values),sum(values,Fraction(0))/len(values) if values else None,
                                  min(values) if values else None,max(values) if values else None))
     return tuple(result)
+
+@dataclass(frozen=True)
+class Resource846:
+    mode: Mode840
+    attempts: int
+    incomplete: int
+    requests: int
+    elapsed_ms: int
+    scans: int
+    m5_scans: int
+
+
+def _resource846(a: Ablation843, mode: Mode840) -> Resource846:
+    rows = tuple(t for t in a.trials if t.mode is mode)
+    return Resource846(mode,len(rows),sum(t.state is Observation842.INCOMPLETE for t in rows),
+                       sum(t.requests for t in rows),sum(t.elapsed_ms for t in rows),
+                       sum(len(t.scans) for t in rows),
+                       sum(s.frame_minutes==5 for t in rows for s in t.scans))
+
+
+def resources846(a: Ablation843) -> tuple[Resource846,...]:
+    if type(a) is not Ablation843:
+        raise ValueError("MST_846_EXACT_ABLATION")
+    a.__post_init__()
+    return tuple(_resource846(a,m) for m in Mode840)
