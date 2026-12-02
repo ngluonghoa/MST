@@ -118,3 +118,18 @@ def ordered_sell_events772(evidence: ConcurrentReceipts771) -> tuple[SellEvent77
         raise ValueError("MST_772_BOUNDED_EVENT_INVENTORY")
     return tuple(sorted(events,key=event_key772))
 
+
+def replay_sell773(evidence: ConcurrentReceipts771) -> tuple[PortfolioLiquidation685,...]:
+    events = ordered_sell_events772(evidence)
+    state = evidence.plan.initial
+    states = [state]
+    for event in events:
+        if type(event) is SaleRecord682:
+            state = apply_sale686(state,event)
+        else:
+            state = settle_cash687(state,event)
+        if state.as_of>evidence.observed_through:
+            raise ValueError("MST_773_EVENT_AFTER_OBSERVATION_HORIZON")
+        states.append(state)
+    return tuple(states)
+
