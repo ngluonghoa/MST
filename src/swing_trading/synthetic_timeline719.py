@@ -156,3 +156,34 @@ class Timeline725:
             state = new
         return tuple(states)
 
+
+@dataclass(frozen=True)
+class SnapshotMarks726:
+    ordinal: int
+    marks: tuple[Mark695, ...]
+    max_age_seconds: int
+
+    def __post_init__(self) -> None:
+        if type(self.ordinal) is not int or self.ordinal < 0:
+            raise ValueError("MST_726_EXPLICIT_TRANSITION_ORDINAL")
+        if type(self.marks) is not tuple or len(self.marks) > 4096:
+            raise ValueError("MST_726_BOUNDED_MARKS")
+        if any(type(m) is not Mark695 for m in self.marks):
+            raise ValueError("MST_726_EXACT_MARKS")
+        if type(self.max_age_seconds) is not int or not 0 <= self.max_age_seconds <= 31622400:
+            raise ValueError("MST_726_EXPLICIT_FRESHNESS")
+
+
+def equity_at726(state: TimelineState725, evidence: SnapshotMarks726) -> EquityPoint697:
+    if type(evidence) is not SnapshotMarks726:
+        raise ValueError("MST_726_EXACT_MARK_EVIDENCE")
+    evidence.__post_init__()
+    if type(state) is PortfolioState674:
+        liquidation = initial_liquidation685(state)
+    elif type(state) is PortfolioLiquidation685:
+        liquidation = state
+    else:
+        raise ValueError("MST_726_EXACT_REPLAY_STATE")
+    return EquityPoint697(DividendState694(ActionState693(liquidation)),
+                         evidence.marks,state.as_of,evidence.max_age_seconds)
+
