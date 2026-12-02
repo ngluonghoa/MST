@@ -96,3 +96,19 @@ class Sell723:
             raise ValueError("MST_723_LIQUIDATION_PHASE_REQUIRED")
         return apply_sale686(state,self.record)
 
+
+@dataclass(frozen=True)
+class Settle724:
+    receipt: CashReceipt684
+
+    def __post_init__(self) -> None:
+        if type(self.receipt) is not CashReceipt684:
+            raise ValueError("MST_724_EXACT_CASH_RECEIPT")
+        self.receipt.terms.__post_init__()
+        self.receipt.__post_init__()
+
+    def apply(self, state: PortfolioLiquidation685) -> PortfolioLiquidation685:
+        if type(state) is not PortfolioLiquidation685:
+            raise ValueError("MST_724_LIQUIDATION_PHASE_REQUIRED")
+        return settle_cash687(state,self.receipt)
+
