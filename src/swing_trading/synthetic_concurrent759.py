@@ -160,3 +160,32 @@ def concurrent_result765(plan: ConcurrentPlan760) -> ConcurrentResult765:
     states = replay_states764(plan)
     return ConcurrentResult765(plan,states,replace(states[-1],as_of=plan.cutoff))
 
+
+@dataclass(frozen=True)
+class ConcurrentOrder766:
+    order_id: str
+    requested_shares: int
+    filled_shares: int
+    reserved_shares: int
+    state: Lifecycle666
+
+
+def _order766(result: ConcurrentResult765,buy: ConcurrentBuy759) -> ConcurrentOrder766:
+    order = buy.risk.order
+    actual = tuple(l.proof for l in result.final.lots if l.proof.order.order_id==order.order_id)
+    if actual != buy_proofs736(buy.result):
+        raise ValueError("MST_766_EXACT_ORDER_FILL_PROOFS")
+    remaining = sum(r.remaining for r in result.final.reservations if r.risk.order.order_id==order.order_id)
+    state = buy.result.state
+    expected = state.remaining if state.state in (Lifecycle666.OPEN,Lifecycle666.PARTIAL) else 0
+    if remaining != expected:
+        raise ValueError("MST_766_EXACT_REMAINING_RESERVATION")
+    return ConcurrentOrder766(order.order_id,order.shares,state.filled,remaining,state.state)
+
+
+def reconcile_orders766(result: ConcurrentResult765) -> tuple[ConcurrentOrder766,...]:
+    if type(result) is not ConcurrentResult765:
+        raise ValueError("MST_766_EXACT_RESULT")
+    result.__post_init__()
+    return tuple(_order766(result,b) for b in sorted(result.plan.buys,key=lambda b:b.risk.order.order_id))
+
