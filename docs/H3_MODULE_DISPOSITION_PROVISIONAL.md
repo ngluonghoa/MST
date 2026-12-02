@@ -221,18 +221,19 @@ these require separate consumer, migration and rollback evidence.
 | ssi_source_qualification | source_adapter_and_quality | 345 | 16 | 64 | 2 | KEEP | none |
 | ssi_volume_parity | source_adapter_and_quality | 229 | 20 | 63 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
-| synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 1 | KEEP | none |
-| synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 0 | KEEP | none |
+| synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
+| synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 1 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 0 | KEEP | none |
 | synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 10 | KEEP | HIGH_FAN_IN |
 | synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 1 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 2 | KEEP | none |
-| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 10 | KEEP | HIGH_FAN_IN |
-| synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 2 | KEEP | none |
+| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 11 | KEEP | HIGH_FAN_IN |
+| synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 3 | KEEP | none |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 3 | KEEP | none |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
-| synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 2 | KEEP | none |
+| synthetic_roundtrip779 | domain_and_reference | 223 | 7 | 18 | 0 | KEEP | none |
+| synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 3 | KEEP | none |
 | unified_mode459 | domain_and_reference | 126 | 14 | 28 | 5 | KEEP | none |
 | validation_replay461 | domain_and_reference | 134 | 12 | 19 | 1 | KEEP | none |
 | vcbs_source_contract | source_adapter_and_quality | 175 | 19 | 41 | 0 | KEEP | none |
