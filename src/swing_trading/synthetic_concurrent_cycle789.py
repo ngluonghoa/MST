@@ -208,3 +208,49 @@ def execution797(chain: ConcurrentChain795) -> ChainExecution797:
     buy = sum((v.gross_buy_notional for v in values),Fraction(0))
     sell = sum((v.gross_sell_notional for v in values),Fraction(0))
     return ChainExecution797(fills,ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash))
+
+from .synthetic_roundtrip779 import equity_rows783,TransitionDrawdown785
+
+
+@dataclass(frozen=True)
+class ChainEquity798:
+    points: int
+    drawdown: TransitionDrawdown785
+    min_available_cash: Fraction
+    max_total_risk: Fraction
+
+
+def equity798(chain: ConcurrentChain795) -> ChainEquity798:
+    if type(chain) is not ConcurrentChain795:
+        raise ValueError("MST_798_EXACT_CHAIN")
+    chain.__post_init__()
+    rows = tuple(row for c in chain.cycles for row in equity_rows783(c.evidence))
+    high,peak_i = rows[0].equity,0
+    maximum,start,end = Fraction(0),0,0
+    for i,r in enumerate(rows):
+        if r.equity>high:
+            high,peak_i = r.equity,i
+        loss = (high-r.equity)/high
+        if loss>maximum:
+            maximum,start,end = loss,peak_i,i
+    return ChainEquity798(len(rows),TransitionDrawdown785(high,maximum,start,end),
+                          min(r.available_cash for r in rows),max(r.total_risk for r in rows))
+
+
+@dataclass(frozen=True)
+class ConcurrentChainReport798:
+    cycles: int
+    realized: ChainRealized796
+    execution: ChainExecution797
+    equity: ChainEquity798
+    digest: str
+    scope: str = "SEQUENTIAL_SETTLED_SYNTHETIC_CONCURRENT_CYCLES"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def chain_report798(chain: ConcurrentChain795) -> ConcurrentChainReport798:
+    realized = realized796(chain)
+    encoded = json.dumps(asdict(chain),default=_encode678,sort_keys=True,separators=(",",":"))
+    return ConcurrentChainReport798(len(chain.cycles),realized,execution797(chain),equity798(chain),
+                                    sha256(encoded.encode("utf-8")).hexdigest())
