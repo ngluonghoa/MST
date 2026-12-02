@@ -104,3 +104,25 @@ class PortfolioConfig671:
             raise ValueError("MST_671_POSITIVE_LIMIT")
         if type(self.max_instruments) is not int or not 1 <= self.max_instruments <= 4096:
             raise ValueError("MST_671_EXPLICIT_CONCURRENCY")
+
+
+@dataclass(frozen=True)
+class Reservation672:
+    risk: BuyRisk670
+    remaining: int
+
+    def __post_init__(self) -> None:
+        if type(self.risk) is not BuyRisk670:
+            raise ValueError("MST_672_EXACT_RISK")
+        if type(self.remaining) is not int or not 0 < self.remaining <= self.risk.order.shares:
+            raise ValueError("MST_672_REMAINING_QUANTITY")
+        if self.remaining % self.risk.terms.lot:
+            raise ValueError("MST_672_WHOLE_LOTS")
+
+    @property
+    def cash_reserved(self) -> Fraction:
+        return self.risk.cash_per_share * self.remaining
+
+    @property
+    def risk_reserved(self) -> Fraction:
+        return self.risk.risk_per_share * self.remaining
