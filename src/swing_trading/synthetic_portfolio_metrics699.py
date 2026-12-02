@@ -35,3 +35,39 @@ class MetricScope699:
     def remaining_shares(self) -> int:
         return self.state.held_shares
 
+
+@dataclass(frozen=True)
+class AllocationOutcome700:
+    sale: SaleRecord682
+    allocation: SaleAllocation680
+
+    def __post_init__(self) -> None:
+        if type(self.sale) is not SaleRecord682 or type(self.allocation) is not SaleAllocation680:
+            raise ValueError("MST_700_TYPED_OUTCOME")
+        self.sale.__post_init__()
+        if self.allocation not in self.sale.allocations:
+            raise ValueError("MST_700_EXACT_ALLOCATION")
+        if self.sale.proof.fill.event_utc < self.allocation.release.lot.proof.fill.event_utc:
+            raise ValueError("MST_700_CAUSAL_HOLDING_TIME")
+        if self.allocation.risk <= 0:
+            raise ValueError("MST_700_POSITIVE_MODELED_RISK")
+
+    @property
+    def proceeds(self) -> Fraction:
+        return self.sale.proceeds * Fraction(self.allocation.shares,self.sale.proof.fill.shares)
+
+    @property
+    def net_pnl(self) -> Fraction:
+        return self.proceeds - self.allocation.cost
+
+    @property
+    def holding_seconds(self) -> Fraction:
+        duration = self.sale.proof.fill.event_utc - self.allocation.release.lot.proof.fill.event_utc
+        return Fraction(duration.days*86400 + duration.seconds) + Fraction(duration.microseconds,1000000)
+
+
+def allocation_outcomes700(scope: MetricScope699) -> tuple[AllocationOutcome700, ...]:
+    if type(scope) is not MetricScope699:
+        raise ValueError("MST_700_EXACT_SCOPE")
+    return tuple(AllocationOutcome700(s,a) for s in scope.state.sales for a in s.allocations)
+
