@@ -189,3 +189,29 @@ def reconcile_orders766(result: ConcurrentResult765) -> tuple[ConcurrentOrder766
     result.__post_init__()
     return tuple(_order766(result,b) for b in sorted(result.plan.buys,key=lambda b:b.risk.order.order_id))
 
+
+@dataclass(frozen=True)
+class Exposure767:
+    max_risk: Fraction
+    max_cash_reserved: Fraction
+    min_available_cash: Fraction
+    max_instruments: int
+    peak_capital_committed: Fraction
+
+
+def _instrument_count767(state: PortfolioState674) -> int:
+    orders = tuple(r.risk.order for r in state.reservations)+tuple(l.risk.order for l in state.lots)
+    return len({(o.instrument_id,o.venue) for o in orders})
+
+
+def exposure767(result: ConcurrentResult765) -> Exposure767:
+    if type(result) is not ConcurrentResult765:
+        raise ValueError("MST_767_EXACT_RESULT")
+    result.__post_init__()
+    states = result.states
+    initial = result.plan.config.initial_cash
+    return Exposure767(max(s.total_risk for s in states),max(s.cash_reserved for s in states),
+                       min(s.available_cash for s in states),
+                       max(_instrument_count767(s) for s in states),
+                       max(initial-s.available_cash for s in states))
+
