@@ -252,3 +252,11 @@ def conversion_stats655(inventory: PhaseInventory651, warning: SyntheticPhase649
     return PhaseConversionStats655(converted,counts[PhaseOutcome654.INVALIDATED],counts[PhaseOutcome654.EXPIRED],
         counts[PhaseOutcome654.CENSORED],counts[PhaseOutcome654.UNRESOLVED],counts[PhaseOutcome654.NO_WARNING],
         Fraction(converted,resolved) if resolved else None)
+
+
+def warning_latencies656(inventory: PhaseInventory651, warning: SyntheticPhase649) -> tuple[timedelta,...]:
+    out=[]
+    for r in conversions654(inventory,warning):
+        if r.outcome is PhaseOutcome654.CONVERTED and r.warning_utc is not None and r.terminal_utc is not None:
+            out.append(r.terminal_utc-r.warning_utc)
+    return tuple(out)
