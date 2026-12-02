@@ -1,6 +1,6 @@
 """§659–668 offline synthetic execution contracts; never broker or trade authority."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
@@ -359,3 +359,69 @@ def fill_cash667(fill: SimulatedFill665, terms: VenueTerms661, cutoff: datetime)
     slip = Fraction(terms.slippage_per_share) * fill.shares
     delta = -gross - commission - slip if buy else gross - commission - tax - slip
     return FillCash667(gross, commission, tax, slip, delta)
+
+@dataclass(frozen=True)
+class SettlementLot668:
+    acquisition: SimulatedFill665
+    release_session: int
+    release_known_utc: datetime
+    consumed_shares: int
+    snapshot_utc: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.release_known_utc)
+        require_utc(self.snapshot_utc)
+        f = self.acquisition
+        if type(f) is not SimulatedFill665 or f.action is not VNAction.BUY:
+            raise ValueError("MST_668_EXACT_LONG_ACQUISITION")
+        if type(f.shares) is not int or f.shares <= 0 or type(f.session_index) is not int or f.session_index < 0:
+            raise ValueError("MST_668_ACQUISITION_QUANTITY_SESSION")
+        if not f.event_utc <= f.known_utc <= self.snapshot_utc:
+            raise ValueError("MST_668_CAUSAL_ACQUISITION")
+        if type(self.release_session) is not int or self.release_session < f.session_index:
+            raise ValueError("MST_668_EXPLICIT_RELEASE_SESSION")
+        if not f.known_utc <= self.release_known_utc <= self.snapshot_utc:
+            raise ValueError("MST_668_CAUSAL_RELEASE_EVIDENCE")
+        if type(self.consumed_shares) is not int or not 0 <= self.consumed_shares <= f.shares:
+            raise ValueError("MST_668_NO_OVERSELL")
+
+
+def settled_sell_capacity668(order: OrderIntent660, session: SessionWindow662,
+                             lots: tuple[SettlementLot668, ...], cutoff: datetime) -> int:
+    require_utc(cutoff)
+    if order.action is not VNAction.EXIT_LONG_SELL or not order.submitted_utc <= cutoff < order.expires_utc:
+        raise ValueError("MST_668_CAUSAL_SELL_INTENT")
+    if not session.permits(order.venue, cutoff, cutoff):
+        raise ValueError("MST_668_EXPLICIT_MATCHING_SESSION")
+    if type(lots) is not tuple or len(lots) > 4096 or any(type(x) is not SettlementLot668 for x in lots):
+        raise ValueError("MST_668_BOUNDED_TYPED_LOTS")
+    if len({x.acquisition.observation_id for x in lots}) != len(lots):
+        raise ValueError("MST_668_DUPLICATE_ACQUISITION")
+    available = 0
+    for lot in lots:
+        f = lot.acquisition
+        if (f.instrument_id, f.venue, f.strategy) != (order.instrument_id, order.venue, order.plan.strategy):
+            raise ValueError("MST_668_EXACT_HOLDING_SCOPE")
+        if lot.snapshot_utc != cutoff:
+            raise ValueError("MST_668_EXACT_HOLDING_SNAPSHOT")
+        if lot.release_session > session.session_index:
+            if lot.consumed_shares:
+                raise ValueError("MST_668_CONSUMED_UNRELEASED_LOT")
+            continue
+        available += f.shares - lot.consumed_shares
+    return min(order.shares, available)
+
+
+def simulate_settled_sell668(order: OrderIntent660, terms: VenueTerms661, session: SessionWindow662,
+                             lots: tuple[SettlementLot668, ...], quotes: tuple[Liquidity663, ...],
+                             cutoff: datetime, *, remaining: int,
+                             complete_inventory: bool) -> SimulatedFill665 | None:
+    if type(remaining) is not int or not 0 <= remaining <= order.shares or remaining % terms.lot:
+        raise ValueError("MST_668_EXACT_REMAINING_LOTS")
+    # Restrict matching to the exact inventory snapshot clock; an older quote
+    # cannot retroactively consume newly released or revised holdings.
+    capacity = settled_sell_capacity668(order, session, lots, cutoff)
+    visible = tuple(q for q in quotes if q.event_utc == cutoff)
+    return simulate_fill665(order, terms, session, visible, cutoff,
+                            remaining=min(remaining, capacity // terms.lot * terms.lot),
+                            complete_inventory=complete_inventory)
