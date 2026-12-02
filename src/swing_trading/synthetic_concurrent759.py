@@ -1,0 +1,33 @@
+"""§759–768 causal concurrent synthetic buy replay; no trade authority."""
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
+from fractions import Fraction
+from hashlib import sha256
+import json
+from .replay import require_utc
+from .synthetic_execution659 import Lifecycle666, Terminal666
+from .synthetic_multisession729 import MultiSessionResult735, buy_proofs736
+from .synthetic_portfolio669 import (
+    BuyRisk670, BuyProof669, PortfolioConfig671, PortfolioState674,
+    initial_portfolio674, reserve_order675, apply_buy676, release_order677, _encode678,
+)
+
+
+@dataclass(frozen=True)
+class ConcurrentBuy759:
+    risk: BuyRisk670
+    result: MultiSessionResult735
+
+    def __post_init__(self) -> None:
+        if type(self.risk) is not BuyRisk670 or type(self.result) is not MultiSessionResult735:
+            raise ValueError("MST_759_EXACT_RISK_RESULT")
+        self.risk.__post_init__()
+        self.result.__post_init__()
+        if self.risk.order != self.result.schedule.order:
+            raise ValueError("MST_759_EXACT_ORDER")
+        if any(e.terms != self.risk.terms for e in self.result.schedule.sessions):
+            raise ValueError("MST_759_FIXED_TERMS_REPLAY")
+        terminal = self.result.terminal
+        if terminal is not None and terminal.event_utc != terminal.known_utc:
+            raise ValueError("MST_759_DELAYED_TERMINAL_UNSUPPORTED")
+
