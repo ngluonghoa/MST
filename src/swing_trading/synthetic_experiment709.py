@@ -71,3 +71,37 @@ class OrderHistory710:
     def result(self) -> OrderState666:
         return reconcile_order666(self.order,self.fills,self.cutoff,terminal=self.terminal)
 
+
+@dataclass(frozen=True)
+class OrderBook711:
+    submissions: SubmissionInventory709
+    histories: tuple[OrderHistory710, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.submissions) is not SubmissionInventory709:
+            raise ValueError("MST_711_EXACT_SUBMISSIONS")
+        self.submissions.__post_init__()
+        if type(self.histories) is not tuple or len(self.histories) > 8192:
+            raise ValueError("MST_711_BOUNDED_HISTORY")
+        _history_inventory711(self)
+
+
+def _history_inventory711(book: OrderBook711) -> None:
+    expected = {o.order_id:o for o in book.submissions.orders}
+    seen: set[str] = set()
+    fills: set[str] = set()
+    for h in book.histories:
+        if type(h) is not OrderHistory710:
+            raise ValueError("MST_711_TYPED_HISTORY")
+        h.__post_init__()
+        key = h.order.order_id
+        if key in seen or expected.get(key) != h.order or h.cutoff != book.submissions.scope.cutoff:
+            raise ValueError("MST_711_EXACT_ORDER_AND_CUTOFF")
+        seen.add(key)
+        for f in h.fills:
+            if f.observation_id in fills:
+                raise ValueError("MST_711_REUSED_FILL_OBSERVATION")
+            fills.add(f.observation_id)
+    if seen != set(expected):
+        raise ValueError("MST_711_MISSING_ORDER_HISTORY")
+
