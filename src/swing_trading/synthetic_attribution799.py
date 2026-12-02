@@ -178,3 +178,21 @@ def _attribution804(delta: EquityDelta802, moves: tuple[InstrumentMovement803,..
 def equity_attribution804(evidence: RoundTripMarks781) -> tuple[EquityAttribution804,...]:
     return tuple(_attribution804(d,m) for d,m in
                  zip(equity_deltas802(evidence),instrument_movements803(evidence)))
+
+@dataclass(frozen=True)
+class Concentration805:
+    instrument_id: str
+    venue: str
+    ordinal: int
+    weight: Fraction
+
+
+def concentration_peaks805(evidence: RoundTripMarks781) -> tuple[Concentration805,...]:
+    peaks: dict[tuple[str,str],Concentration805] = {}
+    for row in allocations801(evidence):
+        for instrument,venue,weight in row.instruments:
+            key = instrument,venue
+            old = peaks.get(key)
+            if old is None or weight>old.weight:
+                peaks[key] = Concentration805(instrument,venue,row.ordinal,weight)
+    return tuple(peaks[k] for k in sorted(peaks))
