@@ -231,3 +231,24 @@ def conversions654(inventory: PhaseInventory651, warning: SyntheticPhase649) -> 
     if type(warning) is not SyntheticPhase649 or warning is SyntheticPhase649.CONFIRMED:
         raise ValueError("MST_654_EXPLICIT_WARNING_PHASE")
     return tuple(_conversion654(inventory,h,warning) for h in phase_history652(inventory))
+
+
+@dataclass(frozen=True)
+class PhaseConversionStats655:
+    converted: int
+    invalidated: int
+    expired: int
+    censored: int
+    unresolved: int
+    no_warning: int
+    rate: Fraction|None
+
+
+def conversion_stats655(inventory: PhaseInventory651, warning: SyntheticPhase649) -> PhaseConversionStats655:
+    results=conversions654(inventory,warning)
+    counts={outcome:sum(r.outcome is outcome for r in results) for outcome in PhaseOutcome654}
+    converted=counts[PhaseOutcome654.CONVERTED]
+    resolved=converted+counts[PhaseOutcome654.INVALIDATED]+counts[PhaseOutcome654.EXPIRED]
+    return PhaseConversionStats655(converted,counts[PhaseOutcome654.INVALIDATED],counts[PhaseOutcome654.EXPIRED],
+        counts[PhaseOutcome654.CENSORED],counts[PhaseOutcome654.UNRESOLVED],counts[PhaseOutcome654.NO_WARNING],
+        Fraction(converted,resolved) if resolved else None)
