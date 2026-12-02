@@ -7,7 +7,7 @@ from .market_data import MarketBarKey, Timeframe
 from .private_multitf_readiness import BASELINE_CORE_TF, BaselineResolvedInputs, PrivateMultiTfDenied
 from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
 from .unified_mode459 import EngineMode
-from .candidate_events591 import TriggerWitness593, inspect_trigger593, OriginWitness591, inspect_origin591
+from .candidate_events591 import TriggerWitness593, inspect_trigger593, OriginWitness591, inspect_origin591, CandidateSelection594
 from .position_risk596 import CrossZonePreview598, evaluate_cross_zone598
 from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
 
@@ -139,4 +139,27 @@ def origin_history634(sequence: CrossZoneSequence630) -> tuple[ObservedOrigin634
             if w is not None and w not in seen:
                 seen.add(w)
                 out.append(ObservedOrigin634(frame.cutoff_utc,w))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class SelectionChange635:
+    observed_at_utc: datetime
+    state: str
+    private_selection: CandidateSelection594
+
+
+def selection_changes635(sequence: CrossZoneSequence630) -> tuple[SelectionChange635,...]:
+    previous: tuple[CandidateSelection594,...]=()
+    out=[]
+    for frame in sequence.private_frames:
+        preview=frame.private_preview
+        current=preview.private_selections if preview is not None else ()
+        for item in previous:
+            if item not in current:
+                out.append(SelectionChange635(frame.cutoff_utc,"NO_LONGER_OBSERVED_UNVERIFIED",item))
+        for item in current:
+            if item not in previous:
+                out.append(SelectionChange635(frame.cutoff_utc,item.reason,item))
+        previous=current
     return tuple(out)
