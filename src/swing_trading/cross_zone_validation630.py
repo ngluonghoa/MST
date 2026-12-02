@@ -9,7 +9,9 @@ from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
 from .unified_mode459 import EngineMode
 from .candidate_events591 import TriggerWitness593, inspect_trigger593, OriginWitness591, inspect_origin591, CandidateSelection594, CandidateConflict595
 from .position_risk596 import (CrossZonePreview598, evaluate_cross_zone598,
-    AggregateBudget598, AggregateRisk598, aggregate_risk598)
+    AggregateBudget598, AggregateRisk598, aggregate_risk598,
+    PositionSnapshot596, ProtectiveExit597, inspect_protective_exit597)
+from .contracts import Strategy
 from .candidate_inventory589 import VariantKey589
 from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
 
@@ -222,4 +224,41 @@ def risk_replay637(sequence: CrossZoneSequence630, *,
         risk=aggregate_risk598(frame.private_inputs,frame.private_preview.private_evidence,
                                budget=req.budget,representatives=req.representatives)
         out.append(RiskFrame637(frame.cutoff_utc,risk,risk.reason))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class ExitRequest638:
+    cutoff_utc: datetime
+    strategy: Strategy
+    snapshots: tuple[PositionSnapshot596,...]
+    max_age_seconds: int
+    timeframe: Timeframe
+
+
+@dataclass(frozen=True)
+class ExitFrame638:
+    cutoff_utc: datetime
+    private_exit: ProtectiveExit597|None
+    reason: str
+
+
+def exit_replay638(sequence: CrossZoneSequence630, *,
+                   requests: tuple[ExitRequest638,...]) -> tuple[ExitFrame638,...]:
+    if type(requests) is not tuple or any(type(r) is not ExitRequest638 for r in requests):
+        raise ValueError("MST_638_EXACT_EXIT_REQUESTS")
+    by_cutoff={r.cutoff_utc:r for r in requests}
+    cutoffs={f.cutoff_utc for f in sequence.private_frames}
+    if len(by_cutoff)!=len(requests) or not set(by_cutoff)<=cutoffs:
+        raise ValueError("MST_638_EXACT_EXIT_CUTOFFS")
+    out=[]
+    for frame in sequence.private_frames:
+        req=by_cutoff.get(frame.cutoff_utc)
+        if req is None or frame.private_inputs is None:
+            reason="EXIT_REQUEST_NOT_PROVIDED" if req is None else "INPUT_DENIED_UNVERIFIED"
+            out.append(ExitFrame638(frame.cutoff_utc,None,reason))
+            continue
+        result=inspect_protective_exit597(frame.private_inputs,strategy=req.strategy,
+            snapshots=req.snapshots,max_age_seconds=req.max_age_seconds,timeframe=req.timeframe)
+        out.append(ExitFrame638(frame.cutoff_utc,result,result.reason))
     return tuple(out)
