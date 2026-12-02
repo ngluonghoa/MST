@@ -160,3 +160,21 @@ def chain_outcomes754(chain: CycleChain752) -> ChainOutcomes754:
                             sum((l.net_r for l in lots),Fraction(0))/n if n else None,
                             gains/losses if losses else None)
 
+
+@dataclass(frozen=True)
+class ChainTurnover755:
+    buy_notional: Fraction
+    sell_notional: Fraction
+    initial_cash: Fraction
+    two_sided_turnover: Fraction
+
+
+def chain_turnover755(chain: CycleChain752) -> ChainTurnover755:
+    if type(chain) is not CycleChain752:
+        raise ValueError("MST_755_EXACT_CHAIN")
+    chain.__post_init__()
+    reports = tuple(turnover705(c.book.book.submissions.scope) for c in chain.cycles)
+    buy = sum((r.gross_buy_notional for r in reports),Fraction(0))
+    sell = sum((r.gross_sell_notional for r in reports),Fraction(0))
+    return ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash)
+
