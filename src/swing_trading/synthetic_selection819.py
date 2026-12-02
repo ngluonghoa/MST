@@ -93,3 +93,44 @@ class Score821:
             raise ValueError("MST_821_EXACT_SCORE_IDENTITY")
         if type(self.net_r) is not Fraction or self.synthetic_only is not True:
             raise ValueError("MST_821_EXACT_SYNTHETIC_OUTCOME")
+
+@dataclass(frozen=True)
+class Matrix822:
+    family: Family820
+    scores: tuple[Score821,...]
+
+    def __post_init__(self) -> None:
+        if type(self.family) is not Family820:
+            raise ValueError("MST_822_EXACT_FAMILY")
+        self.family.__post_init__()
+        _matrix822(self)
+
+
+def _matrix822(matrix: Matrix822) -> None:
+    f = matrix.family
+    samples = {s.sample_id:s for s in f.selection.samples if s.sample_id in f.selection.scoring_ids}
+    candidates = {c.digest for c in f.candidates}
+    if type(matrix.scores) is not tuple or len(matrix.scores)>131072:
+        raise ValueError("MST_822_BOUNDED_SCORE_MATRIX")
+    if len(matrix.scores)!=len(samples)*len(candidates):
+        raise ValueError("MST_822_COMPLETE_SCORE_MATRIX")
+    seen: set[tuple[str,str]] = set()
+    for score in matrix.scores:
+        _cell822(score,samples,candidates,f.selection.frozen_at,seen)
+
+
+from .synthetic_temporal809 import Footprint811
+
+
+def _cell822(score: Score821, samples: dict[str,Footprint811], candidates: set[str],
+             freeze: datetime, seen: set[tuple[str,str]]) -> None:
+    if type(score) is not Score821:
+        raise ValueError("MST_822_EXACT_SCORE")
+    score.__post_init__()
+    key = score.candidate_digest,score.sample_id
+    s = samples.get(score.sample_id)
+    if s is None or score.candidate_digest not in candidates or key in seen:
+        raise ValueError("MST_822_EXACT_UNIQUE_VALIDATION_CELL")
+    if not s.exposure_end<=score.known_at<=freeze:
+        raise ValueError("MST_822_CAUSAL_SCORE_KNOWLEDGE")
+    seen.add(key)
