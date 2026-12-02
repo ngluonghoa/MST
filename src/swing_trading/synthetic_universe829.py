@@ -280,3 +280,31 @@ def _regime837(slices: tuple[Slice836,...], regime: Regime835) -> RegimeMetrics8
 def regime_metrics837(slices: tuple[Slice836,...]) -> tuple[RegimeMetrics837,...]:
     ordered = _slices837(slices)
     return tuple(_regime837(ordered,r) for r in Regime835)
+
+@dataclass(frozen=True)
+class UniverseReport838:
+    metrics: tuple[RegimeMetrics837,...]
+    requested: int
+    eligible: int
+    observed: int
+    evidence_digest: str
+    scope: str = "SYNTHETIC_POINT_IN_TIME_UNIVERSE_ONLY"
+    source_coverage_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def _canonical838(s: Slice836) -> dict[str,object]:
+    return {"inventory_id":s.universe.inventory_id,"cutoff":s.cutoff,
+            "report_as_of":s.report_as_of,"regime":asdict(s.regime),
+            "membership":[asdict(r) for r in coverage834(s.universe,s.cutoff,s.witnesses)],
+            "outcomes":[asdict(o) for o in sorted(s.outcomes,key=lambda o:o.sample_id)]}
+
+
+def universe_report838(slices: tuple[Slice836,...]) -> UniverseReport838:
+    ordered = _slices837(slices)
+    metrics = regime_metrics837(ordered)
+    payload = tuple(_canonical838(s) for s in ordered)
+    digest = sha256(json.dumps(payload,default=_encode678,sort_keys=True,
+                              separators=(",",":")).encode("utf-8")).hexdigest()
+    return UniverseReport838(metrics,sum(m.requested for m in metrics),
+                             sum(m.eligible for m in metrics),sum(m.observed for m in metrics),digest)
