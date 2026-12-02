@@ -98,3 +98,23 @@ def disjoint751(identities: tuple[CycleIdentity751,...]) -> None:
         alerts.update(i.alerts)
         fills.update(i.fills)
 
+
+@dataclass(frozen=True)
+class CycleChain752:
+    cycles: tuple[ClosedCycle749,...]
+
+    def __post_init__(self) -> None:
+        if type(self.cycles) is not tuple or not 1 <= len(self.cycles) <= 4096:
+            raise ValueError("MST_752_BOUNDED_NONEMPTY_CHAIN")
+        disjoint751(tuple(identity751(c) for c in self.cycles))
+        for a,b in zip(self.cycles,self.cycles[1:]):
+            validate_funding750(a,b.timeline.config)
+
+    @property
+    def initial_cash(self) -> Fraction:
+        return self.cycles[0].timeline.config.initial_cash
+
+    @property
+    def final_cash(self) -> Fraction:
+        return self.cycles[-1].settled_cash
+
