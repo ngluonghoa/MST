@@ -79,3 +79,28 @@ class BuyRisk670:
         proceeds = (Fraction(self.stop) * (1 - Fraction(t.sell_fee) - Fraction(t.sell_tax))
                     - Fraction(t.slippage_per_share)) * Fraction(self.unit_multiplier)
         return self.cash_per_share - proceeds
+
+
+@dataclass(frozen=True)
+class PortfolioConfig671:
+    account_id: str
+    strategy: Strategy
+    currency_policy: str
+    unit_multiplier: Decimal
+    frozen_utc: datetime
+    initial_cash: Fraction
+    risk_limit: Fraction
+    max_instruments: int
+
+    def __post_init__(self) -> None:
+        require_utc(self.frozen_utc)
+        if not _identifier(self.account_id) or not _identifier(self.currency_policy):
+            raise ValueError("MST_671_EXPLICIT_ACCOUNT_UNITS")
+        if type(self.strategy) is not Strategy or not _positive(self.unit_multiplier):
+            raise ValueError("MST_671_EXPLICIT_STRATEGY_MULTIPLIER")
+        if type(self.initial_cash) is not Fraction or type(self.risk_limit) is not Fraction:
+            raise ValueError("MST_671_EXACT_CASH_RISK")
+        if not 0 < self.risk_limit <= self.initial_cash:
+            raise ValueError("MST_671_POSITIVE_LIMIT")
+        if type(self.max_instruments) is not int or not 1 <= self.max_instruments <= 4096:
+            raise ValueError("MST_671_EXPLICIT_CONCURRENCY")
