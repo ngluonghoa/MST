@@ -33,3 +33,28 @@ class ShareRelease679:
     def snapshot(self, consumed: int, cutoff: datetime) -> SettlementLot668:
         return SettlementLot668(self.lot.proof.fill, self.release_session,
                                 self.known_utc, consumed, cutoff)
+
+
+@dataclass(frozen=True)
+class SaleAllocation680:
+    release: ShareRelease679
+    shares: int
+
+    def __post_init__(self) -> None:
+        if type(self.release) is not ShareRelease679:
+            raise ValueError("MST_680_EXACT_RELEASE")
+        if type(self.shares) is not int or not 0 < self.shares <= self.release.lot.proof.fill.shares:
+            raise ValueError("MST_680_EXPLICIT_ALLOCATION_QUANTITY")
+
+    @property
+    def acquisition_id(self) -> str:
+        return self.release.lot.proof.fill.observation_id
+
+    @property
+    def cost(self) -> Fraction:
+        lot = self.release.lot
+        return lot.acquisition_cost * Fraction(self.shares, lot.proof.fill.shares)
+
+    @property
+    def risk(self) -> Fraction:
+        return self.release.lot.risk.risk_per_share * self.shares
