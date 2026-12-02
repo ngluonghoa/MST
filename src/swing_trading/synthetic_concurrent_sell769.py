@@ -232,3 +232,32 @@ class ConcurrentRoundTrip777:
         if self.sell.evidence.plan.initial!=initial_liquidation685(self.buy.final):
             raise ValueError("MST_777_EXACT_COMMON_CAPITAL_CONTINUITY")
 
+
+from .synthetic_portfolio_metrics699 import MetricScope699, OutcomeQuality703, outcome_quality703, turnover705, Turnover705
+
+
+@dataclass(frozen=True)
+class RoundTripReport778:
+    buy: ConcurrentReport768
+    sales: tuple[SellOrder775,...]
+    capital: SaleCapital776
+    outcomes: OutcomeQuality703
+    turnover: Turnover705
+    remaining_shares: int
+    remaining_risk: Fraction
+    digest: str
+    scope: str = "SYNTHETIC_SHARED_BUDGET_DISTINCT_INSTRUMENT_ROUND_TRIP"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def round_trip_report778(round_trip: ConcurrentRoundTrip777) -> RoundTripReport778:
+    if type(round_trip) is not ConcurrentRoundTrip777:
+        raise ValueError("MST_778_EXACT_ROUND_TRIP")
+    round_trip.__post_init__()
+    final = round_trip.sell.final
+    scope = MetricScope699(final,"concurrent-round-trip",final.as_of)
+    encoded = json.dumps(asdict(round_trip),default=_encode678,sort_keys=True,separators=(",",":"))
+    return RoundTripReport778(concurrent_report768(round_trip.buy),sell_orders775(round_trip.sell),
+                              sale_capital776(round_trip.sell),outcome_quality703(scope),turnover705(scope),
+                              final.held_shares,final.total_risk,sha256(encoded.encode("utf-8")).hexdigest())
