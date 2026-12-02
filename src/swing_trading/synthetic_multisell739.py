@@ -89,3 +89,22 @@ def sell_candidates741(inventory: ReleaseInventory740) -> tuple[Liquidity663, ..
     s = inventory.schedule
     return tuple(q for _,q in _candidates731(s.order,s.sessions))
 
+
+def snapshots742(inventory: ReleaseInventory740, state: PortfolioLiquidation685,
+                 cutoff: datetime) -> tuple[SettlementLot668, ...]:
+    require_utc(cutoff)
+    if type(inventory) is not ReleaseInventory740 or type(state) is not PortfolioLiquidation685:
+        raise ValueError("MST_742_EXACT_INVENTORY_STATE")
+    initial = inventory.schedule.initial
+    if state.base != initial.base or state.sales[:len(initial.sales)] != initial.sales or state.receipts != initial.receipts:
+        raise ValueError("MST_742_FROZEN_PORTFOLIO_HISTORY")
+    if not state.as_of <= cutoff <= inventory.schedule.cutoff:
+        raise ValueError("MST_742_CAUSAL_SNAPSHOT_CLOCK")
+    state.__post_init__()
+    consumed: dict[str,int] = {}
+    for sale in state.sales:
+        for a in sale.allocations:
+            consumed[a.acquisition_id] = consumed.get(a.acquisition_id,0)+a.shares
+    return tuple(r.snapshot(consumed.get(r.lot.proof.fill.observation_id,0),cutoff)
+                 for r in inventory.releases)
+
