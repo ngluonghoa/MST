@@ -1,0 +1,41 @@
+"""§749–758 synthetic closed-cycle capital continuity; no historical or trade authority."""
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from fractions import Fraction
+from hashlib import sha256
+import json
+from .replay import require_utc
+from .synthetic_portfolio669 import PortfolioConfig671, _encode678
+from .synthetic_portfolio_sales679 import PortfolioLiquidation685
+from .synthetic_portfolio_metrics699 import closed_lots701, turnover705
+from .synthetic_experiment709 import ReconciledBook713, lifecycle_metrics714
+from .synthetic_timeline719 import Timeline725, TimelineCurve727, timeline_report728
+
+
+@dataclass(frozen=True)
+class ClosedCycle749:
+    timeline: Timeline725
+    book: ReconciledBook713
+
+    def __post_init__(self) -> None:
+        if type(self.timeline) is not Timeline725 or type(self.book) is not ReconciledBook713:
+            raise ValueError("MST_749_TYPED_CLOSED_CYCLE")
+        self.timeline.__post_init__()
+        self.book.__post_init__()
+        final = self.timeline.states()[-1]
+        if type(final) is not PortfolioLiquidation685 or final != self.book.book.submissions.scope.state:
+            raise ValueError("MST_749_EXACT_REPLAYED_LIQUIDATION")
+        if final.held_shares or final.base.reservations or final.pending_proceeds or final.total_risk:
+            raise ValueError("MST_749_FULLY_SETTLED_FLAT_CYCLE")
+        life = lifecycle_metrics714(self.book)
+        if life.open_orders or life.partial_orders:
+            raise ValueError("MST_749_NO_ACTIVE_ORDERS")
+
+    @property
+    def final(self) -> PortfolioLiquidation685:
+        return self.book.book.submissions.scope.state
+
+    @property
+    def settled_cash(self) -> Fraction:
+        return self.final.available_cash
+
