@@ -213,3 +213,21 @@ def buy_proofs736(result: MultiSessionResult735) -> tuple[BuyProof669, ...]:
                              s.observation.event_utc,s.remaining,True,s.fill)
                  for s in result.steps)
 
+
+def apply_reserved_buy737(state: PortfolioState674, result: MultiSessionResult735) -> PortfolioState674:
+    if type(state) is not PortfolioState674 or type(result) is not MultiSessionResult735:
+        raise ValueError("MST_737_EXACT_STATE_RESULT")
+    state.__post_init__()
+    order = result.schedule.order
+    if state.as_of != order.submitted_utc or len(state.reservations) != 1:
+        raise ValueError("MST_737_ISOLATED_INITIAL_RESERVATION")
+    r = state.reservations[0]
+    if r.risk.order != order or r.remaining != order.shares:
+        raise ValueError("MST_737_EXACT_FULL_INITIAL_RESERVATION")
+    for proof in buy_proofs736(result):
+        state = apply_buy676(state,proof)
+    status = result.state.state
+    if status in (Lifecycle666.CANCELLED,Lifecycle666.REJECTED,Lifecycle666.EXPIRED):
+        state = release_order677(state,order.order_id,result.schedule.cutoff,terminal=result.terminal)
+    return replace(state,as_of=result.schedule.cutoff)
+
