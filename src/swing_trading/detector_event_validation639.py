@@ -180,3 +180,29 @@ def cohort642(scope: EventScope639, protocol: LabelProtocol640, as_of: datetime,
     li=tuple(i for i,l in enumerate(labels) if l.mature(protocol,as_of)
              and _covered642(covered,l.target_utc-early,l.target_utc+max(late,horizon)))
     return EventCohort642(scope,protocol,as_of,events,labels,covered,ei,li)
+
+
+@dataclass(frozen=True)
+class EventMatch643:
+    pairs: tuple[tuple[int,int],...]
+    unresolved_events: tuple[int,...]
+    unresolved_labels: tuple[int,...]
+
+
+def _edge643(e: DetectorEvent639, label: SyntheticLabel640, protocol: LabelProtocol640) -> bool:
+    lead=label.target_utc-e.observed_utc
+    return -timedelta(seconds=protocol.late_seconds)<=lead<=timedelta(seconds=protocol.early_seconds)
+
+
+def match643(cohort: EventCohort642) -> EventMatch643:
+    edges=tuple((i,j) for i,e in enumerate(cohort.events) for j,l in enumerate(cohort.labels)
+                if _edge643(e,l,cohort.protocol))
+    em={i for i,_ in edges}
+    lm={j for _,j in edges}
+    pairs=tuple((i,j) for i,j in edges if i in cohort.scorable_events and j in cohort.scorable_labels
+                and sum(a==i for a,_ in edges)==1 and sum(b==j for _,b in edges)==1)
+    pe={i for i,_ in pairs}
+    pl={j for _,j in pairs}
+    ue=tuple(i for i in range(len(cohort.events)) if i not in cohort.scorable_events or (i in em and i not in pe))
+    ul=tuple(j for j in range(len(cohort.labels)) if j not in cohort.scorable_labels or (j in lm and j not in pl))
+    return EventMatch643(pairs,ue,ul)
