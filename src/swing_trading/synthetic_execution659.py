@@ -203,3 +203,39 @@ def next_liquidity664(order: OrderIntent660, terms: VenueTerms661, session: Sess
     if len(eligible) > 1 and eligible[0].event_utc == eligible[1].event_utc:
         return None
     return eligible[0]
+
+@dataclass(frozen=True)
+class SimulatedFill665:
+    order_id: str
+    observation_id: str
+    instrument_id: str
+    venue: str
+    strategy: Strategy
+    action: VNAction
+    event_utc: datetime
+    known_utc: datetime
+    session_index: int
+    shares: int
+    price: Decimal
+    terms_revision: str
+
+    @property
+    def externally_verified_fill(self) -> bool:
+        return False
+
+
+def simulate_fill665(order: OrderIntent660, terms: VenueTerms661, session: SessionWindow662,
+                     quotes: tuple[Liquidity663, ...], cutoff: datetime, *,
+                     remaining: int, complete_inventory: bool) -> SimulatedFill665 | None:
+    if type(remaining) is not int or not 0 <= remaining <= order.shares or remaining % terms.lot:
+        raise ValueError("MST_665_EXACT_REMAINING_LOTS")
+    if remaining == 0:
+        return None
+    q = next_liquidity664(order, terms, session, quotes, cutoff,
+                          complete_inventory=complete_inventory)
+    if q is None:
+        return None
+    quantity = min(remaining, q.available_shares // terms.lot * terms.lot)
+    return SimulatedFill665(order.order_id, q.observation_id, order.instrument_id,
+                            order.venue, order.plan.strategy, order.action, q.event_utc,
+                            q.known_utc, q.session_index, quantity, q.price, terms.revision)
