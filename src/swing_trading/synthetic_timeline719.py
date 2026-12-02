@@ -31,3 +31,18 @@ class Reserve719:
             raise ValueError("MST_719_BUY_PHASE_REQUIRED")
         return reserve_order675(state,self.risk)
 
+
+@dataclass(frozen=True)
+class Buy720:
+    proof: BuyProof669
+
+    def __post_init__(self) -> None:
+        if type(self.proof) is not BuyProof669:
+            raise ValueError("MST_720_EXACT_BUY_PROOF")
+        self.proof.__post_init__()
+
+    def apply(self, state: PortfolioState674) -> PortfolioState674:
+        if type(state) is not PortfolioState674:
+            raise ValueError("MST_720_BUY_PHASE_REQUIRED")
+        return apply_buy676(state,self.proof)
+
