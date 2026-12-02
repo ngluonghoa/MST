@@ -94,3 +94,26 @@ def _allocation801(row: EquityRow783, marks: tuple[InstrumentMark800, ...]) -> A
 
 def allocations801(evidence: RoundTripMarks781) -> tuple[Allocation801, ...]:
     return tuple(_allocation801(r,m) for r,m in zip(equity_rows783(evidence),instrument_marks800(evidence)))
+
+@dataclass(frozen=True)
+class EquityDelta802:
+    ordinal: int
+    settled_cash: Fraction
+    receivables: Fraction
+    marked_holdings: Fraction
+    equity: Fraction
+
+
+def _equity_delta802(before: EquityRow783, after: EquityRow783) -> EquityDelta802:
+    cash = after.settled_cash-before.settled_cash
+    receivables = after.receivables-before.receivables
+    holdings = after.marked_holdings-before.marked_holdings
+    equity = after.equity-before.equity
+    if cash+receivables+holdings!=equity:
+        raise ValueError("MST_802_EXACT_DELTA_CONSERVATION")
+    return EquityDelta802(after.transition.ordinal,cash,receivables,holdings,equity)
+
+
+def equity_deltas802(evidence: RoundTripMarks781) -> tuple[EquityDelta802, ...]:
+    rows = equity_rows783(evidence)
+    return tuple(_equity_delta802(a,b) for a,b in zip(rows,rows[1:]))
