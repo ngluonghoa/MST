@@ -46,3 +46,38 @@ def _sell_order739(schedule: SellSchedule739) -> None:
     if any(order.order_id == s.proof.order.order_id or order.alert_id == s.proof.order.alert_id for s in state.sales):
         raise ValueError("MST_739_REUSED_SALE_ID")
 
+
+@dataclass(frozen=True)
+class ReleaseInventory740:
+    schedule: SellSchedule739
+    releases: tuple[ShareRelease679, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.schedule) is not SellSchedule739:
+            raise ValueError("MST_740_EXACT_SELL_SCHEDULE")
+        self.schedule.__post_init__()
+        if type(self.releases) is not tuple or len(self.releases) > 4096:
+            raise ValueError("MST_740_BOUNDED_RELEASES")
+        _releases740(self)
+
+
+def _releases740(inventory: ReleaseInventory740) -> None:
+    state,order = inventory.schedule.initial,inventory.schedule.order
+    expected = {l.proof.fill.observation_id:l for l in state.base.lots
+                if (l.proof.fill.instrument_id,l.proof.fill.venue,l.proof.fill.strategy) ==
+                (order.instrument_id,order.venue,order.plan.strategy)}
+    actual = {}
+    for r in inventory.releases:
+        if type(r) is not ShareRelease679:
+            raise ValueError("MST_740_TYPED_RELEASE")
+        r.__post_init__()
+        key = r.lot.proof.fill.observation_id
+        if key in actual or r.known_utc > order.submitted_utc:
+            raise ValueError("MST_740_UNIQUE_PRE_SUBMISSION_RELEASE_EVIDENCE")
+        actual[key] = r.lot
+    if actual != expected:
+        raise ValueError("MST_740_EXACT_RELEVANT_LOTS")
+    prior = {r.lot.proof.fill.observation_id:r for s in state.sales for r in s.releases}
+    if any(r.lot.proof.fill.observation_id in prior and prior[r.lot.proof.fill.observation_id] != r for r in inventory.releases):
+        raise ValueError("MST_740_CONFLICTING_RELEASE_REVISION")
+
