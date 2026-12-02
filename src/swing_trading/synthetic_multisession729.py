@@ -140,3 +140,25 @@ class MatchStep732:
         if type(self.fill) is not SimulatedFill665 or actual != self.fill:
             raise ValueError("MST_732_EXACT_RECOMPUTED_FILL")
 
+
+def replay_steps733(schedule: BuySchedule730, *, before: datetime | None = None) -> tuple[MatchStep732, ...]:
+    if type(schedule) is not BuySchedule730:
+        raise ValueError("MST_733_EXACT_SCHEDULE")
+    schedule.__post_init__()
+    if before is not None:
+        require_utc(before)
+        if not schedule.order.submitted_utc <= before <= schedule.cutoff:
+            raise ValueError("MST_733_EXPLICIT_STOP_CLOCK")
+    remaining = schedule.order.shares
+    steps = []
+    for e,q in _candidates731(schedule):
+        if not remaining or (before is not None and q.event_utc >= before):
+            break
+        fill = simulate_fill665(schedule.order,e.terms,e.session,(q,),q.event_utc,
+                                 remaining=remaining,complete_inventory=True)
+        if fill is None:
+            raise ValueError("MST_733_ELIGIBLE_MATCH_INCONSISTENT")
+        steps.append(MatchStep732(schedule.order,e,q,remaining,fill))
+        remaining -= fill.shares
+    return tuple(steps)
+
