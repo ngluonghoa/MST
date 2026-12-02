@@ -192,3 +192,26 @@ def resolve_sell745(inventory: ReleaseInventory740, terminal: Terminal666 | None
     result = reconcile_order666(schedule.order,tuple(s.proof.fill for s in records),schedule.cutoff,terminal=terminal)
     return records,result,replace(liquidation,as_of=schedule.cutoff)
 
+
+@dataclass(frozen=True)
+class SellResult746:
+    inventory: ReleaseInventory740
+    terminal: Terminal666 | None
+    records: tuple[SaleRecord682,...]
+    order_state: OrderState666
+    liquidation: PortfolioLiquidation685
+
+    def __post_init__(self) -> None:
+        records,state,liquidation = resolve_sell745(self.inventory,self.terminal)
+        if type(self.records) is not tuple or self.records != records:
+            raise ValueError("MST_746_EXACT_REPLAYED_RECORDS")
+        if type(self.order_state) is not OrderState666 or self.order_state != state:
+            raise ValueError("MST_746_EXACT_LIFECYCLE")
+        if type(self.liquidation) is not PortfolioLiquidation685 or self.liquidation != liquidation:
+            raise ValueError("MST_746_EXACT_LIQUIDATION")
+
+
+def multi_sell746(inventory: ReleaseInventory740, terminal: Terminal666 | None = None) -> SellResult746:
+    records,state,liquidation = resolve_sell745(inventory,terminal)
+    return SellResult746(inventory,terminal,records,state,liquidation)
+
