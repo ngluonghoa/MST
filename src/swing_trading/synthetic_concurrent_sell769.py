@@ -212,3 +212,23 @@ def sale_capital776(result: ConcurrentSellResult774) -> SaleCapital776:
     return SaleCapital776(proceeds,settled,pending,risk,sold,
                           max(s.pending_proceeds for s in result.states),final.available_cash)
 
+
+from .synthetic_concurrent759 import ConcurrentResult765, ConcurrentReport768, concurrent_report768
+from .synthetic_portfolio_sales679 import initial_liquidation685
+
+
+@dataclass(frozen=True)
+class ConcurrentRoundTrip777:
+    buy: ConcurrentResult765
+    sell: ConcurrentSellResult774
+
+    def __post_init__(self) -> None:
+        if type(self.buy) is not ConcurrentResult765 or type(self.sell) is not ConcurrentSellResult774:
+            raise ValueError("MST_777_EXACT_BUY_SELL_RESULTS")
+        self.buy.__post_init__()
+        self.sell.__post_init__()
+        if self.buy.final.reservations:
+            raise ValueError("MST_777_ACTIVE_BUY_RESERVATIONS_UNSUPPORTED")
+        if self.sell.evidence.plan.initial!=initial_liquidation685(self.buy.final):
+            raise ValueError("MST_777_EXACT_COMMON_CAPITAL_CONTINUITY")
+
