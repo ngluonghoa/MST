@@ -139,3 +139,35 @@ def phase_inventory651(plan: PhasePlan651, records: tuple[PhaseRecord651,...], *
         raise ValueError("MST_651_COVERAGE_OUTSIDE_PLAN")
     ordered=tuple(sorted(records,key=lambda r:(r.setup.setup_id,r.observed_utc,r.event_id)))
     return PhaseInventory651(plan,ordered,c)
+
+
+@dataclass(frozen=True)
+class PhaseHistory652:
+    setup: PhaseSetup649
+    observations: tuple[PhaseObservation649,...]
+    invalidation: PhaseInvalidation650|None
+
+
+def _history652(setup: PhaseSetup649, records: tuple[PhaseRecord651,...]) -> PhaseHistory652:
+    phases=tuple(SyntheticPhase649)
+    if any(a.observed_utc>=b.observed_utc for a,b in zip(records,records[1:])):
+        raise ValueError("MST_652_UNRESOLVED_PHASE_ORDER")
+    observations: list[PhaseObservation649]=[]
+    invalidation=None
+    for r in records:
+        if invalidation is not None:
+            raise ValueError("MST_652_SETUP_ALREADY_INVALIDATED")
+        if isinstance(r,PhaseInvalidation650):
+            invalidation=r
+        else:
+            if observations and phases.index(r.phase)<phases.index(observations[-1].phase):
+                raise ValueError("MST_652_PHASE_REGRESSION")
+            observations.append(r)
+    return PhaseHistory652(setup,tuple(observations),invalidation)
+
+
+def phase_history652(inventory: PhaseInventory651) -> tuple[PhaseHistory652,...]:
+    grouped: dict[PhaseSetup649,list[PhaseRecord651]]={}
+    for r in inventory.records:
+        grouped.setdefault(r.setup,[]).append(r)
+    return tuple(_history652(k,tuple(v)) for k,v in grouped.items())
