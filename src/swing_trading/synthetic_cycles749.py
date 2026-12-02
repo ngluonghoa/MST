@@ -178,3 +178,31 @@ def chain_turnover755(chain: CycleChain752) -> ChainTurnover755:
     sell = sum((r.gross_sell_notional for r in reports),Fraction(0))
     return ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash)
 
+
+@dataclass(frozen=True)
+class ChainFill756:
+    submitted: int
+    any_fill: int
+    fully_filled: int
+    requested_shares: int
+    executed_shares: int
+    any_fill_rate: Fraction | None
+    full_fill_rate: Fraction | None
+    share_fill_rate: Fraction | None
+
+
+def chain_fill756(chain: CycleChain752) -> ChainFill756:
+    if type(chain) is not CycleChain752:
+        raise ValueError("MST_756_EXACT_CHAIN")
+    chain.__post_init__()
+    rates = tuple(lifecycle_metrics714(c.book).rates for c in chain.cycles)
+    n = sum(r.tracked_orders for r in rates)
+    any_fill = sum(r.any_fill_orders for r in rates)
+    full = sum(r.fully_filled_orders for r in rates)
+    requested = sum(r.requested_shares for r in rates)
+    executed = sum(r.executed_shares for r in rates)
+    return ChainFill756(n,any_fill,full,requested,executed,
+                        Fraction(any_fill,n) if n else None,
+                        Fraction(full,n) if n else None,
+                        Fraction(executed,requested) if requested else None)
+
