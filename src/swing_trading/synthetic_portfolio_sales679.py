@@ -312,3 +312,9 @@ def apply_sale686(state: PortfolioLiquidation685, sale: SaleRecord682) -> Portfo
     if type(sale) is not SaleRecord682 or sale.proof.fill.event_utc < state.as_of:
         raise ValueError("MST_686_CAUSAL_SALE_TRANSITION")
     return replace(state, as_of=sale.proof.cutoff, sales=state.sales + (sale,))
+
+
+def settle_cash687(state: PortfolioLiquidation685, receipt: CashReceipt684) -> PortfolioLiquidation685:
+    if type(receipt) is not CashReceipt684 or receipt.known_utc < state.as_of:
+        raise ValueError("MST_687_CAUSAL_CASH_TRANSITION")
+    return replace(state, as_of=receipt.known_utc, receipts=state.receipts + (receipt,))
