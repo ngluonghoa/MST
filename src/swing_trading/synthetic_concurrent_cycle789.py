@@ -38,3 +38,9 @@ def histories790(trip: ConcurrentRoundTrip777) -> tuple[OrderHistory710,...]:
                   tuple(s.proof.fill for s in r.records),r.terminal,cutoff),r.order_state)
                   for r in trip.sell.evidence.plan.results)
     return buys+sells
+
+from .synthetic_experiment709 import OrderBook711,ReconciledBook713,lifecycle_metrics714
+
+
+def reconciled791(trip: ConcurrentRoundTrip777) -> ReconciledBook713:
+    return ReconciledBook713(OrderBook711(submissions789(trip),histories790(trip)))
