@@ -307,3 +307,49 @@ class EquityPoint697:
         return self.settled_cash + self.receivables + marked_value696(
             self.state.actions, self.marks, self.cutoff, self.max_age_seconds)
 
+
+def _advance698(previous: EquityPoint697, current: EquityPoint697) -> None:
+    a, b = previous.state, current.state
+    if current.cutoff <= previous.cutoff or a.actions.base != b.actions.base:
+        raise ValueError("MST_698_EXACT_FROZEN_SCOPE_CHRONOLOGY")
+    old, new = a.actions.actions, b.actions.actions
+    if new[:len(old)] != old or b.receipts[:len(a.receipts)] != a.receipts:
+        raise ValueError("MST_698_HISTORY_REWRITE")
+    if any(x.known_utc <= previous.cutoff for x in new[len(old):]):
+        raise ValueError("MST_698_RETROACTIVE_ACTION_KNOWLEDGE")
+    if any(x.known_utc <= previous.cutoff for x in b.receipts[len(a.receipts):]):
+        raise ValueError("MST_698_RETROACTIVE_RECEIPT_KNOWLEDGE")
+
+
+@dataclass(frozen=True)
+class DrawdownReport698:
+    point_count: int
+    initial_equity: Fraction
+    final_equity: Fraction
+    peak_equity: Fraction
+    max_drawdown: Fraction
+    digest: str
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def drawdown_report698(points: tuple[EquityPoint697, ...]) -> DrawdownReport698:
+    if type(points) is not tuple or not 1 <= len(points) <= 4096:
+        raise ValueError("MST_698_BOUNDED_EQUITY_CURVE")
+    if any(type(p) is not EquityPoint697 for p in points):
+        raise ValueError("MST_698_TYPED_EQUITY_POINTS")
+    for p in points:
+        p.__post_init__()
+    for a, b in zip(points, points[1:]):
+        _advance698(a,b)
+    values = tuple(p.equity for p in points)
+    if values[0] <= 0 or any(v < 0 for v in values):
+        raise ValueError("MST_698_POSITIVE_INITIAL_NONNEGATIVE_EQUITY")
+    peak, maximum = values[0], Fraction(0)
+    for value in values:
+        peak = max(peak,value)
+        maximum = max(maximum,(peak-value)/peak)
+    encoded = json.dumps([asdict(p) for p in points], default=_encode678,
+                         sort_keys=True,separators=(",",":"),ensure_ascii=True)
+    return DrawdownReport698(len(points),values[0],values[-1],peak,maximum,
+                             sha256(encoded.encode("utf-8")).hexdigest())
