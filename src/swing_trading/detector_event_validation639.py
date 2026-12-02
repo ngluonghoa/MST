@@ -221,3 +221,14 @@ def counts644(cohort: EventCohort642) -> EventCounts644:
     m=match643(cohort)
     return EventCounts644(len(m.pairs),len(cohort.events)-len(m.pairs)-len(m.unresolved_events),
         len(cohort.labels)-len(m.pairs)-len(m.unresolved_labels),len(m.unresolved_events),len(m.unresolved_labels))
+
+
+def _ratio645(n: int, d: int) -> Fraction|None:
+    return Fraction(n,d) if d else None
+
+
+def precision_recall645(cohort: EventCohort642) -> tuple[Fraction|None,Fraction|None]:
+    c=counts644(cohort)
+    precision=_ratio645(c.matched,c.matched+c.false_alerts)
+    recall=_ratio645(c.matched,c.matched+c.missed)
+    return precision,recall
