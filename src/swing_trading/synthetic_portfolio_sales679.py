@@ -318,3 +318,32 @@ def settle_cash687(state: PortfolioLiquidation685, receipt: CashReceipt684) -> P
     if type(receipt) is not CashReceipt684 or receipt.known_utc < state.as_of:
         raise ValueError("MST_687_CAUSAL_CASH_TRANSITION")
     return replace(state, as_of=receipt.known_utc, receipts=state.receipts + (receipt,))
+
+
+@dataclass(frozen=True)
+class LiquidationReport688:
+    settled_proceeds: Fraction
+    pending_proceeds: Fraction
+    available_cash: Fraction
+    remaining_risk: Fraction
+    held_shares: int
+    realized_net_pnl: Fraction
+    allocated_modeled_risk: Fraction
+    realized_net_r_ratio: Fraction | None
+    digest: str
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def liquidation_report688(state: PortfolioLiquidation685) -> LiquidationReport688:
+    if type(state) is not PortfolioLiquidation685:
+        raise ValueError("MST_688_EXACT_LIQUIDATION_STATE")
+    state.__post_init__()
+    pnl = sum((s.net_pnl for s in state.sales), Fraction(0))
+    risk = sum((s.risk_released for s in state.sales), Fraction(0))
+    encoded = json.dumps(asdict(state), default=_encode678, sort_keys=True,
+                         separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return LiquidationReport688(state.settled_proceeds, state.pending_proceeds,
+                                state.available_cash, state.total_risk, state.held_shares,
+                                pnl, risk, pnl / risk if risk else None,
+                                sha256(encoded).hexdigest())
