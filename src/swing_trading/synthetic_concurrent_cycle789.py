@@ -44,3 +44,26 @@ from .synthetic_experiment709 import OrderBook711,ReconciledBook713,lifecycle_me
 
 def reconciled791(trip: ConcurrentRoundTrip777) -> ReconciledBook713:
     return ReconciledBook713(OrderBook711(submissions789(trip),histories790(trip)))
+
+from .synthetic_roundtrip779 import RoundTripMarks781,phase_equity786
+
+
+@dataclass(frozen=True)
+class ClosedConcurrent792:
+    evidence: RoundTripMarks781
+
+    def __post_init__(self) -> None:
+        if type(self.evidence) is not RoundTripMarks781:
+            raise ValueError("MST_792_EXACT_MARKED_ROUND_TRIP")
+        trip = self.evidence.trip
+        book = reconciled791(trip)
+        final = book.book.submissions.scope.state
+        if final.held_shares or final.pending_proceeds or final.total_risk or final.base.reservations:
+            raise ValueError("MST_792_FULLY_SETTLED_FLAT")
+        phase = phase_equity786(self.evidence)
+        if phase.liquidation_final!=final.available_cash or phase.initial!=trip.buy.plan.config.initial_cash:
+            raise ValueError("MST_792_EXACT_ENDPOINT_EQUITY")
+
+    @property
+    def settled_cash(self) -> Fraction:
+        return self.evidence.trip.sell.final.available_cash
