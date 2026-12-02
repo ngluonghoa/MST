@@ -84,3 +84,76 @@ class SaleProof681:
                                             remaining=self.remaining, complete_inventory=self.complete_inventory)
         if type(self.fill) is not SimulatedFill665 or expected is None or self.fill != expected:
             raise ValueError("MST_681_EXACT_RECOMPUTED_SETTLED_FILL")
+
+
+def _allocation682(proof: SaleProof681, allocation: SaleAllocation680) -> None:
+    release = allocation.release
+    lot = release.lot
+    matches = tuple(x for x in proof.inventory if x.acquisition.observation_id == allocation.acquisition_id)
+    if len(matches) != 1:
+        raise ValueError("MST_682_EXACT_ALLOCATION_INVENTORY")
+    snapshot = matches[0]
+    if snapshot != release.snapshot(snapshot.consumed_shares, proof.cutoff):
+        raise ValueError("MST_682_RELEASE_SNAPSHOT_MISMATCH")
+    if (lot.proof.fill.instrument_id, lot.proof.fill.venue, lot.proof.fill.strategy) != (
+            proof.order.instrument_id, proof.order.venue, proof.order.plan.strategy):
+        raise ValueError("MST_682_ALLOCATION_SCOPE")
+    if release.release_session > proof.session.session_index or allocation.shares > lot.proof.fill.shares - snapshot.consumed_shares:
+        raise ValueError("MST_682_SETTLED_ALLOCATION_LIMIT")
+
+
+@dataclass(frozen=True)
+class SaleRecord682:
+    proof: SaleProof681
+    allocations: tuple[SaleAllocation680, ...]
+    releases: tuple[ShareRelease679, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.proof) is not SaleProof681:
+            raise ValueError("MST_682_EXACT_SALE_PROOF")
+        if type(self.allocations) is not tuple or not 1 <= len(self.allocations) <= 4096:
+            raise ValueError("MST_682_EXPLICIT_ALLOCATION_INVENTORY")
+        if any(type(a) is not SaleAllocation680 for a in self.allocations):
+            raise ValueError("MST_682_TYPED_ALLOCATIONS")
+        if len({a.acquisition_id for a in self.allocations}) != len(self.allocations):
+            raise ValueError("MST_682_DUPLICATE_ALLOCATIONS")
+        if sum(a.shares for a in self.allocations) != self.proof.fill.shares:
+            raise ValueError("MST_682_ALLOCATION_QUANTITY_CONSERVATION")
+        _releases682(self)
+        for a in self.allocations:
+            _allocation682(self.proof, a)
+        units = {(a.release.lot.risk.currency_policy, a.release.lot.risk.unit_multiplier) for a in self.allocations}
+        if len(units) != 1 or self.proceeds < 0:
+            raise ValueError("MST_682_EXACT_UNITS_NONNEGATIVE_PROCEEDS")
+
+    @property
+    def proceeds(self) -> Fraction:
+        f = self.proof
+        multiplier = Fraction(self.allocations[0].release.lot.risk.unit_multiplier)
+        return fill_cash667(f.fill, f.terms, f.cutoff).cash_delta * multiplier
+
+    @property
+    def cost_basis(self) -> Fraction:
+        return sum((a.cost for a in self.allocations), Fraction(0))
+
+    @property
+    def risk_released(self) -> Fraction:
+        return sum((a.risk for a in self.allocations), Fraction(0))
+
+    @property
+    def net_pnl(self) -> Fraction:
+        return self.proceeds - self.cost_basis
+
+
+def _releases682(record: SaleRecord682) -> None:
+    if type(record.releases) is not tuple or len(record.releases) > 4096 or any(type(r) is not ShareRelease679 for r in record.releases):
+        raise ValueError("MST_682_TYPED_RELEASE_INVENTORY")
+    mapping = {r.lot.proof.fill.observation_id: r for r in record.releases}
+    if len(mapping) != len(record.releases) or set(mapping) != {x.acquisition.observation_id for x in record.proof.inventory}:
+        raise ValueError("MST_682_EXACT_RELEASE_INVENTORY")
+    for snapshot in record.proof.inventory:
+        r = mapping[snapshot.acquisition.observation_id]
+        if snapshot != r.snapshot(snapshot.consumed_shares, record.proof.cutoff):
+            raise ValueError("MST_682_RELEASE_REVISION_SCOPE")
+    if any(mapping.get(a.acquisition_id) != a.release for a in record.allocations):
+        raise ValueError("MST_682_ALLOCATION_RELEASE_CONFLICT")
