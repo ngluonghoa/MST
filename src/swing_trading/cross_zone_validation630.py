@@ -97,3 +97,26 @@ def trigger_history632(sequence: CrossZoneSequence630) -> tuple[ObservedTrigger6
                 seen.add(witness)
                 out.append(ObservedTrigger632(frame.cutoff_utc,witness))
     return tuple(out)
+
+
+@dataclass(frozen=True)
+class TriggerChange633:
+    observed_at_utc: datetime
+    state: str
+    private_witness: TriggerWitness593
+
+
+def trigger_changes633(sequence: CrossZoneSequence630) -> tuple[TriggerChange633,...]:
+    """Unavailable or changed evidence is not a confirmed negative label."""
+    previous: tuple[TriggerWitness593,...]=()
+    out=[]
+    for frame in sequence.private_frames:
+        current=_triggers632(frame)
+        for witness in previous:
+            if witness not in current:
+                out.append(TriggerChange633(frame.cutoff_utc,"NO_LONGER_OBSERVED_UNVERIFIED",witness))
+        for witness in current:
+            if witness not in previous:
+                out.append(TriggerChange633(frame.cutoff_utc,"OBSERVED_CANDIDATE",witness))
+        previous=current
+    return tuple(out)
