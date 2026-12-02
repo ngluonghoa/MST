@@ -1,0 +1,58 @@
+"""§630 chronological cross-zone replay; private fictional/candidate evidence only."""
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Callable, cast
+
+from .market_data import MarketBarKey, Timeframe
+from .private_multitf_readiness import BASELINE_CORE_TF, BaselineResolvedInputs, PrivateMultiTfDenied
+from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
+from .unified_mode459 import EngineMode
+from .position_risk596 import CrossZonePreview598, evaluate_cross_zone598
+from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
+
+
+@dataclass(frozen=True)
+class CrossZoneFrame630:
+    cutoff_utc: datetime
+    reason: str
+    private_inputs: BaselineResolvedInputs|None
+    private_preview: CrossZonePreview598|None
+
+
+@dataclass(frozen=True)
+class CrossZoneSequence630:
+    private_plan: ValidationPlan461
+    private_frames: tuple[CrossZoneFrame630,...]
+
+    @property
+    def action_eligible(self) -> bool:
+        return False
+
+
+def replay_cross_zone630(plan: ValidationPlan461, *, instrument_id: str, exchange: str,
+                         m5_armed: bool, market_bar_keys: tuple[MarketBarKey,...],
+                         source_rows: tuple[CanonicalCandleV12,...]) -> CrossZoneSequence630:
+    if type(plan) is not ValidationPlan461 or type(m5_armed) is not bool:
+        raise ValueError("MST_630_EXACT_SCOPE")
+    if plan.profile.trend_plan is not None:
+        raise ValueError("MST_630_EXPLICIT_VARIANT_PROFILE_ONLY")
+    frames=BASELINE_CORE_TF+((Timeframe.M5,) if m5_armed else ())
+    BaselineResolvedInputs(instrument_id=instrument_id,exchange=exchange,m5_armed=m5_armed,
+                           as_of_utc=plan.frozen_at_utc,buckets=tuple((tf,()) for tf in frames))
+    inventory=cast(Callable[...,dict[Timeframe,tuple[MarketBarKey,...]]],_key_inventory461)(
+        market_bar_keys,instrument_id=instrument_id,exchange=exchange,frames=frames)
+    grouped=cast(Callable[...,dict[MarketBarKey,tuple[CanonicalCandleV12,...]]],_group_rows461)(
+        market_bar_keys,source_rows)
+    resolve=cast(Callable[...,tuple[ResolvedBarSnapshotV12,...]],_resolved_bucket461)
+    out=[]
+    for cutoff in plan.scoring_cutoffs_utc:
+        buckets=tuple((tf,resolve(keys,grouped,cutoff)) for tf,keys in inventory.items())
+        try:
+            inputs=BaselineResolvedInputs(instrument_id=instrument_id,exchange=exchange,
+                                          m5_armed=m5_armed,as_of_utc=cutoff,buckets=buckets)
+        except PrivateMultiTfDenied:
+            out.append(CrossZoneFrame630(cutoff,"INPUT_DENIED_UNVERIFIED",None,None))
+            continue
+        preview=evaluate_cross_zone598(inputs,mode=EngineMode.VALIDATION,profile=plan.profile)
+        out.append(CrossZoneFrame630(cutoff,"CANDIDATE_ONLY_UNVERIFIED",inputs,preview))
+    return CrossZoneSequence630(plan,tuple(out))
