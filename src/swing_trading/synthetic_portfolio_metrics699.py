@@ -130,3 +130,20 @@ def outcome_distribution702(scope: MetricScope699) -> OutcomeDistribution702:
                                   sum(v < 0 for v in values),
                                   sum(v == 0 for v in values))
 
+
+@dataclass(frozen=True)
+class OutcomeQuality703:
+    closed_count: int
+    expectancy_net_r: Fraction | None
+    gross_positive_net_pnl: Fraction
+    gross_negative_net_pnl_magnitude: Fraction
+    profit_factor: Fraction | None
+
+
+def outcome_quality703(scope: MetricScope699) -> OutcomeQuality703:
+    lots = closed_lots701(scope)
+    gains = sum((l.net_pnl for l in lots if l.net_pnl > 0),Fraction(0))
+    losses = sum((-l.net_pnl for l in lots if l.net_pnl < 0),Fraction(0))
+    mean_r = sum((l.net_r for l in lots),Fraction(0))/len(lots) if lots else None
+    return OutcomeQuality703(len(lots),mean_r,gains,losses,gains/losses if losses else None)
+
