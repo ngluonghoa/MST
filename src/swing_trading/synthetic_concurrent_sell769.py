@@ -40,3 +40,30 @@ def _scope769(plan: ConcurrentSellPlan769,result: SellResult746) -> None:
     if schedule.initial != plan.initial or schedule.cutoff != plan.cutoff:
         raise ValueError("MST_769_EXACT_SHARED_INITIAL_AND_CUTOFF")
 
+
+def validate_sell_inventory770(plan: ConcurrentSellPlan769) -> None:
+    if type(plan) is not ConcurrentSellPlan769:
+        raise ValueError("MST_770_EXACT_PLAN")
+    plan.__post_init__()
+    orders = set(plan.initial.base.order_ids)
+    alerts = set(plan.initial.base.alert_ids)
+    observations = {l.proof.fill.observation_id for l in plan.initial.base.lots}
+    for s in plan.initial.sales:
+        orders.add(s.proof.order.order_id)
+        alerts.add(s.proof.order.alert_id)
+        observations.add(s.proof.fill.observation_id)
+    instruments: set[tuple[str,str]] = set()
+    for r in plan.results:
+        schedule = r.inventory.schedule
+        o = schedule.order
+        key = o.instrument_id,o.venue
+        if o.order_id in orders or o.alert_id in alerts or key in instruments:
+            raise ValueError("MST_770_REUSED_ORDER_OR_COMPETING_INSTRUMENT")
+        ids = {q.observation_id for e in schedule.sessions for q in e.observations}
+        if observations & ids:
+            raise ValueError("MST_770_REUSED_GLOBAL_LIQUIDITY")
+        orders.add(o.order_id)
+        alerts.add(o.alert_id)
+        observations.update(ids)
+        instruments.add(key)
+
