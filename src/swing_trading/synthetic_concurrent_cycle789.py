@@ -132,3 +132,26 @@ def disjoint794(cycles: tuple[ClosedConcurrent792,...]) -> None:
             key = mark.instrument_id,mark.venue,mark.revision
             if revisions.setdefault(key,mark)!=mark:
                 raise ValueError("MST_794_MARK_REVISION_REWRITE")
+
+@dataclass(frozen=True)
+class ConcurrentChain795:
+    cycles: tuple[ClosedConcurrent792,...]
+
+    def __post_init__(self) -> None:
+        if type(self.cycles) is not tuple or not 1<=len(self.cycles)<=4096:
+            raise ValueError("MST_795_BOUNDED_NONEMPTY_CHAIN")
+        for cycle in self.cycles:
+            if type(cycle) is not ClosedConcurrent792:
+                raise ValueError("MST_795_EXACT_CYCLE")
+            cycle.__post_init__()
+        disjoint794(self.cycles)
+        for a,b in zip(self.cycles,self.cycles[1:]):
+            funding793(a,b.evidence.trip.buy.plan.config)
+
+    @property
+    def initial_cash(self) -> Fraction:
+        return self.cycles[0].evidence.trip.buy.plan.config.initial_cash
+
+    @property
+    def final_cash(self) -> Fraction:
+        return self.cycles[-1].settled_cash
