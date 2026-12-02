@@ -232,3 +232,15 @@ def precision_recall645(cohort: EventCohort642) -> tuple[Fraction|None,Fraction|
     precision=_ratio645(c.matched,c.matched+c.false_alerts)
     recall=_ratio645(c.matched,c.matched+c.missed)
     return precision,recall
+
+
+@dataclass(frozen=True)
+class Exposure646:
+    requested_symbol_days: int
+    complete_symbol_days: int
+    false_alerts_per_complete_symbol_day: Fraction|None
+
+
+def exposure646(cohort: EventCohort642) -> Exposure646:
+    count=sum(w.detector_complete and w.labels_complete for w in cohort.coverage)
+    return Exposure646(len(cohort.coverage),count,_ratio645(counts644(cohort).false_alerts,count))
