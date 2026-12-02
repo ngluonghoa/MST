@@ -306,3 +306,9 @@ class PortfolioLiquidation685:
 
 def initial_liquidation685(base: PortfolioState674) -> PortfolioLiquidation685:
     return PortfolioLiquidation685(base, base.as_of)
+
+
+def apply_sale686(state: PortfolioLiquidation685, sale: SaleRecord682) -> PortfolioLiquidation685:
+    if type(sale) is not SaleRecord682 or sale.proof.fill.event_utc < state.as_of:
+        raise ValueError("MST_686_CAUSAL_SALE_TRANSITION")
+    return replace(state, as_of=sale.proof.cutoff, sales=state.sales + (sale,))
