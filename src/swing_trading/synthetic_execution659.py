@@ -114,3 +114,29 @@ class VenueTerms661:
 
     def price_valid(self, price: Decimal) -> bool:
         return _positive(price) and self.lower <= price <= self.upper and price % self.tick == 0
+
+@dataclass(frozen=True)
+class SessionWindow662:
+    venue: str
+    calendar_revision: str
+    session_index: int
+    known_utc: datetime
+    opened_utc: datetime
+    closed_utc: datetime
+    matching_allowed: bool
+
+    def __post_init__(self) -> None:
+        for t in (self.known_utc, self.opened_utc, self.closed_utc):
+            require_utc(t)
+        if self.venue not in ("HOSE", "HNX", "UPCOM") or not _identifier(self.calendar_revision):
+            raise ValueError("MST_662_CALENDAR_SCOPE")
+        if type(self.session_index) is not int or self.session_index < 0:
+            raise ValueError("MST_662_SESSION_INDEX")
+        if self.opened_utc >= self.closed_utc or type(self.matching_allowed) is not bool:
+            raise ValueError("MST_662_EXPLICIT_WINDOW")
+
+    def permits(self, venue: str, event: datetime, cutoff: datetime) -> bool:
+        require_utc(event)
+        require_utc(cutoff)
+        return (self.venue == venue and self.matching_allowed and self.known_utc <= event
+                and self.opened_utc <= event < self.closed_utc and event <= cutoff)
