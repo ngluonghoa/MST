@@ -274,3 +274,23 @@ def apply_buy676(state: PortfolioState674, proof: BuyProof669) -> PortfolioState
         updated += (Reservation672(r.risk, remaining),)
     return replace(state, as_of=proof.cutoff, cash=state.cash - lot.acquisition_cost,
                    reservations=updated, lots=state.lots + (lot,))
+
+
+def release_order677(state: PortfolioState674, order_id: str, cutoff: datetime,
+                     *, terminal: Terminal666 | None = None) -> PortfolioState674:
+    require_utc(cutoff)
+    if cutoff < state.as_of:
+        raise ValueError("MST_677_BACKDATED_RELEASE")
+    r = _reservation676(state, order_id)
+    order = r.risk.order
+    if terminal is None:
+        if cutoff < order.expires_utc:
+            raise ValueError("MST_677_EXPLICIT_TERMINAL_REQUIRED")
+    else:
+        if type(terminal) is not Terminal666 or terminal.order_id != order_id:
+            raise ValueError("MST_677_EXACT_TERMINAL_SCOPE")
+        if not max(state.as_of, order.submitted_utc) <= terminal.event_utc < order.expires_utc or terminal.known_utc > cutoff:
+            raise ValueError("MST_677_CAUSAL_TERMINAL")
+        if terminal.state is Lifecycle666.REJECTED and r.remaining != order.shares:
+            raise ValueError("MST_677_REJECTED_AFTER_FILL")
+    return replace(state, as_of=cutoff, reservations=tuple(x for x in state.reservations if x != r))
