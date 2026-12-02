@@ -67,3 +67,16 @@ class Release721:
             raise ValueError("MST_721_BUY_PHASE_REQUIRED")
         return release_order677(state,self.order_id,self.cutoff,terminal=self.terminal)
 
+
+@dataclass(frozen=True)
+class Freeze722:
+    cutoff: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+
+    def apply(self, state: PortfolioState674) -> PortfolioLiquidation685:
+        if type(state) is not PortfolioState674 or self.cutoff < state.as_of:
+            raise ValueError("MST_722_EXACT_CAUSAL_BUY_FREEZE")
+        return initial_liquidation685(replace(state,as_of=self.cutoff))
+
