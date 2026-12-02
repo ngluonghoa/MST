@@ -74,3 +74,22 @@ def _candidates820(family: Family820) -> None:
         raise ValueError("MST_820_EXACT_CANDIDATE_INVENTORY")
     if len({c.parameters for c in family.candidates})!=len(family.candidates):
         raise ValueError("MST_820_DISTINCT_PARAMETER_CONFIGURATIONS")
+
+def _sha821(value: str) -> bool:
+    return type(value) is str and len(value)==64 and all(c in "0123456789abcdef" for c in value)
+
+
+@dataclass(frozen=True)
+class Score821:
+    candidate_digest: str
+    sample_id: str
+    net_r: Fraction
+    known_at: datetime
+    synthetic_only: bool = True
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_at)
+        if not _sha821(self.candidate_digest) or not _id819(self.sample_id):
+            raise ValueError("MST_821_EXACT_SCORE_IDENTITY")
+        if type(self.net_r) is not Fraction or self.synthetic_only is not True:
+            raise ValueError("MST_821_EXACT_SYNTHETIC_OUTCOME")
