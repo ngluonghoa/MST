@@ -8,7 +8,9 @@ from .private_multitf_readiness import BASELINE_CORE_TF, BaselineResolvedInputs,
 from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
 from .unified_mode459 import EngineMode
 from .candidate_events591 import TriggerWitness593, inspect_trigger593, OriginWitness591, inspect_origin591, CandidateSelection594, CandidateConflict595
-from .position_risk596 import CrossZonePreview598, evaluate_cross_zone598
+from .position_risk596 import (CrossZonePreview598, evaluate_cross_zone598,
+    AggregateBudget598, AggregateRisk598, aggregate_risk598)
+from .candidate_inventory589 import VariantKey589
 from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
 
 
@@ -185,4 +187,39 @@ def conflict_changes636(sequence: CrossZoneSequence630) -> tuple[ConflictChange6
             if item not in previous:
                 out.append(ConflictChange636(frame.cutoff_utc,item.reason,item))
         previous=current
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class RiskRequest637:
+    cutoff_utc: datetime
+    budget: AggregateBudget598
+    representatives: tuple[VariantKey589,...]
+
+
+@dataclass(frozen=True)
+class RiskFrame637:
+    cutoff_utc: datetime
+    private_risk: AggregateRisk598|None
+    reason: str
+
+
+def risk_replay637(sequence: CrossZoneSequence630, *,
+                   requests: tuple[RiskRequest637,...]) -> tuple[RiskFrame637,...]:
+    if type(requests) is not tuple or any(type(r) is not RiskRequest637 for r in requests):
+        raise ValueError("MST_637_EXACT_RISK_REQUESTS")
+    by_cutoff={r.cutoff_utc:r for r in requests}
+    cutoffs={f.cutoff_utc for f in sequence.private_frames}
+    if len(by_cutoff)!=len(requests) or not set(by_cutoff)<=cutoffs:
+        raise ValueError("MST_637_EXACT_RISK_CUTOFFS")
+    out=[]
+    for frame in sequence.private_frames:
+        req=by_cutoff.get(frame.cutoff_utc)
+        if req is None or frame.private_inputs is None or frame.private_preview is None:
+            reason="RISK_REQUEST_NOT_PROVIDED" if req is None else "INPUT_DENIED_UNVERIFIED"
+            out.append(RiskFrame637(frame.cutoff_utc,None,reason))
+            continue
+        risk=aggregate_risk598(frame.private_inputs,frame.private_preview.private_evidence,
+                               budget=req.budget,representatives=req.representatives)
+        out.append(RiskFrame637(frame.cutoff_utc,risk,risk.reason))
     return tuple(out)
