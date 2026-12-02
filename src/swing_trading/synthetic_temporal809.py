@@ -213,3 +213,31 @@ class WalkPlan815:
         for a,b in zip(self.pairs,self.pairs[1:]):
             if a.score.stop > b.score.start or a.train.start > b.train.start or a.train.stop > b.train.stop:
                 raise ValueError("MST_815_ORDERED_NONOVERLAP_WALK_SCORES")
+
+@dataclass(frozen=True)
+class WalkSamples816:
+    train_ids: tuple[str,...]
+    score_ids: tuple[str,...]
+    purged_ids: tuple[str,...]
+
+
+def _walk_samples816(pair: WalkPair815, samples: tuple[Footprint811,...]) -> WalkSamples816:
+    train = tuple(s for s in samples if pair.train.contains(s.decision_at))
+    score = tuple(s for s in samples if pair.score.contains(s.decision_at))
+    train_ids = tuple(s.sample_id for s in train if s.exposure_end < pair.train.stop)
+    score_ids = tuple(s.sample_id for s in score if s.exposure_end < pair.score.stop)
+    purged = tuple(s.sample_id for s in train if s.exposure_end >= pair.train.stop)
+    purged += tuple(s.sample_id for s in score if s.exposure_end >= pair.score.stop)
+    return WalkSamples816(train_ids,score_ids,purged)
+
+
+def walk_samples816(walk: WalkPlan815, samples: tuple[Footprint811,...],
+                    as_of: datetime) -> tuple[WalkSamples816,...]:
+    require_utc(as_of)
+    if type(walk) is not WalkPlan815:
+        raise ValueError("MST_816_EXACT_WALK_PLAN")
+    walk.__post_init__()
+    if as_of < walk.pairs[-1].score.stop:
+        raise ValueError("MST_816_WALK_NOT_COMPLETELY_OBSERVED")
+    inventory = _inventory813(samples)
+    return tuple(_walk_samples816(pair,inventory) for pair in walk.pairs)
