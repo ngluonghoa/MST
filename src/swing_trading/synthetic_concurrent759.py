@@ -91,3 +91,22 @@ def validate_inventory761(plan: ConcurrentPlan760) -> None:
             raise ValueError("MST_761_REUSED_LIQUIDITY_OBSERVATION")
         observations.update(ids)
 
+
+from .synthetic_timeline719 import Reserve719, Buy720, Release721
+
+ConcurrentEvent762 = Reserve719 | Buy720 | Release721
+
+
+def order_events762(buy: ConcurrentBuy759) -> tuple[ConcurrentEvent762,...]:
+    if type(buy) is not ConcurrentBuy759:
+        raise ValueError("MST_762_EXACT_BUY")
+    buy.__post_init__()
+    result = buy.result
+    events: list[ConcurrentEvent762] = [Reserve719(buy.risk)]
+    events.extend(Buy720(p) for p in buy_proofs736(result))
+    if result.terminal is not None:
+        events.append(Release721(buy.risk.order.order_id,result.terminal.known_utc,result.terminal))
+    elif result.state.state is Lifecycle666.EXPIRED:
+        events.append(Release721(buy.risk.order.order_id,buy.risk.order.expires_utc))
+    return tuple(events)
+
