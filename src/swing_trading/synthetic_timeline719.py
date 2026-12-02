@@ -112,3 +112,47 @@ class Settle724:
             raise ValueError("MST_724_LIQUIDATION_PHASE_REQUIRED")
         return settle_cash687(state,self.receipt)
 
+
+TimelineEvent725 = Reserve719 | Buy720 | Release721 | Freeze722 | Sell723 | Settle724
+TimelineState725 = PortfolioState674 | PortfolioLiquidation685
+
+
+def _step725(state: TimelineState725, event: TimelineEvent725) -> TimelineState725:
+    if isinstance(event,(Reserve719,Buy720,Release721,Freeze722)):
+        if type(state) is not PortfolioState674:
+            raise ValueError("MST_725_BUY_PHASE_CLOSED")
+        return event.apply(state)
+    if isinstance(event,(Sell723,Settle724)):
+        if type(state) is not PortfolioLiquidation685:
+            raise ValueError("MST_725_LIQUIDATION_PHASE_NOT_STARTED")
+        return event.apply(state)
+    raise ValueError("MST_725_EXACT_EVENT")
+
+
+@dataclass(frozen=True)
+class Timeline725:
+    config: PortfolioConfig671
+    events: tuple[TimelineEvent725, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.config) is not PortfolioConfig671:
+            raise ValueError("MST_725_EXACT_INITIAL_CONFIG")
+        self.config.__post_init__()
+        if type(self.events) is not tuple or len(self.events) > 4096:
+            raise ValueError("MST_725_BOUNDED_EVENT_HISTORY")
+        self.states()
+
+    def states(self) -> tuple[TimelineState725, ...]:
+        state: TimelineState725 = initial_portfolio674(self.config)
+        states = [state]
+        for event in self.events:
+            if type(event) not in (Reserve719,Buy720,Release721,Freeze722,Sell723,Settle724):
+                raise ValueError("MST_725_TYPED_EVENT")
+            event.__post_init__()
+            new = _step725(state,event)
+            if new.as_of < state.as_of:
+                raise ValueError("MST_725_NONDECREASING_CAUSAL_CLOCK")
+            states.append(new)
+            state = new
+        return tuple(states)
+
