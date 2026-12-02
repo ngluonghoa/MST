@@ -126,3 +126,25 @@ class Reservation672:
     @property
     def risk_reserved(self) -> Fraction:
         return self.risk.risk_per_share * self.remaining
+
+
+@dataclass(frozen=True)
+class PositionLot673:
+    risk: BuyRisk670
+    proof: BuyProof669
+
+    def __post_init__(self) -> None:
+        if type(self.risk) is not BuyRisk670 or type(self.proof) is not BuyProof669:
+            raise ValueError("MST_673_TYPED_POSITION_EVIDENCE")
+        if (self.proof.order, self.proof.terms) != (self.risk.order, self.risk.terms):
+            raise ValueError("MST_673_EXACT_ORDER_TERMS")
+        if self.proof.fill.price <= self.risk.stop:
+            raise ValueError("MST_673_ENTRY_AT_OR_BELOW_STOP")
+
+    @property
+    def acquisition_cost(self) -> Fraction:
+        return -fill_cash667(self.proof.fill, self.proof.terms, self.proof.cutoff).cash_delta * Fraction(self.risk.unit_multiplier)
+
+    @property
+    def reserved_risk(self) -> Fraction:
+        return self.risk.risk_per_share * self.proof.fill.shares
