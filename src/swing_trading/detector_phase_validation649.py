@@ -188,3 +188,46 @@ def phase_times653(history: PhaseHistory652) -> PhaseTimes653:
     return PhaseTimes653(first.get(SyntheticPhase649.CANDIDATE),first.get(SyntheticPhase649.EARLY),
                          first.get(SyntheticPhase649.CONFIRMED),
                          history.invalidation.observed_utc if history.invalidation is not None else None)
+
+
+class PhaseOutcome654(str,Enum):
+    CONVERTED="CONVERTED"
+    INVALIDATED="INVALIDATED"
+    EXPIRED="EXPIRED"
+    CENSORED="CENSORED"
+    UNRESOLVED="UNRESOLVED"
+    NO_WARNING="NO_WARNING"
+
+
+@dataclass(frozen=True)
+class PhaseConversion654:
+    setup: PhaseSetup649
+    warning_utc: datetime|None
+    outcome: PhaseOutcome654
+    terminal_utc: datetime|None
+
+
+def _conversion654(inventory: PhaseInventory651, h: PhaseHistory652,
+                   warning: SyntheticPhase649) -> PhaseConversion654:
+    times=phase_times653(h)
+    start=times.candidate_utc if warning is SyntheticPhase649.CANDIDATE else times.early_utc
+    if start is None:
+        return PhaseConversion654(h.setup,None,PhaseOutcome654.NO_WARNING,None)
+    deadline=start+timedelta(seconds=inventory.plan.horizon_seconds)
+    if times.confirmed_utc is not None and times.confirmed_utc<=deadline:
+        end,outcome=times.confirmed_utc,PhaseOutcome654.CONVERTED
+    elif times.invalidated_utc is not None and times.invalidated_utc<=deadline:
+        end,outcome=times.invalidated_utc,PhaseOutcome654.INVALIDATED
+    elif inventory.plan.as_of<deadline:
+        return PhaseConversion654(h.setup,start,PhaseOutcome654.CENSORED,None)
+    else:
+        end,outcome=deadline,PhaseOutcome654.EXPIRED
+    if not any(w.covers(start,end) for w in inventory.coverage):
+        return PhaseConversion654(h.setup,start,PhaseOutcome654.UNRESOLVED,None)
+    return PhaseConversion654(h.setup,start,outcome,end)
+
+
+def conversions654(inventory: PhaseInventory651, warning: SyntheticPhase649) -> tuple[PhaseConversion654,...]:
+    if type(warning) is not SyntheticPhase649 or warning is SyntheticPhase649.CONFIRMED:
+        raise ValueError("MST_654_EXPLICIT_WARNING_PHASE")
+    return tuple(_conversion654(inventory,h,warning) for h in phase_history652(inventory))
