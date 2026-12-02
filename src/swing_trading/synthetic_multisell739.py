@@ -147,3 +147,26 @@ def sale_record743(inventory: ReleaseInventory740, state: PortfolioLiquidation68
     allocations = _allocate743(inventory.releases,snapshots,q.session_index,fill.shares)
     return SaleRecord682(proof,allocations,inventory.releases)
 
+
+def replay_sales744(inventory: ReleaseInventory740, *, before: datetime | None = None) -> tuple[tuple[SaleRecord682,...],PortfolioLiquidation685]:
+    if type(inventory) is not ReleaseInventory740:
+        raise ValueError("MST_744_EXACT_RELEASE_INVENTORY")
+    inventory.__post_init__()
+    schedule = inventory.schedule
+    if before is not None:
+        require_utc(before)
+        if not schedule.order.submitted_utc <= before <= schedule.cutoff:
+            raise ValueError("MST_744_EXACT_STOP_CLOCK")
+    state = schedule.initial
+    records = []
+    remaining = schedule.order.shares
+    for e,q in _candidates731(schedule.order,schedule.sessions):
+        if not remaining or (before is not None and q.event_utc >= before):
+            break
+        record = sale_record743(inventory,state,e,q,remaining)
+        if record is not None:
+            state = apply_sale686(state,record)
+            records.append(record)
+            remaining -= record.proof.fill.shares
+    return tuple(records),state
+
