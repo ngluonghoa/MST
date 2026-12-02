@@ -7,7 +7,7 @@ from .market_data import MarketBarKey, Timeframe
 from .private_multitf_readiness import BASELINE_CORE_TF, BaselineResolvedInputs, PrivateMultiTfDenied
 from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
 from .unified_mode459 import EngineMode
-from .candidate_events591 import TriggerWitness593, inspect_trigger593
+from .candidate_events591 import TriggerWitness593, inspect_trigger593, OriginWitness591, inspect_origin591
 from .position_risk596 import CrossZonePreview598, evaluate_cross_zone598
 from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
 
@@ -119,4 +119,24 @@ def trigger_changes633(sequence: CrossZoneSequence630) -> tuple[TriggerChange633
             if witness not in previous:
                 out.append(TriggerChange633(frame.cutoff_utc,"OBSERVED_CANDIDATE",witness))
         previous=current
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class ObservedOrigin634:
+    first_observed_utc: datetime
+    private_origin: OriginWitness591
+
+
+def origin_history634(sequence: CrossZoneSequence630) -> tuple[ObservedOrigin634,...]:
+    seen: set[OriginWitness591]=set()
+    out=[]
+    for frame in sequence.private_frames:
+        if frame.private_inputs is None or frame.private_preview is None:
+            continue
+        for evidence in frame.private_preview.private_evidence:
+            w=inspect_origin591(frame.private_inputs,evidence)
+            if w is not None and w not in seen:
+                seen.add(w)
+                out.append(ObservedOrigin634(frame.cutoff_utc,w))
     return tuple(out)
