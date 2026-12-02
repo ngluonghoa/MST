@@ -80,3 +80,19 @@ class Freeze722:
             raise ValueError("MST_722_EXACT_CAUSAL_BUY_FREEZE")
         return initial_liquidation685(replace(state,as_of=self.cutoff))
 
+
+@dataclass(frozen=True)
+class Sell723:
+    record: SaleRecord682
+
+    def __post_init__(self) -> None:
+        if type(self.record) is not SaleRecord682:
+            raise ValueError("MST_723_EXACT_SALE")
+        self.record.proof.__post_init__()
+        self.record.__post_init__()
+
+    def apply(self, state: PortfolioLiquidation685) -> PortfolioLiquidation685:
+        if type(state) is not PortfolioLiquidation685:
+            raise ValueError("MST_723_LIQUIDATION_PHASE_REQUIRED")
+        return apply_sale686(state,self.record)
+
