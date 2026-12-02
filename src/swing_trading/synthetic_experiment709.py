@@ -105,3 +105,34 @@ def _history_inventory711(book: OrderBook711) -> None:
     if seen != set(expected):
         raise ValueError("MST_711_MISSING_ORDER_HISTORY")
 
+
+def _portfolio_fills712(book: OrderBook711) -> dict[str, SimulatedFill665]:
+    s = book.submissions.scope.state
+    fills = tuple(l.proof.fill for l in s.base.lots) + tuple(r.proof.fill for r in s.sales)
+    return {f.observation_id:f for f in fills}
+
+
+def _portfolio_orders712(book: OrderBook711) -> dict[str, OrderIntent660]:
+    s = book.submissions.scope.state
+    orders = (tuple(l.proof.order for l in s.base.lots)
+              + tuple(r.risk.order for r in s.base.reservations)
+              + tuple(r.proof.order for r in s.sales))
+    return {o.order_id:o for o in orders}
+
+
+def reconcile_portfolio712(book: OrderBook711) -> None:
+    if type(book) is not OrderBook711:
+        raise ValueError("MST_712_EXACT_ORDER_BOOK")
+    book.__post_init__()
+    actual = {f.observation_id:f for h in book.histories for f in h.fills}
+    if actual != _portfolio_fills712(book):
+        raise ValueError("MST_712_EXACT_PORTFOLIO_FILL_INVENTORY")
+    orders = {o.order_id:o for o in book.submissions.orders}
+    if any(orders.get(key) != o for key,o in _portfolio_orders712(book).items()):
+        raise ValueError("MST_712_EXACT_PORTFOLIO_ORDER")
+    base = book.submissions.scope.state.base
+    for key,alert in zip(base.order_ids,base.alert_ids):
+        o = orders.get(key)
+        if o is None or o.alert_id != alert or o.action is not VNAction.BUY:
+            raise ValueError("MST_712_MISSING_TRACKED_BUY")
+
