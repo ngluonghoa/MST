@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import Enum
+from fractions import Fraction
 
 from .contracts import Strategy
 from .replay import require_utc
@@ -327,3 +328,34 @@ def _terminal666(order: OrderIntent660, fills: tuple[SimulatedFill665, ...], cut
     if terminal.state is Lifecycle666.REJECTED and quantity:
         raise ValueError("MST_666_REJECTED_AFTER_FILL")
     return OrderState666(terminal.state, quantity, order.shares - quantity)
+
+@dataclass(frozen=True)
+class FillCash667:
+    gross: Fraction
+    commission: Fraction
+    tax: Fraction
+    slippage: Fraction
+    cash_delta: Fraction
+
+
+def fill_cash667(fill: SimulatedFill665, terms: VenueTerms661, cutoff: datetime) -> FillCash667:
+    require_utc(cutoff)
+    if type(fill) is not SimulatedFill665 or type(terms) is not VenueTerms661:
+        raise ValueError("MST_667_TYPED_FILL_TERMS")
+    if (fill.venue, fill.terms_revision) != (terms.venue, terms.revision):
+        raise ValueError("MST_667_EXACT_RULE_REVISION")
+    if not terms.known_utc <= fill.event_utc or not terms.effective_from <= fill.event_utc < terms.effective_until:
+        raise ValueError("MST_667_DATED_KNOWN_TERMS")
+    if not fill.event_utc <= fill.known_utc <= cutoff or not terms.price_valid(fill.price):
+        raise ValueError("MST_667_CAUSAL_PRICE")
+    if type(fill.shares) is not int or fill.shares <= 0 or fill.shares % terms.lot:
+        raise ValueError("MST_667_WHOLE_LOT")
+    if type(fill.action) is not VNAction:
+        raise ValueError("MST_667_EXPLICIT_SIDE")
+    gross = Fraction(fill.price) * fill.shares
+    buy = fill.action is VNAction.BUY
+    commission = gross * Fraction(terms.buy_fee if buy else terms.sell_fee)
+    tax = Fraction(0) if buy else gross * Fraction(terms.sell_tax)
+    slip = Fraction(terms.slippage_per_share) * fill.shares
+    delta = -gross - commission - slip if buy else gross - commission - tax - slip
+    return FillCash667(gross, commission, tax, slip, delta)
