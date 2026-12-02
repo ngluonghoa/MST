@@ -7,7 +7,7 @@ import json
 from .replay import require_utc
 from .synthetic_execution659 import OrderIntent660, Terminal666, Lifecycle666, OrderState666, Liquidity663, SettlementLot668, simulate_settled_sell668, reconcile_order666, _identifier
 from .synthetic_multisession729 import SessionEvidence729, _schedule730, _candidates731
-from .synthetic_portfolio_sales679 import PortfolioLiquidation685, ShareRelease679, SaleAllocation680, SaleProof681, SaleRecord682, apply_sale686
+from .synthetic_portfolio_sales679 import PortfolioLiquidation685, ShareRelease679, SaleAllocation680, SaleProof681, SaleRecord682, apply_sale686, CashReceipt684, settle_cash687
 from .synthetic_portfolio669 import _encode678
 from .vn_backtest_execution_fixture import VNAction
 
@@ -247,3 +247,22 @@ def sell_report747(result: SellResult746) -> SellReport747:
                          proceeds,cost,proceeds-cost,risk,pending,result.liquidation.available_cash,
                          sha256(encoded.encode("utf-8")).hexdigest())
 
+
+def settle_all748(result: SellResult746, receipts: tuple[CashReceipt684,...]) -> PortfolioLiquidation685:
+    if type(result) is not SellResult746:
+        raise ValueError("MST_748_EXACT_SELL_RESULT")
+    result.__post_init__()
+    if type(receipts) is not tuple or len(receipts) != len(result.records):
+        raise ValueError("MST_748_COMPLETE_NEW_RECEIPT_INVENTORY")
+    expected = {s.proof.fill.observation_id:s for s in result.records}
+    state = result.liquidation
+    for receipt in receipts:
+        if type(receipt) is not CashReceipt684:
+            raise ValueError("MST_748_TYPED_CASH_RECEIPT")
+        receipt.terms.__post_init__()
+        receipt.__post_init__()
+        sale = receipt.terms.sale
+        if expected.pop(sale.proof.fill.observation_id,None) != sale:
+            raise ValueError("MST_748_EXACT_NEW_SALE_RECEIPT")
+        state = settle_cash687(state,receipt)
+    return state
