@@ -237,3 +237,16 @@ def _positions674(state: PortfolioState674) -> None:
 
 def initial_portfolio674(config: PortfolioConfig671) -> PortfolioState674:
     return PortfolioState674(config, config.frozen_utc, config.initial_cash)
+
+
+def reserve_order675(state: PortfolioState674, risk: BuyRisk670) -> PortfolioState674:
+    order = risk.order
+    if order.submitted_utc < state.as_of:
+        raise ValueError("MST_675_BACKDATED_RESERVATION")
+    if order.order_id in state.order_ids or order.alert_id in state.alert_ids:
+        raise ValueError("MST_675_ORDER_OR_ALERT_REUSE")
+    reservation = Reservation672(risk, order.shares)
+    return replace(state, as_of=order.submitted_utc,
+                   reservations=state.reservations + (reservation,),
+                   order_ids=state.order_ids + (order.order_id,),
+                   alert_ids=state.alert_ids + (order.alert_id,))
