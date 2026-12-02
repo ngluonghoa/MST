@@ -140,3 +140,23 @@ def replay_states764(plan: ConcurrentPlan760) -> tuple[PortfolioState674,...]:
         states.append(state)
     return tuple(states)
 
+
+@dataclass(frozen=True)
+class ConcurrentResult765:
+    plan: ConcurrentPlan760
+    states: tuple[PortfolioState674,...]
+    final: PortfolioState674
+
+    def __post_init__(self) -> None:
+        expected = replay_states764(self.plan)
+        if type(self.states) is not tuple or self.states != expected:
+            raise ValueError("MST_765_EXACT_REPLAYED_STATES")
+        final = replace(expected[-1],as_of=self.plan.cutoff)
+        if type(self.final) is not PortfolioState674 or self.final != final:
+            raise ValueError("MST_765_EXACT_FINAL_STATE")
+
+
+def concurrent_result765(plan: ConcurrentPlan760) -> ConcurrentResult765:
+    states = replay_states764(plan)
+    return ConcurrentResult765(plan,states,replace(states[-1],as_of=plan.cutoff))
+
