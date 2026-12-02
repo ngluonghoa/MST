@@ -58,3 +58,29 @@ class SaleAllocation680:
     @property
     def risk(self) -> Fraction:
         return self.release.lot.risk.risk_per_share * self.shares
+
+
+@dataclass(frozen=True)
+class SaleProof681:
+    order: OrderIntent660
+    terms: VenueTerms661
+    session: SessionWindow662
+    inventory: tuple[SettlementLot668, ...]
+    quotes: tuple[Liquidity663, ...]
+    cutoff: datetime
+    remaining: int
+    complete_inventory: bool
+    fill: SimulatedFill665
+
+    def __post_init__(self) -> None:
+        if type(self.order) is not OrderIntent660 or self.order.action is not VNAction.EXIT_LONG_SELL:
+            raise ValueError("MST_681_SELL_PROOF_SCOPE")
+        if type(self.terms) is not VenueTerms661 or type(self.session) is not SessionWindow662:
+            raise ValueError("MST_681_EXACT_TERMS_SESSION")
+        if type(self.quotes) is not tuple or len(self.quotes) > 4096 or any(type(q) is not Liquidity663 for q in self.quotes):
+            raise ValueError("MST_681_TYPED_QUOTE_INVENTORY")
+        expected = simulate_settled_sell668(self.order, self.terms, self.session,
+                                            self.inventory, self.quotes, self.cutoff,
+                                            remaining=self.remaining, complete_inventory=self.complete_inventory)
+        if type(self.fill) is not SimulatedFill665 or expected is None or self.fill != expected:
+            raise ValueError("MST_681_EXACT_RECOMPUTED_SETTLED_FILL")
