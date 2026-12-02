@@ -90,3 +90,22 @@ def split_holding691(holding: Holding690, action: Action689) -> Holding690:
         raise ValueError("MST_691_FRACTIONAL_SHARE_POLICY_UNSPECIFIED")
     return replace(holding, shares=shares.numerator)
 
+
+@dataclass(frozen=True)
+class Entitlement692:
+    action: Action689
+    holding: Holding690
+
+    def __post_init__(self) -> None:
+        if type(self.action) is not Action689 or type(self.holding) is not Holding690:
+            raise ValueError("MST_692_EXACT_ENTITLEMENT")
+        if self.action.cash_per_share is None or not _matching691(self.holding, self.action):
+            raise ValueError("MST_692_CASH_ACTION_SCOPE")
+
+    @property
+    def amount(self) -> Fraction:
+        rate = self.action.cash_per_share
+        if rate is None:
+            raise ValueError("MST_692_MISSING_CASH_RATE")
+        return rate * self.holding.shares * self.holding.unit_multiplier
+
