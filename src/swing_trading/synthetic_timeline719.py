@@ -1,0 +1,33 @@
+"""§719–728 causal synthetic portfolio timeline; no real market or trade authority."""
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
+from fractions import Fraction
+from hashlib import sha256
+import json
+from .replay import require_utc
+from .synthetic_execution659 import Terminal666
+from .synthetic_portfolio669 import (
+    PortfolioConfig671, PortfolioState674, BuyRisk670, BuyProof669,
+    initial_portfolio674, reserve_order675, apply_buy676, release_order677, _encode678,
+)
+from .synthetic_portfolio_sales679 import (
+    PortfolioLiquidation685, SaleRecord682, CashReceipt684,
+    initial_liquidation685, apply_sale686, settle_cash687,
+)
+from .synthetic_portfolio_actions689 import ActionState693, DividendState694, Mark695, EquityPoint697
+
+
+@dataclass(frozen=True)
+class Reserve719:
+    risk: BuyRisk670
+
+    def __post_init__(self) -> None:
+        if type(self.risk) is not BuyRisk670:
+            raise ValueError("MST_719_EXACT_RISK")
+        self.risk.__post_init__()
+
+    def apply(self, state: PortfolioState674) -> PortfolioState674:
+        if type(state) is not PortfolioState674:
+            raise ValueError("MST_719_BUY_PHASE_REQUIRED")
+        return reserve_order675(state,self.risk)
+
