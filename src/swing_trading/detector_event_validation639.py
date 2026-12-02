@@ -249,3 +249,24 @@ def exposure646(cohort: EventCohort642) -> Exposure646:
 def lead_times647(cohort: EventCohort642) -> tuple[timedelta,...]:
     return tuple(cohort.labels[j].target_utc-cohort.events[i].observed_utc
                  for i,j in match643(cohort).pairs)
+
+
+def _fraction648(value: Fraction|None) -> tuple[int,int]|None:
+    return None if value is None else (value.numerator,value.denominator)
+
+
+def report648(cohort: EventCohort642) -> dict[str,object]:
+    encode=cast(Callable[[object],object],_typed)
+    digest=sha256(json.dumps(encode(cohort),ensure_ascii=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+    c=counts644(cohort)
+    precision,recall=precision_recall645(cohort)
+    exposure=exposure646(cohort)
+    return {"schema":"mst.private.synthetic_detector_events.v1","input_sha256":digest,
+        "matched":c.matched,"false_alerts":c.false_alerts,"missed":c.missed,
+        "unresolved_events":c.unresolved_events,"unresolved_labels":c.unresolved_labels,
+        "precision":_fraction648(precision),"recall":_fraction648(recall),
+        "requested_symbol_days":exposure.requested_symbol_days,"complete_symbol_days":exposure.complete_symbol_days,
+        "false_alerts_per_complete_symbol_day":_fraction648(exposure.false_alerts_per_complete_symbol_day),
+        "lead_lag_microseconds":tuple((x.days*86400+x.seconds)*1_000_000+x.microseconds for x in lead_times647(cohort)),
+        "source_released":False,"oos_qualified":False,"validation_qualified":False,
+        "production_qualified":False,"publication_allowed":False,"decision":"NO_TRADE"}
