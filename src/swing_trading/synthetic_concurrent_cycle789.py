@@ -155,3 +155,30 @@ class ConcurrentChain795:
     @property
     def final_cash(self) -> Fraction:
         return self.cycles[-1].settled_cash
+
+from .synthetic_cycles749 import ChainCash753,ChainOutcomes754
+from .synthetic_portfolio_metrics699 import closed_lots701
+
+
+@dataclass(frozen=True)
+class ChainRealized796:
+    cash: ChainCash753
+    outcomes: ChainOutcomes754
+
+
+def realized796(chain: ConcurrentChain795) -> ChainRealized796:
+    if type(chain) is not ConcurrentChain795:
+        raise ValueError("MST_796_EXACT_CHAIN")
+    chain.__post_init__()
+    lots = tuple(l for c in chain.cycles for l in closed_lots701(submissions789(c.evidence.trip).scope))
+    pnl = sum((l.net_pnl for l in lots),Fraction(0))
+    if chain.final_cash-chain.initial_cash!=pnl:
+        raise ValueError("MST_796_POOLED_CASH_CONSERVATION")
+    gains = sum((l.net_pnl for l in lots if l.net_pnl>0),Fraction(0))
+    losses = sum((-l.net_pnl for l in lots if l.net_pnl<0),Fraction(0))
+    n = len(lots)
+    outcomes = ChainOutcomes754(n,sum(l.net_pnl>0 for l in lots),sum(l.net_pnl<0 for l in lots),
+                                sum(l.net_pnl==0 for l in lots),
+                                sum((l.net_r for l in lots),Fraction(0))/n if n else None,
+                                gains/losses if losses else None)
+    return ChainRealized796(ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash),outcomes)
