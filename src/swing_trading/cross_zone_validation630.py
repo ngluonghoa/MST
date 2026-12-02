@@ -7,6 +7,7 @@ from .market_data import MarketBarKey, Timeframe
 from .private_multitf_readiness import BASELINE_CORE_TF, BaselineResolvedInputs, PrivateMultiTfDenied
 from .source_quality import CanonicalCandleV12, ResolvedBarSnapshotV12
 from .unified_mode459 import EngineMode
+from .candidate_events591 import TriggerWitness593, inspect_trigger593
 from .position_risk596 import CrossZonePreview598, evaluate_cross_zone598
 from .validation_replay461 import ValidationPlan461, _key_inventory461, _group_rows461, _resolved_bucket461
 
@@ -67,3 +68,32 @@ def replay_cross_zone630(plan: ValidationPlan461, *, instrument_id: str, exchang
         preview=evaluate_cross_zone598(inputs,mode=EngineMode.VALIDATION,profile=plan.profile)
         out.append(CrossZoneFrame630(cutoff,"CANDIDATE_ONLY_UNVERIFIED",inputs,preview))
     return CrossZoneSequence630(plan,tuple(out))
+
+
+@dataclass(frozen=True)
+class ObservedTrigger632:
+    first_observed_utc: datetime
+    private_witness: TriggerWitness593
+
+
+def _triggers632(frame: CrossZoneFrame630) -> tuple[TriggerWitness593,...]:
+    if frame.private_inputs is None or frame.private_preview is None:
+        return ()
+    out=[]
+    for e in frame.private_preview.private_evidence:
+        w=inspect_trigger593(frame.private_inputs,e)
+        if w is not None:
+            out.append(w)
+    return tuple(out)
+
+
+def trigger_history632(sequence: CrossZoneSequence630) -> tuple[ObservedTrigger632,...]:
+    """Distinct exact witnesses, never backdate detection to the source bar."""
+    seen: set[TriggerWitness593]=set()
+    out=[]
+    for frame in sequence.private_frames:
+        for witness in _triggers632(frame):
+            if witness not in seen:
+                seen.add(witness)
+                out.append(ObservedTrigger632(frame.cutoff_utc,witness))
+    return tuple(out)
