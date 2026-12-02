@@ -35,3 +35,47 @@ class BuyProof669:
                                     complete_inventory=self.complete_inventory)
         if type(self.fill) is not SimulatedFill665 or expected is None or self.fill != expected:
             raise ValueError("MST_669_EXACT_RECOMPUTED_FILL")
+
+
+@dataclass(frozen=True)
+class BuyRisk670:
+    order: OrderIntent660
+    terms: VenueTerms661
+    known_utc: datetime
+    currency_policy: str
+    unit_multiplier: Decimal
+    stop: Decimal
+    target1: Decimal
+    target2: Decimal
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_utc)
+        if type(self.order) is not OrderIntent660 or self.order.action is not VNAction.BUY:
+            raise ValueError("MST_670_BUY_RISK_SCOPE")
+        if type(self.terms) is not VenueTerms661 or not self.terms.permits(self.order, self.order.submitted_utc):
+            raise ValueError("MST_670_DATED_ENTRY_TERMS")
+        if not self.order.plan.frozen_utc <= self.known_utc <= self.order.submitted_utc:
+            raise ValueError("MST_670_CAUSAL_RISK_PLAN")
+        if not _identifier(self.currency_policy) or not _positive(self.unit_multiplier):
+            raise ValueError("MST_670_EXPLICIT_UNITS")
+        if not all(_positive(x) for x in (self.stop, self.target1, self.target2)):
+            raise ValueError("MST_670_POSITIVE_LEVELS")
+        if self.terms.sell_fee + self.terms.sell_tax >= 1:
+            raise ValueError("MST_670_MODELED_EXIT_COST")
+        if not self.stop < self.order.limit < self.target1 <= self.target2:
+            raise ValueError("MST_670_ORDERED_LEVELS")
+        if self.risk_per_share * self.order.shares > Fraction(self.order.plan.max_risk_cash):
+            raise ValueError("MST_670_PLAN_RISK_EXCEEDED")
+
+    @property
+    def cash_per_share(self) -> Fraction:
+        t = self.terms
+        return (Fraction(self.order.limit) * (1 + Fraction(t.buy_fee))
+                + Fraction(t.slippage_per_share)) * Fraction(self.unit_multiplier)
+
+    @property
+    def risk_per_share(self) -> Fraction:
+        t = self.terms
+        proceeds = (Fraction(self.stop) * (1 - Fraction(t.sell_fee) - Fraction(t.sell_tax))
+                    - Fraction(t.slippage_per_share)) * Fraction(self.unit_multiplier)
+        return self.cash_per_share - proceeds
