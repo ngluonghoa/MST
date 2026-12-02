@@ -132,3 +132,40 @@ class Trial842:
             raise ValueError("MST_842_NO_INCOMPLETE_OUTCOME")
         if self.net_r is not None and self.first_alert is None:
             raise ValueError("MST_842_OUTCOME_REQUIRES_ALERT")
+
+@dataclass(frozen=True)
+class Ablation843:
+    workload: Workload840
+    trials: tuple[Trial842,...]
+
+    def __post_init__(self) -> None:
+        if type(self.workload) is not Workload840:
+            raise ValueError("MST_843_EXACT_WORKLOAD")
+        self.workload.__post_init__()
+        _matrix843(self)
+
+
+def _trial843(t: Trial842, case: Opportunity839) -> None:
+    t.__post_init__()
+    scans841(t.mode,t.scans,case)
+    if t.source_snapshot!=case.source_snapshot:
+        raise ValueError("MST_843_IDENTICAL_SOURCE")
+    if t.first_alert is not None and t.first_alert not in {s.at for s in t.scans}:
+        raise ValueError("MST_843_ALERT_REQUIRES_SCAN")
+    if t.state is Observation842.COMPLETE and not t.scans:
+        raise ValueError("MST_843_COMPLETE_REQUIRES_SCAN")
+
+
+def _matrix843(a: Ablation843) -> None:
+    cases = {c.case_id:c for c in a.workload.cases}
+    if type(a.trials) is not tuple or len(a.trials)!=3*len(cases):
+        raise ValueError("MST_843_COMPLETE_MATRIX")
+    seen: set[tuple[Mode840,str]] = set()
+    for t in a.trials:
+        if type(t) is not Trial842 or t.case_id not in cases:
+            raise ValueError("MST_843_EXACT_TRIAL")
+        _trial843(t,cases[t.case_id])
+        key = t.mode,t.case_id
+        if key in seen:
+            raise ValueError("MST_843_UNIQUE_MATRIX_CELL")
+        seen.add(key)
