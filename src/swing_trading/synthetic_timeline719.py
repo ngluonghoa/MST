@@ -208,3 +208,31 @@ class TimelineCurve727:
             result.append(equity_at726(state,obs))
         return tuple(result)
 
+
+@dataclass(frozen=True)
+class TimelineReport728:
+    points: int
+    initial_equity: Fraction
+    final_equity: Fraction
+    peak_equity: Fraction
+    max_drawdown: Fraction
+    digest: str
+    scope: str = "SYNTHETIC_BUY_THEN_LIQUIDATION_TRANSITION_MARKS_ONLY"
+    validated_backtest: bool = False
+    decision: str = "NO_TRADE"
+
+
+def timeline_report728(curve: TimelineCurve727) -> TimelineReport728:
+    if type(curve) is not TimelineCurve727:
+        raise ValueError("MST_728_EXACT_CURVE")
+    curve.__post_init__()
+    values = tuple(p.equity for p in curve.points())
+    if values[0] != curve.timeline.config.initial_cash or any(v < 0 for v in values):
+        raise ValueError("MST_728_EXACT_NONNEGATIVE_EQUITY_PATH")
+    peak, drawdown = values[0], Fraction(0)
+    for value in values:
+        peak = max(peak,value)
+        drawdown = max(drawdown,(peak-value)/peak)
+    encoded = json.dumps(asdict(curve),default=_encode678,sort_keys=True,separators=(",",":"))
+    return TimelineReport728(len(values),values[0],values[-1],peak,drawdown,
+                             sha256(encoded.encode("utf-8")).hexdigest())
