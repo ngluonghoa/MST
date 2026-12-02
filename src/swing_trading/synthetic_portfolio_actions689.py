@@ -219,3 +219,30 @@ class DividendState694:
 def settle_dividend694(state: DividendState694, receipt: DividendReceipt694) -> DividendState694:
     return replace(state, receipts=state.receipts + (receipt,))
 
+
+@dataclass(frozen=True)
+class Mark695:
+    instrument_id: str
+    venue: str
+    revision: str
+    price: Fraction
+    event_utc: datetime
+    known_utc: datetime
+    raw_post_action: bool = True
+
+    def __post_init__(self) -> None:
+        require_utc(self.event_utc)
+        require_utc(self.known_utc)
+        if not all(_identifier(x) for x in (self.instrument_id, self.revision)):
+            raise ValueError("MST_695_MARK_IDENTITY")
+        if self.venue not in {"HOSE", "HNX", "UPCOM"} or self.event_utc > self.known_utc:
+            raise ValueError("MST_695_MARK_SCOPE_CLOCK")
+        if type(self.price) is not Fraction or self.price <= 0 or self.raw_post_action is not True:
+            raise ValueError("MST_695_EXACT_RAW_MARK")
+
+    def visible(self, cutoff: datetime, max_age_seconds: int) -> bool:
+        require_utc(cutoff)
+        if type(max_age_seconds) is not int or not 0 <= max_age_seconds <= 31622400:
+            raise ValueError("MST_695_EXPLICIT_FRESHNESS")
+        return self.known_utc <= cutoff and cutoff-self.event_utc <= timedelta(seconds=max_age_seconds)
+
