@@ -219,3 +219,36 @@ def outcome_moments715(values: tuple[Fraction, ...]) -> OutcomeMoments715:
 def closed_moments715(scope: MetricScope699) -> OutcomeMoments715:
     return outcome_moments715(tuple(l.net_r for l in closed_lots701(scope)))
 
+
+@dataclass(frozen=True)
+class BootstrapPolicy716:
+    seed: int
+    replicates: int
+    assume_iid: bool
+
+    def __post_init__(self) -> None:
+        if type(self.seed) is not int or not 0 <= self.seed < 2**64:
+            raise ValueError("MST_716_EXPLICIT_SEED")
+        if type(self.replicates) is not int or not 200 <= self.replicates <= 2000:
+            raise ValueError("MST_716_BOUNDED_REPLICATES")
+        if type(self.assume_iid) is not bool:
+            raise ValueError("MST_716_EXPLICIT_ASSUMPTION")
+
+
+def nominal_mean_interval716(values: tuple[Fraction, ...], policy: BootstrapPolicy716) -> tuple[Fraction,Fraction] | None:
+    moments = outcome_moments715(values)
+    if type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_716_EXACT_POLICY")
+    policy.__post_init__()
+    if not policy.assume_iid or moments.count < 2:
+        return None
+    if moments.count * policy.replicates > 1000000:
+        raise ValueError("MST_716_BOUNDED_BOOTSTRAP_WORK")
+    rng = Random(policy.seed)
+    n = moments.count
+    means = []
+    for _ in range(policy.replicates):
+        means.append(sum((values[rng.randrange(n)] for _ in range(n)),Fraction(0))/n)
+    means.sort()
+    return means[(policy.replicates-1)//40], means[39*(policy.replicates-1)//40]
+
