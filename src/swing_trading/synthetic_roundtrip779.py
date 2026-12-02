@@ -75,3 +75,36 @@ def mark_revisions782(evidence: RoundTripMarks781) -> tuple[Mark695, ...]:
             if revisions.setdefault(key,mark)!=mark:
                 raise ValueError("MST_782_MARK_REVISION_REWRITE")
     return tuple(revisions[k] for k in sorted(revisions))
+
+from fractions import Fraction
+from .synthetic_portfolio669 import PortfolioState674
+from .synthetic_portfolio_actions689 import marked_value696
+
+
+@dataclass(frozen=True)
+class EquityRow783:
+    transition: Transition780
+    settled_cash: Fraction
+    reserved_cash: Fraction
+    available_cash: Fraction
+    receivables: Fraction
+    marked_holdings: Fraction
+    equity: Fraction
+    total_risk: Fraction
+
+
+def _row783(key: Transition780,state: TimelineState725,point: EquityPoint697) -> EquityRow783:
+    reserved = state.cash_reserved if isinstance(state,PortfolioState674) else state.base.cash_reserved
+    settled = point.settled_cash
+    receivables = point.receivables
+    holdings = marked_value696(point.state.actions,point.marks,point.cutoff,point.max_age_seconds)
+    if settled-reserved!=state.available_cash or settled+receivables+holdings!=point.equity:
+        raise ValueError("MST_783_EXACT_EQUITY_CASH_CONSERVATION")
+    return EquityRow783(key,settled,reserved,state.available_cash,receivables,holdings,point.equity,state.total_risk)
+
+
+def equity_rows783(evidence: RoundTripMarks781) -> tuple[EquityRow783, ...]:
+    mark_revisions782(evidence)
+    keys = transition_keys780(evidence.trip)
+    states = roundtrip_states779(evidence.trip)
+    return tuple(_row783(k,s,p) for k,s,p in zip(keys,states,evidence.points()))
