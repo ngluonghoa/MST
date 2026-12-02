@@ -278,3 +278,32 @@ def marked_value696(state: ActionState693, marks: tuple[Mark695, ...], cutoff: d
     return sum((h.shares * h.unit_multiplier * mapping[(h.instrument_id, h.venue)].price
                 for h in state.holdings), Fraction(0))
 
+
+@dataclass(frozen=True)
+class EquityPoint697:
+    state: DividendState694
+    marks: tuple[Mark695, ...]
+    cutoff: datetime
+    max_age_seconds: int
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.state) is not DividendState694 or self.cutoff < self.state.as_of:
+            raise ValueError("MST_697_EXACT_EQUITY_CLOCK")
+        self.state.__post_init__()
+        marked_value696(self.state.actions, self.marks, self.cutoff, self.max_age_seconds)
+
+    @property
+    def settled_cash(self) -> Fraction:
+        base = self.state.actions.base
+        return base.base.cash + base.settled_proceeds + self.state.settled
+
+    @property
+    def receivables(self) -> Fraction:
+        return self.state.actions.base.pending_proceeds + self.state.pending
+
+    @property
+    def equity(self) -> Fraction:
+        return self.settled_cash + self.receivables + marked_value696(
+            self.state.actions, self.marks, self.cutoff, self.max_age_seconds)
+
