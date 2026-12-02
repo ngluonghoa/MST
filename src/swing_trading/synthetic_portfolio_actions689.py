@@ -159,3 +159,63 @@ class ActionState693:
 def apply_action693(state: ActionState693, action: Action689) -> ActionState693:
     return replace(state, actions=state.actions + (action,))
 
+
+@dataclass(frozen=True)
+class DividendReceipt694:
+    entitlement: Entitlement692
+    revision: str
+    released_utc: datetime
+    received_utc: datetime
+    known_utc: datetime
+
+    def __post_init__(self) -> None:
+        for t in (self.released_utc, self.received_utc, self.known_utc):
+            require_utc(t)
+        if type(self.entitlement) is not Entitlement692 or not _identifier(self.revision):
+            raise ValueError("MST_694_EXACT_RECEIPT")
+        if not self.entitlement.action.known_utc <= self.released_utc <= self.received_utc <= self.known_utc:
+            raise ValueError("MST_694_CAUSAL_DIVIDEND_RECEIPT")
+
+
+def _receipt_key694(e: Entitlement692) -> tuple[str, str]:
+    return e.action.action_id, e.holding.lot_id
+
+
+@dataclass(frozen=True)
+class DividendState694:
+    actions: ActionState693
+    receipts: tuple[DividendReceipt694, ...] = ()
+
+    def __post_init__(self) -> None:
+        if type(self.actions) is not ActionState693 or type(self.receipts) is not tuple or len(self.receipts) > 4096:
+            raise ValueError("MST_694_TYPED_HISTORY")
+        self.actions.__post_init__()
+        expected = {_receipt_key694(e): e for e in self.actions.entitlements}
+        seen: set[tuple[str, str]] = set()
+        previous = self.actions.as_of
+        for r in self.receipts:
+            if type(r) is not DividendReceipt694:
+                raise ValueError("MST_694_TYPED_RECEIPT")
+            r.__post_init__()
+            key = _receipt_key694(r.entitlement)
+            if key in seen or expected.get(key) != r.entitlement or r.known_utc < previous:
+                raise ValueError("MST_694_DUPLICATE_OR_UNMATCHED_RECEIPT")
+            seen.add(key)
+            previous = r.known_utc
+
+    @property
+    def as_of(self) -> datetime:
+        return self.receipts[-1].known_utc if self.receipts else self.actions.as_of
+
+    @property
+    def settled(self) -> Fraction:
+        return sum((r.entitlement.amount for r in self.receipts), Fraction(0))
+
+    @property
+    def pending(self) -> Fraction:
+        return sum((e.amount for e in self.actions.entitlements), Fraction(0)) - self.settled
+
+
+def settle_dividend694(state: DividendState694, receipt: DividendReceipt694) -> DividendState694:
+    return replace(state, receipts=state.receipts + (receipt,))
+
