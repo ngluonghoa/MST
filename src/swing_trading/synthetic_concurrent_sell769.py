@@ -97,3 +97,24 @@ def _receipts771(evidence: ConcurrentReceipts771) -> None:
         if r.known_utc>evidence.observed_through:
             raise ValueError("MST_771_FUTURE_RECEIPT")
 
+
+SellEvent772 = SaleRecord682 | CashReceipt684
+
+
+def event_key772(event: SellEvent772) -> tuple[datetime,int,str]:
+    if type(event) is SaleRecord682:
+        return event.proof.cutoff,0,event.proof.fill.observation_id
+    if type(event) is CashReceipt684:
+        return event.known_utc,1,event.terms.sale.proof.fill.observation_id
+    raise ValueError("MST_772_EXACT_SALE_OR_RECEIPT")
+
+
+def ordered_sell_events772(evidence: ConcurrentReceipts771) -> tuple[SellEvent772,...]:
+    if type(evidence) is not ConcurrentReceipts771:
+        raise ValueError("MST_772_EXACT_EVIDENCE")
+    evidence.__post_init__()
+    events: tuple[SellEvent772,...] = tuple(s for r in evidence.plan.results for s in r.records)+evidence.receipts
+    if len(events)>8192:
+        raise ValueError("MST_772_BOUNDED_EVENT_INVENTORY")
+    return tuple(sorted(events,key=event_key772))
+
