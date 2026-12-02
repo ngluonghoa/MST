@@ -260,3 +260,30 @@ def warning_latencies656(inventory: PhaseInventory651, warning: SyntheticPhase64
         if r.outcome is PhaseOutcome654.CONVERTED and r.warning_utc is not None and r.terminal_utc is not None:
             out.append(r.terminal_utc-r.warning_utc)
     return tuple(out)
+
+
+def phase_geometry657(sequence: CrossZoneSequence630) -> dict[str,object]:
+    plan=sequence.private_plan
+    if tuple(f.cutoff_utc for f in sequence.private_frames)!=plan.scoring_cutoffs_utc:
+        raise ValueError("MST_657_EXACT_REPLAY_CUTOFFS")
+    requested={VariantKey589(r.zone_id,r.strategy,r.variant_id) for r in plan.profile.requests}
+    if len(requested)!=len(plan.profile.requests):
+        raise ValueError("MST_657_DUPLICATE_REQUESTS")
+    counts=dict.fromkeys(PHASES,0)
+    unavailable=0
+    for frame in sequence.private_frames:
+        if frame.private_preview is None:
+            unavailable+=len(requested)
+            continue
+        rows=tuple(e for e in frame.private_preview.private_evidence if e.private_variant.key in requested)
+        if len(rows)!=len(requested) or {e.private_variant.key for e in rows}!=requested:
+            raise ValueError("MST_657_EXACT_VARIANT_INVENTORY")
+        for e in rows:
+            if not e.completed_phases:
+                unavailable+=1
+            for phase in e.completed_phases:
+                if phase not in counts:
+                    raise ValueError("MST_657_UNKNOWN_PHASE")
+                counts[phase]+=1
+    return {"requested_slots":len(requested)*len(sequence.private_frames),"unavailable_slots":unavailable,
+            "geometry_counts":counts,"phase_promotion_allowed":False,"decision":"NO_TRADE"}
