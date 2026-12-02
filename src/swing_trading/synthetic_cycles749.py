@@ -206,3 +206,34 @@ def chain_fill756(chain: CycleChain752) -> ChainFill756:
                         Fraction(full,n) if n else None,
                         Fraction(executed,requested) if requested else None)
 
+
+@dataclass(frozen=True)
+class ChainCurve757:
+    chain: CycleChain752
+    curves: tuple[TimelineCurve727,...]
+
+    def __post_init__(self) -> None:
+        if type(self.chain) is not CycleChain752:
+            raise ValueError("MST_757_EXACT_CHAIN")
+        self.chain.__post_init__()
+        if type(self.curves) is not tuple or len(self.curves) != len(self.chain.cycles):
+            raise ValueError("MST_757_COMPLETE_CURVES")
+        for cycle,curve in zip(self.chain.cycles,self.curves):
+            if type(curve) is not TimelineCurve727 or curve.timeline != cycle.timeline:
+                raise ValueError("MST_757_EXACT_CYCLE_CURVE")
+            report = timeline_report728(curve)
+            if report.final_equity != cycle.settled_cash:
+                raise ValueError("MST_757_EXACT_SETTLED_EQUITY")
+
+    def values(self) -> tuple[Fraction,...]:
+        return tuple(p.equity for c in self.curves for p in c.points())
+
+    @property
+    def max_drawdown(self) -> Fraction:
+        values = self.values()
+        peak, drawdown = values[0], Fraction(0)
+        for v in values:
+            peak = max(peak,v)
+            drawdown = max(drawdown,(peak-v)/peak)
+        return drawdown
+
