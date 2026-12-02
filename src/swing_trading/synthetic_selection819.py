@@ -38,3 +38,39 @@ class Candidate819:
     @property
     def digest(self) -> str:
         return _digest819(asdict(self))
+
+@dataclass(frozen=True)
+class Family820:
+    selection: Selection817
+    candidates: tuple[Candidate819,...]
+    declared_at: datetime
+    objective: str = "MAX_MEAN_SYNTHETIC_NET_R"
+
+    def __post_init__(self) -> None:
+        require_utc(self.declared_at)
+        if type(self.selection) is not Selection817:
+            raise ValueError("MST_820_EXACT_SELECTION")
+        self.selection.__post_init__()
+        if self.declared_at>self.selection.plan.development.start:
+            raise ValueError("MST_820_FAMILY_BEFORE_DEVELOPMENT")
+        if self.objective!="MAX_MEAN_SYNTHETIC_NET_R":
+            raise ValueError("MST_820_EXPLICIT_OBJECTIVE")
+        _candidates820(self)
+
+    @property
+    def digest(self) -> str:
+        return _digest819((tuple(asdict(c) for c in self.candidates),
+                           self.declared_at,self.objective))
+
+
+def _candidates820(family: Family820) -> None:
+    if type(family.candidates) is not tuple or not 1<=len(family.candidates)<=4096:
+        raise ValueError("MST_820_BOUNDED_FAMILY")
+    for c in family.candidates:
+        if type(c) is not Candidate819:
+            raise ValueError("MST_820_EXACT_CANDIDATE")
+        c.__post_init__()
+    if tuple(c.candidate_id for c in family.candidates)!=family.selection.candidate_ids:
+        raise ValueError("MST_820_EXACT_CANDIDATE_INVENTORY")
+    if len({c.parameters for c in family.candidates})!=len(family.candidates):
+        raise ValueError("MST_820_DISTINCT_PARAMETER_CONFIGURATIONS")
