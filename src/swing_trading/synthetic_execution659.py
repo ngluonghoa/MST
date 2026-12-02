@@ -45,3 +45,31 @@ class SimulationPlan659:
     @property
     def action_eligible(self) -> bool:
         return False
+
+@dataclass(frozen=True)
+class OrderIntent660:
+    plan: SimulationPlan659
+    instrument_id: str
+    venue: str
+    alert_id: str
+    order_id: str
+    action: VNAction
+    alert_utc: datetime
+    submitted_utc: datetime
+    expires_utc: datetime
+    shares: int
+    limit: Decimal
+
+    def __post_init__(self) -> None:
+        for t in (self.alert_utc, self.submitted_utc, self.expires_utc):
+            require_utc(t)
+        if type(self.plan) is not SimulationPlan659 or type(self.action) is not VNAction:
+            raise ValueError("MST_660_EXACT_PLAN_AND_ACTION")
+        if not all(_identifier(x) for x in (self.instrument_id, self.alert_id, self.order_id)):
+            raise ValueError("MST_660_EXPLICIT_IDS")
+        if self.venue not in ("HOSE", "HNX", "UPCOM"):
+            raise ValueError("MST_660_EXPLICIT_VENUE")
+        if not self.plan.frozen_utc <= self.alert_utc <= self.submitted_utc < self.expires_utc:
+            raise ValueError("MST_660_CAUSAL_ORDER_CLOCK")
+        if type(self.shares) is not int or self.shares <= 0 or not _positive(self.limit):
+            raise ValueError("MST_660_EXPLICIT_SIZE_LIMIT")
