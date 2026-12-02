@@ -109,3 +109,53 @@ class Entitlement692:
             raise ValueError("MST_692_MISSING_CASH_RATE")
         return rate * self.holding.shares * self.holding.unit_multiplier
 
+
+def _replay693(base: PortfolioLiquidation685, actions: tuple[Action689, ...]) -> tuple[tuple[Holding690, ...], tuple[Entitlement692, ...]]:
+    holdings = remaining_holdings690(base)
+    entitlements: list[Entitlement692] = []
+    previous = base.as_of
+    seen: set[str] = set()
+    for action in actions:
+        if type(action) is not Action689 or action.action_id in seen:
+            raise ValueError("MST_693_DUPLICATE_OR_INVALID_ACTION")
+        action.__post_init__()
+        if action.effective_utc <= previous:
+            raise ValueError("MST_693_RETROACTIVE_ACTION_UNSUPPORTED")
+        matched = tuple(h for h in holdings if _matching691(h, action))
+        if not matched:
+            raise ValueError("MST_693_ACTION_WITHOUT_FROZEN_HOLDINGS")
+        if action.split_ratio is not None:
+            holdings = tuple(split_holding691(h, action) if h in matched else h for h in holdings)
+        else:
+            entitlements.extend(Entitlement692(action,h) for h in matched)
+        previous = action.known_utc
+        seen.add(action.action_id)
+    return holdings, tuple(entitlements)
+
+
+@dataclass(frozen=True)
+class ActionState693:
+    base: PortfolioLiquidation685
+    actions: tuple[Action689, ...] = ()
+
+    def __post_init__(self) -> None:
+        if type(self.actions) is not tuple or len(self.actions) > 4096:
+            raise ValueError("MST_693_BOUNDED_ACTION_HISTORY")
+        _replay693(self.base, self.actions)
+
+    @property
+    def as_of(self) -> datetime:
+        return self.actions[-1].known_utc if self.actions else self.base.as_of
+
+    @property
+    def holdings(self) -> tuple[Holding690, ...]:
+        return _replay693(self.base, self.actions)[0]
+
+    @property
+    def entitlements(self) -> tuple[Entitlement692, ...]:
+        return _replay693(self.base, self.actions)[1]
+
+
+def apply_action693(state: ActionState693, action: Action689) -> ActionState693:
+    return replace(state, actions=state.actions + (action,))
+
