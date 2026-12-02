@@ -231,3 +231,27 @@ def apply_reserved_buy737(state: PortfolioState674, result: MultiSessionResult73
         state = release_order677(state,order.order_id,result.schedule.cutoff,terminal=result.terminal)
     return replace(state,as_of=result.schedule.cutoff)
 
+
+@dataclass(frozen=True)
+class MultiSessionReport738:
+    filled_shares: int
+    remaining_shares: int
+    state: Lifecycle666
+    gross_cash_spent: Fraction
+    reserved_cash: Fraction
+    available_cash: Fraction
+    total_risk: Fraction
+    digest: str
+    scope: str = "SYNTHETIC_ISOLATED_BUY_DECLARED_SESSION_INVENTORY"
+    validated_backtest: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report738(initial: PortfolioState674, result: MultiSessionResult735) -> MultiSessionReport738:
+    final = apply_reserved_buy737(initial,result)
+    spent = initial.cash-final.cash
+    evidence = {"initial":asdict(initial),"result":asdict(result),"final":asdict(final)}
+    encoded = json.dumps(evidence,default=_encode678,sort_keys=True,separators=(",",":"))
+    return MultiSessionReport738(result.state.filled,result.state.remaining,result.state.state,
+                                 spent,final.cash_reserved,final.available_cash,final.total_risk,
+                                 sha256(encoded.encode("utf-8")).hexdigest())
