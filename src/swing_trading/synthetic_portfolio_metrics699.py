@@ -71,3 +71,40 @@ def allocation_outcomes700(scope: MetricScope699) -> tuple[AllocationOutcome700,
         raise ValueError("MST_700_EXACT_SCOPE")
     return tuple(AllocationOutcome700(s,a) for s in scope.state.sales for a in s.allocations)
 
+
+@dataclass(frozen=True)
+class ClosedLot701:
+    lot: PositionLot673
+    outcomes: tuple[AllocationOutcome700, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.lot) is not PositionLot673 or type(self.outcomes) is not tuple or not self.outcomes:
+            raise ValueError("MST_701_TYPED_CLOSED_LOT")
+        if any(type(a) is not AllocationOutcome700 or a.allocation.release.lot != self.lot for a in self.outcomes):
+            raise ValueError("MST_701_EXACT_ACQUISITION")
+        if len({a.sale.proof.fill.observation_id for a in self.outcomes}) != len(self.outcomes):
+            raise ValueError("MST_701_DUPLICATE_SALE")
+        if sum(a.allocation.shares for a in self.outcomes) != self.lot.proof.fill.shares:
+            raise ValueError("MST_701_LOT_NOT_FULLY_CLOSED")
+
+    @property
+    def net_pnl(self) -> Fraction:
+        return sum((a.net_pnl for a in self.outcomes),Fraction(0))
+
+    @property
+    def net_r(self) -> Fraction:
+        return self.net_pnl / self.lot.reserved_risk
+
+
+def closed_lots701(scope: MetricScope699) -> tuple[ClosedLot701, ...]:
+    outcomes = allocation_outcomes700(scope)
+    grouped: dict[str,list[AllocationOutcome700]] = {}
+    for a in outcomes:
+        grouped.setdefault(a.allocation.acquisition_id,[]).append(a)
+    closed = []
+    for lot in scope.state.base.lots:
+        matched = tuple(grouped.get(lot.proof.fill.observation_id,[]))
+        if sum(a.allocation.shares for a in matched) == lot.proof.fill.shares:
+            closed.append(ClosedLot701(lot,matched))
+    return tuple(closed)
+
