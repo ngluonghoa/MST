@@ -206,3 +206,18 @@ def match643(cohort: EventCohort642) -> EventMatch643:
     ue=tuple(i for i in range(len(cohort.events)) if i not in cohort.scorable_events or (i in em and i not in pe))
     ul=tuple(j for j in range(len(cohort.labels)) if j not in cohort.scorable_labels or (j in lm and j not in pl))
     return EventMatch643(pairs,ue,ul)
+
+
+@dataclass(frozen=True)
+class EventCounts644:
+    matched: int
+    false_alerts: int
+    missed: int
+    unresolved_events: int
+    unresolved_labels: int
+
+
+def counts644(cohort: EventCohort642) -> EventCounts644:
+    m=match643(cohort)
+    return EventCounts644(len(m.pairs),len(cohort.events)-len(m.pairs)-len(m.unresolved_events),
+        len(cohort.labels)-len(m.pairs)-len(m.unresolved_labels),len(m.unresolved_events),len(m.unresolved_labels))
