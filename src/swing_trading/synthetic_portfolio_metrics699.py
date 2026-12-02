@@ -281,3 +281,44 @@ def fill_rates707(inventory: TrackedOrders706) -> FillRates707:
                         Fraction(full,count) if count else None,
                         Fraction(executed,requested) if requested else None)
 
+
+def nominal_wilson708(successes: int, total: int, *, assume_iid: bool) -> tuple[float,float] | None:
+    if type(successes) is not int or type(total) is not int or not 0 <= successes <= total <= 8192:
+        raise ValueError("MST_708_BOUNDED_BINOMIAL_COUNTS")
+    if type(assume_iid) is not bool:
+        raise ValueError("MST_708_EXPLICIT_IID_ASSUMPTION")
+    if not assume_iid or not total:
+        return None
+    z = 1.959963984540054
+    p = successes/total
+    denominator = 1+z*z/total
+    center = (p+z*z/(2*total))/denominator
+    margin = z*sqrt(p*(1-p)/total+z*z/(4*total*total))/denominator
+    return (0.0 if successes == 0 else max(0.0,center-margin),
+            1.0 if successes == total else min(1.0,center+margin))
+
+
+@dataclass(frozen=True)
+class MetricsReport708:
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+    duration: HoldingDuration704
+    turnover: Turnover705
+    fill_rates: FillRates707
+    nominal_any_fill_interval: tuple[float,float] | None
+    iid_assumed_not_verified: bool
+    digest: str
+    sample_scope: str = "FROZEN_TRACKED_ORDERS_AND_FULLY_CLOSED_ACQUISITION_LOTS"
+    decision: str = "NO_TRADE"
+    validated_backtest: bool = False
+
+
+def metrics_report708(inventory: TrackedOrders706, *, assume_iid: bool = False) -> MetricsReport708:
+    rates = fill_rates707(inventory)
+    scope = inventory.scope
+    interval = nominal_wilson708(rates.any_fill_orders,rates.tracked_orders,assume_iid=assume_iid)
+    encoded = json.dumps({"inventory":asdict(inventory),"iid_assumed":assume_iid},
+                         default=_encode678,sort_keys=True,separators=(",",":"))
+    return MetricsReport708(outcome_distribution702(scope),outcome_quality703(scope),
+                            holding_duration704(scope),turnover705(scope),rates,interval,
+                            assume_iid,sha256(encoded.encode("utf-8")).hexdigest())
