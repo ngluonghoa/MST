@@ -185,3 +185,30 @@ def sell_orders775(result: ConcurrentSellResult774) -> tuple[SellOrder775,...]:
     rows = tuple(_sell_order775(result,r) for r in result.evidence.plan.results)
     return tuple(sorted(rows,key=lambda row:row.order_id))
 
+
+@dataclass(frozen=True)
+class SaleCapital776:
+    net_proceeds: Fraction
+    settled_new_cash: Fraction
+    pending_new_cash: Fraction
+    risk_released: Fraction
+    sold_shares: int
+    peak_total_pending_cash: Fraction
+    final_available_cash: Fraction
+
+
+def sale_capital776(result: ConcurrentSellResult774) -> SaleCapital776:
+    rows = sell_orders775(result)
+    initial,final = result.evidence.plan.initial,result.final
+    proceeds = sum((r.proceeds for r in rows),Fraction(0))
+    settled = sum((r.settled for r in rows),Fraction(0))
+    pending = proceeds-settled
+    sold = sum(r.filled for r in rows)
+    risk = sum((s.risk_released for r in result.evidence.plan.results for s in r.records),Fraction(0))
+    if (final.available_cash-initial.available_cash,final.pending_proceeds-initial.pending_proceeds)!= (settled,pending):
+        raise ValueError("MST_776_CASH_CONSERVATION")
+    if (initial.total_risk-final.total_risk,initial.held_shares-final.held_shares)!=(risk,sold):
+        raise ValueError("MST_776_RISK_SHARE_CONSERVATION")
+    return SaleCapital776(proceeds,settled,pending,risk,sold,
+                          max(s.pending_proceeds for s in result.states),final.available_cash)
+
