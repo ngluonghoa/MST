@@ -131,3 +131,26 @@ def settlement_deltas784(evidence: RoundTripMarks781) -> tuple[SettlementDelta78
     if receipts:
         raise ValueError("MST_784_UNREPLAYED_RECEIPTS")
     return tuple(result)
+
+@dataclass(frozen=True)
+class TransitionDrawdown785:
+    peak: Fraction
+    maximum: Fraction
+    peak_ordinal: int
+    trough_ordinal: int
+
+
+def drawdown785(evidence: RoundTripMarks781) -> TransitionDrawdown785:
+    rows = equity_rows783(evidence)
+    high = rows[0].equity
+    if high<=0 or any(r.equity<0 for r in rows):
+        raise ValueError("MST_785_POSITIVE_INITIAL_NONNEGATIVE_PATH")
+    peak_i = 0
+    maximum, start, end = Fraction(0),0,0
+    for i,row in enumerate(rows):
+        if row.equity>high:
+            high,peak_i = row.equity,i
+        loss = (high-row.equity)/high
+        if loss>maximum:
+            maximum,start,end = loss,peak_i,i
+    return TransitionDrawdown785(high,maximum,start,end)
