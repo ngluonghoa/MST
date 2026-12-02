@@ -148,3 +148,92 @@ class PositionLot673:
     @property
     def reserved_risk(self) -> Fraction:
         return self.risk.risk_per_share * self.proof.fill.shares
+
+
+def _scope674(config: PortfolioConfig671, risk: BuyRisk670, cutoff: datetime) -> None:
+    if (risk.order.plan.strategy, risk.currency_policy, risk.unit_multiplier) != (
+            config.strategy, config.currency_policy, config.unit_multiplier):
+        raise ValueError("MST_674_PORTFOLIO_SCOPE")
+    if not config.frozen_utc <= risk.order.plan.frozen_utc <= risk.order.submitted_utc <= cutoff:
+        raise ValueError("MST_674_PORTFOLIO_CLOCK")
+
+
+@dataclass(frozen=True)
+class PortfolioState674:
+    config: PortfolioConfig671
+    as_of: datetime
+    cash: Fraction
+    reservations: tuple[Reservation672, ...] = ()
+    lots: tuple[PositionLot673, ...] = ()
+    order_ids: tuple[str, ...] = ()
+    alert_ids: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        require_utc(self.as_of)
+        if type(self.config) is not PortfolioConfig671 or self.as_of < self.config.frozen_utc:
+            raise ValueError("MST_674_EXACT_PORTFOLIO_CLOCK")
+        if type(self.cash) is not Fraction or self.cash < 0:
+            raise ValueError("MST_674_NONNEGATIVE_EXACT_CASH")
+        _inventory674(self)
+        if self.cash != self.config.initial_cash - sum((x.acquisition_cost for x in self.lots), Fraction(0)):
+            raise ValueError("MST_674_CASH_CONSERVATION")
+        if self.cash_reserved > self.cash or self.total_risk > self.config.risk_limit:
+            raise ValueError("MST_674_AGGREGATE_CASH_RISK")
+
+    @property
+    def cash_reserved(self) -> Fraction:
+        return sum((x.cash_reserved for x in self.reservations), Fraction(0))
+
+    @property
+    def total_risk(self) -> Fraction:
+        return sum((x.risk_reserved for x in self.reservations), Fraction(0)) + sum((x.reserved_risk for x in self.lots), Fraction(0))
+
+    @property
+    def available_cash(self) -> Fraction:
+        return self.cash - self.cash_reserved
+
+
+def _inventory674(state: PortfolioState674) -> None:
+    for items, cls in ((state.reservations, Reservation672), (state.lots, PositionLot673)):
+        if type(items) is not tuple or len(items) > 4096 or any(type(x) is not cls for x in items):
+            raise ValueError("MST_674_BOUNDED_TYPED_INVENTORY")
+    for ids in (state.order_ids, state.alert_ids):
+        if type(ids) is not tuple or len(ids) > 8192 or any(not _identifier(x) for x in ids) or len(set(ids)) != len(ids):
+            raise ValueError("MST_674_UNIQUE_HISTORY")
+    if len(state.order_ids) != len(state.alert_ids):
+        raise ValueError("MST_674_ORDER_ALERT_HISTORY_CARDINALITY")
+    if len({x.risk.order.order_id for x in state.reservations}) != len(state.reservations):
+        raise ValueError("MST_674_DUPLICATE_RESERVATION")
+    if len({x.proof.fill.observation_id for x in state.lots}) != len(state.lots):
+        raise ValueError("MST_674_REUSED_LIQUIDITY")
+    _positions674(state)
+
+
+def _positions674(state: PortfolioState674) -> None:
+    quantities: dict[str, int] = {}
+    risks: dict[str, BuyRisk670] = {}
+    alert_orders: dict[str, str] = {}
+    instruments: set[tuple[str, str]] = set()
+    for item in (*state.reservations, *state.lots):
+        risk = item.risk
+        _scope674(state.config, risk, state.as_of)
+        order = risk.order
+        if order.order_id not in state.order_ids or order.alert_id not in state.alert_ids:
+            raise ValueError("MST_674_UNREGISTERED_ORDER")
+        if alert_orders.setdefault(order.alert_id, order.order_id) != order.order_id:
+            raise ValueError("MST_674_ALERT_ORDER_CONFLICT")
+        if risks.setdefault(order.order_id, risk) != risk:
+            raise ValueError("MST_674_CONFLICTING_ORDER_TERMS")
+        quantity = item.remaining if isinstance(item, Reservation672) else item.proof.fill.shares
+        quantities[order.order_id] = quantities.get(order.order_id, 0) + quantity
+        if quantities[order.order_id] > order.shares:
+            raise ValueError("MST_674_ORDER_OVERALLOCATION")
+        if isinstance(item, PositionLot673) and item.proof.cutoff > state.as_of:
+            raise ValueError("MST_674_FUTURE_POSITION")
+        instruments.add((order.instrument_id, order.venue))
+    if len(instruments) > state.config.max_instruments:
+        raise ValueError("MST_674_CONCURRENT_INSTRUMENT_LIMIT")
+
+
+def initial_portfolio674(config: PortfolioConfig671) -> PortfolioState674:
+    return PortfolioState674(config, config.frozen_utc, config.initial_cash)
