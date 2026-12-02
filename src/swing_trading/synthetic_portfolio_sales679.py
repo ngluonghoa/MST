@@ -157,3 +157,20 @@ def _releases682(record: SaleRecord682) -> None:
             raise ValueError("MST_682_RELEASE_REVISION_SCOPE")
     if any(mapping.get(a.acquisition_id) != a.release for a in record.allocations):
         raise ValueError("MST_682_ALLOCATION_RELEASE_CONFLICT")
+
+
+@dataclass(frozen=True)
+class CashReleaseTerms683:
+    sale: SaleRecord682
+    revision: str
+    release_session: int
+    known_utc: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_utc)
+        if type(self.sale) is not SaleRecord682 or not _identifier(self.revision):
+            raise ValueError("MST_683_EXACT_CASH_RELEASE_TERMS")
+        if type(self.release_session) is not int or self.release_session < self.sale.proof.fill.session_index:
+            raise ValueError("MST_683_EXPLICIT_CASH_RELEASE_SESSION")
+        if self.known_utc < self.sale.proof.cutoff:
+            raise ValueError("MST_683_CAUSAL_CASH_RELEASE_TERMS")
