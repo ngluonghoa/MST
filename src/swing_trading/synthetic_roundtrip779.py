@@ -16,3 +16,24 @@ def roundtrip_states779(trip: ConcurrentRoundTrip777) -> tuple[TimelineState725,
     if any(a.as_of > b.as_of for a,b in zip(states,states[1:])):
         raise ValueError("MST_779_CAUSAL_TRANSITIONS")
     return states
+
+from .synthetic_concurrent759 import ordered_events763,event_key763
+from .synthetic_concurrent_sell769 import ordered_sell_events772,event_key772
+
+
+@dataclass(frozen=True)
+class Transition780:
+    ordinal: int
+    at: datetime
+    kind: str
+    identity: str
+
+
+def transition_keys780(trip: ConcurrentRoundTrip777) -> tuple[Transition780, ...]:
+    states = roundtrip_states779(trip)
+    buys = tuple((type(e).__name__,event_key763(e)[2]) for e in ordered_events763(trip.buy.plan))
+    sales = tuple((type(e).__name__,event_key772(e)[2]) for e in ordered_sell_events772(trip.sell.evidence))
+    labels = (("INITIAL",""),*buys,("BUY_CUTOFF",""),("FREEZE",""),*sales,("FINAL_CUTOFF",""))
+    if len(labels) != len(states):
+        raise ValueError("MST_780_EXACT_EVENT_STATE_CARDINALITY")
+    return tuple(Transition780(i,s.as_of,k,v) for i,(s,(k,v)) in enumerate(zip(states,labels)))
