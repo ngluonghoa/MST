@@ -162,3 +162,25 @@ def replay_steps733(schedule: BuySchedule730, *, before: datetime | None = None)
         remaining -= fill.shares
     return tuple(steps)
 
+
+def _terminal_clock734(schedule: BuySchedule730, terminal: Terminal666 | None) -> datetime | None:
+    if terminal is None:
+        return None
+    if type(terminal) is not Terminal666:
+        raise ValueError("MST_734_EXACT_TERMINAL")
+    terminal.__post_init__()
+    if terminal.order_id != schedule.order.order_id or terminal.known_utc > schedule.cutoff:
+        raise ValueError("MST_734_CAUSAL_TERMINAL_SCOPE")
+    if not schedule.order.submitted_utc <= terminal.event_utc < schedule.order.expires_utc:
+        raise ValueError("MST_734_TERMINAL_OUTSIDE_ORDER")
+    return terminal.event_utc
+
+
+def resolve734(schedule: BuySchedule730, terminal: Terminal666 | None = None) -> tuple[tuple[MatchStep732,...],OrderState666]:
+    if type(schedule) is not BuySchedule730:
+        raise ValueError("MST_734_EXACT_SCHEDULE")
+    before = _terminal_clock734(schedule,terminal)
+    steps = replay_steps733(schedule,before=before)
+    status = reconcile_order666(schedule.order,tuple(s.fill for s in steps),schedule.cutoff,terminal=terminal)
+    return steps,status
+
