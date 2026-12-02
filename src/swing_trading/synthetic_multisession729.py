@@ -204,3 +204,12 @@ def multi_session735(schedule: BuySchedule730, terminal: Terminal666 | None = No
     steps,state = resolve734(schedule,terminal)
     return MultiSessionResult735(schedule,terminal,steps,state)
 
+
+def buy_proofs736(result: MultiSessionResult735) -> tuple[BuyProof669, ...]:
+    if type(result) is not MultiSessionResult735:
+        raise ValueError("MST_736_EXACT_SESSION_RESULT")
+    result.__post_init__()
+    return tuple(BuyProof669(s.order,s.evidence.terms,s.evidence.session,(s.observation,),
+                             s.observation.event_utc,s.remaining,True,s.fill)
+                 for s in result.steps)
+
