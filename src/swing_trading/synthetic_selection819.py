@@ -134,3 +134,29 @@ def _cell822(score: Score821, samples: dict[str,Footprint811], candidates: set[s
     if not s.exposure_end<=score.known_at<=freeze:
         raise ValueError("MST_822_CAUSAL_SCORE_KNOWLEDGE")
     seen.add(key)
+
+@dataclass(frozen=True)
+class CandidateMetrics823:
+    candidate_id: str
+    candidate_digest: str
+    count: int
+    mean_net_r: Fraction
+    wins: int
+    losses: int
+    flats: int
+
+
+def _metrics823(candidate: Candidate819, values: tuple[Fraction,...]) -> CandidateMetrics823:
+    return CandidateMetrics823(candidate.candidate_id,candidate.digest,len(values),
+                               sum(values,Fraction(0))/len(values),
+                               sum(v>0 for v in values),sum(v<0 for v in values),sum(v==0 for v in values))
+
+
+def validation_metrics823(matrix: Matrix822) -> tuple[CandidateMetrics823,...]:
+    if type(matrix) is not Matrix822:
+        raise ValueError("MST_823_EXACT_MATRIX")
+    matrix.__post_init__()
+    groups: dict[str,list[Fraction]] = {}
+    for score in matrix.scores:
+        groups.setdefault(score.candidate_digest,[]).append(score.net_r)
+    return tuple(_metrics823(c,tuple(groups[c.digest])) for c in matrix.family.candidates)
