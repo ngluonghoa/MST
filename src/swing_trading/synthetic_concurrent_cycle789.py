@@ -67,3 +67,29 @@ class ClosedConcurrent792:
     @property
     def settled_cash(self) -> Fraction:
         return self.evidence.trip.sell.final.available_cash
+
+from dataclasses import replace
+from .synthetic_portfolio669 import PortfolioConfig671, _encode678
+
+
+def funding793(previous: ClosedConcurrent792, config: PortfolioConfig671) -> None:
+    if type(previous) is not ClosedConcurrent792 or type(config) is not PortfolioConfig671:
+        raise ValueError("MST_793_EXACT_ROLLOVER")
+    config.__post_init__()
+    old = previous.evidence.trip.buy.plan.config
+    if (config.account_id,config.strategy,config.currency_policy,config.unit_multiplier)!=(
+            old.account_id,old.strategy,old.currency_policy,old.unit_multiplier):
+        raise ValueError("MST_793_ACCOUNT_POLICY")
+    if config.frozen_utc<previous.evidence.trip.sell.final.as_of or config.initial_cash!=previous.settled_cash:
+        raise ValueError("MST_793_SETTLED_CAUSAL_CAPITAL")
+
+
+def next_config793(previous: ClosedConcurrent792, at: datetime, *, risk_limit: Fraction,
+                   max_instruments: int) -> PortfolioConfig671:
+    if type(previous) is not ClosedConcurrent792:
+        raise ValueError("MST_793_EXACT_PREVIOUS_CYCLE")
+    old = previous.evidence.trip.buy.plan.config
+    new = replace(old,frozen_utc=at,initial_cash=previous.settled_cash,
+                  risk_limit=risk_limit,max_instruments=max_instruments)
+    funding793(previous,new)
+    return new
