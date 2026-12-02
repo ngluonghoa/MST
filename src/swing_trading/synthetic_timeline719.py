@@ -187,3 +187,24 @@ def equity_at726(state: TimelineState725, evidence: SnapshotMarks726) -> EquityP
     return EquityPoint697(DividendState694(ActionState693(liquidation)),
                          evidence.marks,state.as_of,evidence.max_age_seconds)
 
+
+@dataclass(frozen=True)
+class TimelineCurve727:
+    timeline: Timeline725
+    observations: tuple[SnapshotMarks726, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.timeline) is not Timeline725:
+            raise ValueError("MST_727_EXACT_TIMELINE")
+        if type(self.observations) is not tuple or len(self.observations) != len(self.timeline.events)+1:
+            raise ValueError("MST_727_COMPLETE_TRANSITION_MARKS")
+        self.points()
+
+    def points(self) -> tuple[EquityPoint697, ...]:
+        result = []
+        for index,(state,obs) in enumerate(zip(self.timeline.states(),self.observations)):
+            if type(obs) is not SnapshotMarks726 or obs.ordinal != index:
+                raise ValueError("MST_727_EXACT_TRANSITION_ORDINAL")
+            result.append(equity_at726(state,obs))
+        return tuple(result)
+
