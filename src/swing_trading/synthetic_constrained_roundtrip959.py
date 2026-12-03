@@ -192,3 +192,36 @@ def roundtrip_metrics967(evidence: CashEvidence930, buy_samples: tuple[Sample954
                          max_age_seconds: int) -> RoundtripMetrics967:
     _, rows = _roundtrip966(evidence, buy_samples, sell_samples, max_age_seconds)
     return _roundtrip_metrics967(evidence.replay.plan.buys, rows)
+
+from dataclasses import asdict
+from .synthetic_constrained_mark949 import MarkReport958, report958
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class RoundtripReport968:
+    liquidation: MarkReport958
+    buy_points: tuple[BuyPoint963, ...]
+    rows: tuple[Equity953, ...]
+    metrics: RoundtripMetrics967
+    mark_revisions: tuple[Mark695, ...]
+    digest: str
+    scope: str = "SYNTHETIC_CONSTRAINED_FULL_ROUNDTRIP_OBSERVED_MARKS_ONLY"
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+    market_drawdown_verified: bool = False
+
+
+def roundtrip_report968(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
+                        sell_samples: tuple[Sample954, ...], max_age_seconds: int,
+                        *, assume_iid: bool) -> RoundtripReport968:
+    buy, rows = _roundtrip966(evidence, buy_samples, sell_samples, max_age_seconds)
+    liquidation = report958(evidence, sell_samples, max_age_seconds, assume_iid=assume_iid)
+    if rows[len(buy):] != liquidation.rows:
+        raise ValueError("MST_968_EXACT_LIQUIDATION_SUFFIX")
+    metrics = _roundtrip_metrics967(evidence.replay.plan.buys, rows)
+    revisions = _revision_inventory955(buy_samples + sell_samples[1:])
+    digest = _digest849({"liquidation_digest": liquidation.digest,
+        "buy_samples": tuple(asdict(s) for s in buy_samples),
+        "max_age_seconds": max_age_seconds, "assume_iid": assume_iid})
+    return RoundtripReport968(liquidation, buy, rows, metrics, revisions, digest)
