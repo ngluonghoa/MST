@@ -107,3 +107,20 @@ def _holding1045(cohorts: tuple[Cohort1024, ...]) -> tuple[Holding1045, ...]:
 
 def holding1045(study: ChainRegime1039) -> tuple[Holding1045, ...]:
     return _holding1045(cohorts1042(study))
+
+
+@dataclass(frozen=True)
+class Contribution1046:
+    cycle_index: int
+    coverage: Coverage1025
+    realized_pnl: Fraction
+
+
+def _contributions1046(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Contribution1046, ...]:
+    return tuple(Contribution1046(i, _coverage1025(c),
+                                  sum((a.net_pnl for a in c.allocations), Fraction(0)))
+                 for i, row in enumerate(matrix) for c in row)
+
+
+def contributions1046(study: ChainRegime1039) -> tuple[Contribution1046, ...]:
+    return _contributions1046(_matrix1042(study))
