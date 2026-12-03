@@ -123,3 +123,26 @@ def residual934(evidence: CashEvidence930,at: datetime) -> tuple[Residual916,...
             raise ValueError("MST_934_LOT_CONSERVATION")
         rows.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
     return tuple(rows)
+
+
+@dataclass(frozen=True)
+class CostEquity935:
+    cash: Fraction
+    receivable: Fraction
+    remaining_shares: int
+    residual_cost: Fraction
+    realized_pnl: Fraction
+    cost_equity: Fraction
+
+
+def equity935(evidence: CashEvidence930,at: datetime) -> CostEquity935:
+    cash,receivable = cash933(evidence,at)
+    residual = residual934(evidence,at)
+    basis = sum((r.residual_cost for r in residual),Fraction(0))
+    sold = sum((r.realized_cost for r in residual),Fraction(0))
+    proceeds = sum((s.proceeds for s in sales929(evidence.replay) if s.fill.known_utc<=at),Fraction(0))
+    pnl = proceeds-sold
+    equity = cash+receivable+basis
+    if equity!=evidence.replay.plan.buys.budget.config.initial_cash+pnl:
+        raise ValueError("MST_935_COST_EQUITY_CONSERVATION")
+    return CostEquity935(cash,receivable,sum(r.remaining for r in residual),basis,pnl,equity)
