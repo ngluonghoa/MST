@@ -61,3 +61,37 @@ def fill_cost900(budget: Budget899) -> tuple[tuple[str,str,Fraction],...]:
     budget.__post_init__()
     return tuple((f.order_id,f.observation_id,-fill_cash667(f,r.terms,f.known_utc).cash_delta*
                   Fraction(r.unit_multiplier)) for f,r in _fills900(budget))
+
+class Kind901(str,Enum):
+    RESERVE = "RESERVE"
+    RELEASE = "RELEASE"
+    FILL = "FILL"
+
+
+@dataclass(frozen=True)
+class Event901:
+    at: datetime
+    kind: Kind901
+    order_id: str
+    shares: int
+    cost: Fraction = Fraction(0)
+    observation_id: str = ""
+
+
+def events901(budget: Budget899) -> tuple[Event901,...]:
+    costs = {(o,q):v for o,q,v in fill_cost900(budget)}
+    rows = lifecycle896(budget.replay)
+    terminal = {t.order_id:t.event_utc for t in budget.replay.study.terminals}
+    result = []
+    for r,row in zip(budget.risks,rows):
+        o = r.order
+        result.append(Event901(o.submitted_utc,Kind901.RESERVE,o.order_id,o.shares))
+        for f in row.fills:
+            result.append(Event901(f.known_utc,Kind901.FILL,o.order_id,f.shares,
+                                   costs[(o.order_id,f.observation_id)],f.observation_id))
+        if row.state.state in (Lifecycle666.CANCELLED,Lifecycle666.REJECTED,Lifecycle666.EXPIRED):
+            result.append(Event901(terminal.get(o.order_id,o.expires_utc),Kind901.RELEASE,
+                                   o.order_id,row.state.remaining))
+    rank = {Kind901.RESERVE:0,Kind901.RELEASE:1,Kind901.FILL:2}
+    order = {r.order.order_id:i for i,r in enumerate(budget.risks)}
+    return tuple(sorted(result,key=lambda e:(e.at,rank[e.kind],order[e.order_id],e.observation_id)))
