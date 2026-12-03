@@ -79,3 +79,21 @@ def windows1051(study: Study1050) -> tuple[Window1051, ...]:
         raise ValueError("MST_1051_EXACT_STUDY")
     study.__post_init__()
     return tuple(_scope1051(a,b) for a,b in zip(study.primary.cycles,study.reference.cycles))
+
+
+def _markets1052(cycle: Closed1029) -> tuple[tuple[Calendar889, Calendar889], ...]:
+    return tuple((b.replay.plan.buys.budget.replay.study.orders.calendar,
+                  b.replay.plan.sells.orders.calendar) for b in cycle.plan.books)
+
+
+def _equal1052(a: tuple[tuple[Calendar889, Calendar889], ...],
+               b: tuple[tuple[Calendar889, Calendar889], ...]) -> None:
+    if a != b:
+        raise ValueError("MST_1052_EXACT_MARKET_AND_COST_EVIDENCE")
+
+
+def matched1052(study: Study1050) -> tuple[Window1051, ...]:
+    rows = windows1051(study)
+    for a, b in zip(study.primary.cycles, study.reference.cycles):
+        _equal1052(_markets1052(a), _markets1052(b))
+    return rows
