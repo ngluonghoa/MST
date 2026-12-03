@@ -238,3 +238,38 @@ def _metrics897(trace: SessionTrace894,pool: Pool880) -> SessionMetrics897:
 def metrics897(replay: Replay895) -> tuple[SessionMetrics897,...]:
     lifecycle896(replay)
     return tuple(_metrics897(t,p) for t,p in zip(replay.traces,replay.study.orders.calendar.pools))
+
+@dataclass(frozen=True)
+class SharedSessions898:
+    digest: str
+    orders: tuple[Lifecycle896,...]
+    sessions: tuple[SessionMetrics897,...]
+    supplied: int
+    filled: int
+    outstanding: int
+    cash_delta: Fraction
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def actual_exchange_priority_verified(self) -> bool:
+        return False
+
+    @property
+    def portfolio_cash_or_settlement_verified(self) -> bool:
+        return False
+
+
+def shared_sessions898(replay: Replay895) -> SharedSessions898:
+    orders = lifecycle896(replay)
+    sessions = metrics897(replay)
+    filled = sum(o.state.filled for o in orders)
+    outstanding = sum(o.state.remaining for o in orders)
+    requested = sum(c.order.shares for c in replay.study.orders.contenders)
+    if requested!=filled+outstanding or filled!=sum(s.used for s in sessions):
+        raise ValueError("MST_898_GLOBAL_CONSERVATION")
+    return SharedSessions898(_digest849(asdict(replay)),orders,sessions,
+        sum(s.supplied for s in sessions),filled,outstanding,
+        sum((s.cash_delta for s in sessions),Fraction(0)))
