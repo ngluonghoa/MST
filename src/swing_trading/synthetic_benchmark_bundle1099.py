@@ -117,3 +117,16 @@ def shares1104(views: Views1100) -> tuple[int,int]:
         if duration.remaining_shares or duration.realized_shares!=count:
             raise ValueError("MST_1104_EXACT_SETTLED_HOLDING")
     return primary,reference
+
+
+from .synthetic_benchmark_execution1069 import _holding1073
+
+
+def holding1105(views: Views1100) -> tuple[Fraction | None,Fraction | None]:
+    expected = views.execution.holding
+    rows = views.regimes.holding
+    a = _holding1073(tuple(x.primary for x in rows))
+    b = _holding1073(tuple(x.reference for x in rows))
+    if (a,b)!=(expected.primary,expected.reference):
+        raise ValueError("MST_1105_EXACT_WEIGHTED_HOLDING")
+    return a.weighted_mean_seconds,b.weighted_mean_seconds
