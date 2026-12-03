@@ -92,3 +92,15 @@ def curve1004(trace: MultiTrace976, samples: tuple[Sample954,...],
     points = tuple(point1003(trace,s.at,s.marks,max_age_seconds) for s in samples)
     _revision_inventory955(samples)
     return points
+
+from .synthetic_multi_cash979 import MultiCash979
+from .synthetic_multi_mark989 import curve994
+from .synthetic_constrained_mark949 import Equity953
+from .synthetic_constrained_roundtrip959 import _boundary965, _project965
+
+
+def boundary1005(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+                 sell_samples: tuple[Sample954,...], max_age_seconds: int) -> Equity953:
+    buy = curve1004(plan.buys,buy_samples,max_age_seconds)
+    sell = curve994(plan,sell_samples,max_age_seconds)
+    return _boundary965(buy[-1],sell[0],buy_samples[-1],sell_samples[0])
