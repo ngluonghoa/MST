@@ -169,3 +169,26 @@ def order_rates946(replay: Replay925) -> OrderMetrics946:
     sell = _sell_quantities945(replay)
     buy = tuple((x.state.filled, x.state.remaining) for x in lifecycle896(replay.plan.buys.budget.replay))
     return OrderMetrics946(_rates945(buy), _rates945(sell), _rates945(buy + sell))
+
+
+from .synthetic_portfolio_metrics699 import nominal_wilson708
+
+
+@dataclass(frozen=True)
+class Nominal947:
+    closed_win_interval: tuple[float, float] | None
+    buy_any_fill_interval: tuple[float, float] | None
+    sell_any_fill_interval: tuple[float, float] | None
+    iid_assumed_not_verified: bool
+
+
+def _nominal947(distribution: OutcomeDistribution702, orders: OrderMetrics946, *, assume_iid: bool) -> Nominal947:
+    return Nominal947(
+        nominal_wilson708(distribution.wins, distribution.count, assume_iid=assume_iid),
+        nominal_wilson708(orders.buy.any_fill_orders, orders.buy.tracked_orders, assume_iid=assume_iid),
+        nominal_wilson708(orders.sell.any_fill_orders, orders.sell.tracked_orders, assume_iid=assume_iid),
+        assume_iid)
+
+
+def uncertainty947(replay: Replay925, *, assume_iid: bool) -> Nominal947:
+    return _nominal947(distribution941(replay), order_rates946(replay), assume_iid=assume_iid)
