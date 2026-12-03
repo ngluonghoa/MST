@@ -1,6 +1,12 @@
 name: Foundation CI
 on:
   push:
+    # Official numeric Batch-native branches get full CI via pull_request.
+    # Keep staging (including corrected suffixes), ordinary branches, main and tags.
+    branches-ignore:
+      - 'batch-native/mst-[0-9]+-[0-9]+-[0-9]+-[0-9]+'
+    tags:
+      - '**'
   pull_request:
 permissions:
   contents: read
