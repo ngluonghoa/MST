@@ -27,3 +27,16 @@ class ChainRegime1039:
             study.__post_init__()
             if study.protocol != self.studies[0].protocol:
                 raise ValueError("MST_1039_COMMON_FROZEN_PROTOCOL")
+
+
+def evidence1040(study: ChainRegime1039) -> tuple[Observation1020, ...]:
+    if type(study) is not ChainRegime1039:
+        raise ValueError("MST_1040_EXACT_STUDY")
+    study.__post_init__()
+    observed: dict[str, Observation1020] = {}
+    for cycle in study.studies:
+        for row in cycle.observations:
+            if row.evidence_id in observed and observed[row.evidence_id] != row:
+                raise ValueError("MST_1040_IMMUTABLE_EVIDENCE")
+            observed[row.evidence_id] = row
+    return tuple(observed[k] for k in sorted(observed))
