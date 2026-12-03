@@ -190,3 +190,20 @@ def risk1065(paths: Paths1062) -> Risk1065:
     if (r.primary,r.reference) != (paths.primary.drawdown,paths.reference.drawdown):
         raise ValueError("MST_1065_EXACT_REPLAY_DRAWDOWN")
     return r
+
+
+@dataclass(frozen=True)
+class Extrema1066:
+    minimum: Relative1064
+    maximum: Relative1064
+
+
+def _extrema1066(rows: tuple[Relative1064,...]) -> Extrema1066:
+    if not rows:
+        raise ValueError("MST_1066_NONEMPTY_ACTIVE_PATH")
+    return Extrema1066(min(rows,key=lambda r:r.active_return),
+                       max(rows,key=lambda r:r.active_return))
+
+
+def extrema1066(paths: Paths1062) -> Extrema1066:
+    return _extrema1066(relative1064(paths))
