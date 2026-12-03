@@ -83,3 +83,18 @@ def trace982(plan: MultiCash979) -> tuple[MultiCashPoint982, ...]:
             receivable -= e.proceeds
         points.append(MultiCashPoint982(e.at,cash,receivable))
     return tuple(points)
+
+from .replay import require_utc
+
+
+def _asof983(plan: MultiCash979, at: datetime) -> None:
+    require_utc(at)
+    if not plan.buys.plan.cutoff <= at <= plan.cutoff:
+        raise ValueError("MST_983_EXACT_WINDOW")
+
+
+def cash983(plan: MultiCash979, at: datetime) -> MultiCashPoint982:
+    rows = trace982(plan)
+    _asof983(plan,at)
+    row = next(r for r in reversed(rows) if r.at <= at)
+    return MultiCashPoint982(at,row.cash,row.receivable)
