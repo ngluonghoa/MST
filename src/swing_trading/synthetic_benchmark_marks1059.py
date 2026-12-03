@@ -54,3 +54,30 @@ def clocks1060(pair: PairedMarks1059) -> tuple[tuple[tuple[datetime,...],tuple[d
             raise ValueError("MST_1060_MATCHED_PHASE_CLOCK")
         result.append((buy,sell))
     return tuple(result)
+
+
+def _marks1061(sample: Sample954) -> dict[tuple[str,str],Mark695]:
+    if type(sample.marks) is not tuple:
+        raise ValueError("MST_1061_TYPED_MARKS")
+    found: dict[tuple[str,str],Mark695] = {}
+    for m in sample.marks:
+        if type(m) is not Mark695:
+            raise ValueError("MST_1061_EXACT_MARK")
+        m.__post_init__()
+        k = (m.instrument_id,m.venue)
+        if k in found:
+            raise ValueError("MST_1061_DUPLICATE_MARK_SCOPE")
+        found[k] = m
+    return found
+
+
+def evidence1061(pair: PairedMarks1059) -> tuple[Mark695,...]:
+    clocks1060(pair)
+    all_samples = []
+    for a,b in zip(pair.primary,pair.reference):
+        for x,y in zip(a.buy+a.sell,b.buy+b.sell):
+            left,right = _marks1061(x),_marks1061(y)
+            if any(left[k] != right[k] for k in left.keys() & right.keys()):
+                raise ValueError("MST_1061_EXACT_COMMON_RAW_MARK")
+            all_samples.extend((x,y))
+    return _revision_inventory955(tuple(all_samples))
