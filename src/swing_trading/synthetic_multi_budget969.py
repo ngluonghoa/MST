@@ -63,3 +63,27 @@ def events971(plan: MultiBudget969) -> tuple[MultiEvent971, ...]:
         raise ValueError("MST_971_BOUNDED_EVENTS")
     rank = {Kind901.RESERVE: 0, Kind901.RELEASE: 1, Kind901.FILL: 2}
     return tuple(sorted(rows, key=lambda x: (x.event.at, rank[x.event.kind], x.book, x.ordinal)))
+
+from .synthetic_shared_budget899 import Balance902, states906
+
+
+@dataclass(frozen=True)
+class MultiState972:
+    at: datetime
+    applied: tuple[int, ...]
+    balances: tuple[Balance902, ...]
+
+
+def states972(plan: MultiBudget969) -> tuple[MultiState972, ...]:
+    events = events971(plan)
+    local = tuple(states906(b) for b in plan.books)
+    positions = [0] * len(local)
+    rows = [MultiState972(plan.config.frozen_utc, tuple(positions),
+                         tuple(b for states in local for b in states[0].balances))]
+    for row in events:
+        if row.ordinal != positions[row.book]:
+            raise ValueError("MST_972_LOCAL_CAUSAL_PREFIX")
+        positions[row.book] += 1
+        rows.append(MultiState972(row.event.at, tuple(positions),
+            tuple(b for i, states in enumerate(local) for b in states[positions[i]].balances)))
+    return tuple(rows)
