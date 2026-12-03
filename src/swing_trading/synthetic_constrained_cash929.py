@@ -86,3 +86,19 @@ def trace932(evidence: CashEvidence930) -> tuple[CashPoint932,...]:
             receivable -= e.proceeds
         rows.append(CashPoint932(e,cash,receivable))
     return tuple(rows)
+
+
+def _asof933(evidence: CashEvidence930,at: datetime) -> None:
+    require_utc(at)
+    start = evidence.replay.plan.buys.budget.replay.study.orders.calendar.cutoff
+    if not start<=at<=evidence.cutoff:
+        raise ValueError("MST_933_OUTSIDE_EVIDENCE_WINDOW")
+
+
+def cash933(evidence: CashEvidence930,at: datetime) -> tuple[Fraction,Fraction]:
+    rows = trace932(evidence)
+    _asof933(evidence,at)
+    visible = tuple(r for r in rows if r.event.at<=at)
+    if visible:
+        return visible[-1].cash,visible[-1].receivable
+    return metrics907(evidence.replay.plan.buys).cash,Fraction(0)
