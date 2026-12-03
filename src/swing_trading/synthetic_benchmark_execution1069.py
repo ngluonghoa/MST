@@ -233,3 +233,21 @@ def execution_delta1076(metrics: Execution1075) -> ExecutionDelta1076:
     a,b = metrics.primary,metrics.reference
     return ExecutionDelta1076(_rate_delta1076(a.buy,b.buy),_rate_delta1076(a.sell,b.sell),
                               _rate_delta1076(a.combined,b.combined))
+
+
+@dataclass(frozen=True)
+class CycleEffect1077:
+    index: int
+    primary_closed: int
+    reference_closed: int
+    expectancy_delta: Fraction | None
+
+
+def effects1077(pairs: tuple[Pair1070,...]) -> tuple[CycleEffect1077,...]:
+    _ordered1071(pairs)
+    result = []
+    for p in pairs:
+        a,b = _quality942(p.primary.lots),_quality942(p.reference.lots)
+        result.append(CycleEffect1077(p.index,a.closed_count,b.closed_count,
+                                     _delta1072(a.expectancy_net_r,b.expectancy_net_r)))
+    return tuple(result)
