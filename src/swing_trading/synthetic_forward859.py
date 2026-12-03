@@ -129,3 +129,38 @@ class Quality861:
                 raise ValueError("MST_861_READY_SNAPSHOT_REQUIRED")
         elif self.source_digest is not None:
             raise ValueError("MST_861_NONREADY_NO_USABLE_SOURCE")
+
+class Role862(str, Enum):
+    CANDIDATE = "CANDIDATE"
+    SHADOW = "SHADOW"
+
+
+class Decision862(str, Enum):
+    ALERT = "ALERT"
+    NO_ALERT = "NO_ALERT"
+    NOT_EVALUATED = "NOT_EVALUATED"
+
+
+@dataclass(frozen=True)
+class Observation862:
+    quality: Quality861
+    role: Role862
+    model_digest: str
+    decision: Decision862
+    completed_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.completed_at)
+        if type(self.quality) is not Quality861:
+            raise ValueError("MST_862_EXACT_QUALITY")
+        self.quality.__post_init__()
+        if type(self.role) is not Role862 or type(self.decision) is not Decision862 or not _hash859(self.model_digest):
+            raise ValueError("MST_862_EXACT_OBSERVATION")
+        if self.completed_at < self.quality.known_at:
+            raise ValueError("MST_862_CAUSAL_COMPLETION")
+        if (self.quality.state is State861.READY) == (self.decision is Decision862.NOT_EVALUATED):
+            raise ValueError("MST_862_NO_ALERT_ON_UNUSABLE_SOURCE")
+
+    @property
+    def digest(self) -> str:
+        return _digest819(asdict(self))
