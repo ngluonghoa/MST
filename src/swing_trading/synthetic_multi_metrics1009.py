@@ -86,3 +86,14 @@ def turnover1015(plan: MultiCash979) -> Turnover705:
     sell = sum((r.gross_sell_notional for r in rows),Fraction(0))
     capital = plan.buys.plan.config.initial_cash
     return Turnover705(buy,sell,capital,(buy+sell)/capital)
+
+from .synthetic_constrained_metrics939 import OrderMetrics946, _rates945, _sell_quantities945
+from .synthetic_shared_sessions889 import lifecycle896
+
+
+def rates1016(plan: MultiCash979) -> OrderMetrics946:
+    validate980(plan)
+    buys = tuple((r.state.filled,r.state.remaining) for b in plan.books
+                 for r in lifecycle896(b.replay.plan.buys.budget.replay))
+    sells = tuple(q for b in plan.books for q in _sell_quantities945(b.replay))
+    return OrderMetrics946(_rates945(buys),_rates945(sells),_rates945(buys+sells))
