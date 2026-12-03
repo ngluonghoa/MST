@@ -199,3 +199,44 @@ class Pair863:
     @property
     def digest(self) -> str:
         return _digest819((self.schedule.digest, self.candidate.digest, self.shadow.digest))
+
+@dataclass(frozen=True)
+class Delivery864:
+    schedule_digest: str
+    observation: Observation862
+    delivered_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.delivered_at)
+        if not _hash859(self.schedule_digest) or type(self.observation) is not Observation862:
+            raise ValueError("MST_864_EXACT_DELIVERY")
+        self.observation.__post_init__()
+        if self.observation.decision is not Decision862.ALERT:
+            raise ValueError("MST_864_ALERT_REQUIRED")
+        if self.delivered_at < self.observation.completed_at:
+            raise ValueError("MST_864_CAUSAL_DELIVERY")
+
+    @property
+    def key(self) -> str:
+        o = self.observation
+        return _digest819((self.schedule_digest, o.quality.scan.scan_id, o.role.value, o.model_digest))
+
+
+@dataclass(frozen=True)
+class DeliveryAudit864:
+    keys: tuple[str, ...]
+    retry_count: int
+
+
+def dedup864(deliveries: tuple[Delivery864, ...]) -> DeliveryAudit864:
+    if type(deliveries) is not tuple or len(deliveries) > 32768:
+        raise ValueError("MST_864_BOUNDED_DELIVERIES")
+    seen: dict[str, str] = {}
+    for d in deliveries:
+        if type(d) is not Delivery864:
+            raise ValueError("MST_864_TYPED_DELIVERY")
+        d.__post_init__()
+        prior = seen.setdefault(d.key, d.observation.digest)
+        if prior != d.observation.digest:
+            raise ValueError("MST_864_CONFLICTING_REPLAY")
+    return DeliveryAudit864(tuple(sorted(seen)), len(deliveries)-len(seen))
