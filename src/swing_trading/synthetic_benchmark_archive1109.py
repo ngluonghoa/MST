@@ -138,3 +138,14 @@ def audit1116(bound: BoundReview1114) -> Artifact856:
                "scope":"SYNTHETIC_AGGREGATE_AUDIT_ONLY"}
     data = json.dumps(payload,default=_encode678,sort_keys=True,separators=(",",":")).encode("utf-8")
     return Artifact856(Kind856.AUDIT,"matched-benchmark-review",data)
+
+
+from datetime import datetime
+from .synthetic_manifest849 import Output857
+
+
+def output1117(archive: ArchiveInput1110, completed_at: datetime) -> Output857:
+    bound = bound1114(archive)
+    artifact = audit1116(bound)
+    counts = tuple((k,int(k is Kind856.AUDIT)) for k in Kind856)
+    return Output857(archive.manifest_input,(artifact,),counts,completed_at)
