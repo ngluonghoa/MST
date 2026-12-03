@@ -135,3 +135,31 @@ def holding1073(pairs: tuple[Pair1070,...]) -> Holding1073:
     a = _holding1073(tuple(p.primary.holding for p in pairs))
     b = _holding1073(tuple(p.reference.holding for p in pairs))
     return Holding1073(a,b,_delta1072(a.weighted_mean_seconds,b.weighted_mean_seconds))
+
+
+from .synthetic_cycles749 import ChainTurnover755
+
+
+def _turnover1074(rows: tuple[Turnover705,...]) -> ChainTurnover755:
+    initial = rows[0].initial_capital
+    if initial <= 0:
+        raise ValueError("MST_1074_POSITIVE_INITIAL_CAPITAL")
+    buy = sum((r.gross_buy_notional for r in rows),Fraction(0))
+    sell = sum((r.gross_sell_notional for r in rows),Fraction(0))
+    return ChainTurnover755(buy,sell,initial,(buy+sell)/initial)
+
+
+@dataclass(frozen=True)
+class Turnover1074:
+    primary: ChainTurnover755
+    reference: ChainTurnover755
+    two_sided_delta: Fraction
+
+
+def turnover1074(pairs: tuple[Pair1070,...]) -> Turnover1074:
+    _ordered1071(pairs)
+    a = _turnover1074(tuple(p.primary.turnover for p in pairs))
+    b = _turnover1074(tuple(p.reference.turnover for p in pairs))
+    if a.initial_cash != b.initial_cash:
+        raise ValueError("MST_1074_COMMON_INITIAL_CAPITAL")
+    return Turnover1074(a,b,a.two_sided_turnover-b.two_sided_turnover)
