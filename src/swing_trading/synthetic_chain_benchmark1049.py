@@ -97,3 +97,31 @@ def matched1052(study: Study1050) -> tuple[Window1051, ...]:
     for a, b in zip(study.primary.cycles, study.reference.cycles):
         _equal1052(_markets1052(a), _markets1052(b))
     return rows
+
+
+@dataclass(frozen=True)
+class Return1053:
+    cycle_index: int
+    primary_open: Fraction
+    primary_close: Fraction
+    reference_open: Fraction
+    reference_close: Fraction
+
+    def __post_init__(self) -> None:
+        if type(self.cycle_index) is not int or self.cycle_index < 0:
+            raise ValueError("MST_1053_EXACT_CYCLE_INDEX")
+        cash = (self.primary_open, self.primary_close, self.reference_open, self.reference_close)
+        if any(type(x) is not Fraction or x <= 0 for x in cash):
+            raise ValueError("MST_1053_POSITIVE_EXACT_CAPITAL")
+
+    @property
+    def primary_return(self) -> Fraction:
+        return self.primary_close/self.primary_open-1
+
+    @property
+    def reference_return(self) -> Fraction:
+        return self.reference_close/self.reference_open-1
+
+    @property
+    def delta(self) -> Fraction:
+        return self.primary_return-self.reference_return
