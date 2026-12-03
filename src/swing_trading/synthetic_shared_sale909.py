@@ -121,3 +121,21 @@ def validate_ids912(study: SaleStudy911) -> None:
     after_quotes = {q.observation_id for p in s.calendar.pools for q in p.evidence.observations}
     if before_quotes & after_quotes:
         raise ValueError("MST_912_REUSED_QUOTE")
+
+def _available913(study: SaleStudy911,fill: SimulatedFill665,consumed: dict[LotKey909,int]) -> tuple[tuple[Lot909,int],...]:
+    releases = {r.key:r for r in study.releases}
+    result = []
+    for lot in lots909(study.buys):
+        used = consumed.get(lot.key,0)
+        if not 0<=used<=lot.acquisition.shares:
+            raise ValueError("MST_913_NO_OVERSELL")
+        r = releases.get(lot.key)
+        if r is not None and visible910(r,lot,fill.session_index,fill.known_utc):
+            result.append((lot,lot.acquisition.shares-used))
+    return tuple(result)
+
+
+def capacities913(study: SaleStudy911) -> tuple[tuple[str,str,int],...]:
+    validate_ids912(study)
+    fills = tuple(f for t in study.sells.traces for a in t.allocations for f in a.fills)
+    return tuple((f.order_id,f.observation_id,sum(n for _,n in _available913(study,f,{}))) for f in fills)
