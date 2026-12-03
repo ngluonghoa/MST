@@ -99,3 +99,36 @@ def scans841(mode: Mode840, scans: tuple[Scan841,...], case: Opportunity839) -> 
         if s.armed_at is not None and s.armed_at<case.decision_at:
             raise ValueError("MST_841_ARM_OUTSIDE_SCOPE")
         previous = s.at
+
+class Observation842(str, Enum):
+    COMPLETE = "COMPLETE"
+    INCOMPLETE = "INCOMPLETE"
+
+
+@dataclass(frozen=True)
+class Trial842:
+    mode: Mode840
+    case_id: str
+    source_snapshot: str
+    state: Observation842
+    scans: tuple[Scan841,...]
+    first_alert: datetime | None
+    requests: int
+    elapsed_ms: int
+    net_r: Fraction | None
+
+    def __post_init__(self) -> None:
+        if type(self.mode) is not Mode840 or type(self.state) is not Observation842:
+            raise ValueError("MST_842_EXACT_TRIAL_MODE")
+        if not _id839(self.case_id) or not _id839(self.source_snapshot):
+            raise ValueError("MST_842_EXACT_TRIAL_ID")
+        if any(type(x) is not int or x<0 for x in (self.requests,self.elapsed_ms)):
+            raise ValueError("MST_842_EXACT_RESOURCE_COUNTS")
+        if self.net_r is not None and type(self.net_r) is not Fraction:
+            raise ValueError("MST_842_EXACT_NET_R")
+        if self.first_alert is not None:
+            require_utc(self.first_alert)
+        if self.state is Observation842.INCOMPLETE and (self.first_alert is not None or self.net_r is not None):
+            raise ValueError("MST_842_NO_INCOMPLETE_OUTCOME")
+        if self.net_r is not None and self.first_alert is None:
+            raise ValueError("MST_842_OUTCOME_REQUIRES_ALERT")
