@@ -120,3 +120,28 @@ def _roundtrip1006(plan: MultiCash979, buy_samples: tuple[Sample954,...],
 def roundtrip1006(plan: MultiCash979, buy_samples: tuple[Sample954,...],
                   sell_samples: tuple[Sample954,...], max_age_seconds: int) -> tuple[Equity953,...]:
     return _roundtrip1006(plan,buy_samples,sell_samples,max_age_seconds)[1]
+
+from .synthetic_constrained_mark949 import Drawdown956, MarkMetrics957, _drawdown956, _metrics957
+
+
+@dataclass(frozen=True)
+class MultiRoundtripMetrics1007:
+    drawdown: Drawdown956
+    performance: MarkMetrics957
+    minimum_available: Fraction
+    peak_reserved: Fraction
+    peak_risk: Fraction
+    peak_active: int
+
+
+def _metrics1007(plan: MultiCash979, rows: tuple[Equity953,...]) -> MultiRoundtripMetrics1007:
+    budget = metrics977(plan.buys)
+    initial = plan.buys.plan.config.initial_cash
+    return MultiRoundtripMetrics1007(_drawdown956(rows),_metrics957(rows,initial),
+        min(budget.minimum_available,min(r.cash for r in rows)),budget.peak_reserved,
+        budget.peak_risk,budget.peak_active)
+
+
+def metrics1007(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+                 sell_samples: tuple[Sample954,...], max_age_seconds: int) -> MultiRoundtripMetrics1007:
+    return _metrics1007(plan,roundtrip1006(plan,buy_samples,sell_samples,max_age_seconds))
