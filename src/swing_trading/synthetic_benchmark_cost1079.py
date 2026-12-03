@@ -233,3 +233,29 @@ def cycles1087(pair: PairedCosts1086) -> tuple[CycleCostDelta1087,...]:
     if summed!=(pair.delta.gross_return_delta,pair.delta.cost_return_delta,pair.delta.net_return_delta):
         raise ValueError("MST_1087_EXACT_ADDITIVE_RETURN")
     return rows
+
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class CostReport1088:
+    digest: str
+    baseline_id: str
+    paired: PairedCosts1086
+    primary_venues: tuple[VenueCosts1085,...]
+    reference_venues: tuple[VenueCosts1085,...]
+    cycles: tuple[CycleCostDelta1087,...]
+    scope: str = "SYNTHETIC_MATCHED_TRANSACTION_COST_ONLY"
+    real_costs_verified: bool = False
+    historical_performance_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1088(study: Study1050) -> CostReport1088:
+    p = paired1086(study)
+    if p.delta.net_return_delta!=(study.primary.final_cash-study.reference.final_cash)/study.primary.initial_cash:
+        raise ValueError("MST_1088_EXACT_TERMINAL_CASH_DELTA")
+    return CostReport1088(_digest849({"study":asdict(study)}),study.benchmark.baseline_id,p,
+                          venues1085(p.primary),venues1085(p.reference),cycles1087(p))
