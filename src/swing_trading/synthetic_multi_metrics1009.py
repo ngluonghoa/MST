@@ -103,3 +103,38 @@ from .synthetic_constrained_metrics939 import Nominal947, _nominal947
 
 def uncertainty1017(plan: MultiCash979, *, assume_iid: bool) -> Nominal947:
     return _nominal947(distribution1012(plan),rates1016(plan),assume_iid=assume_iid)
+
+from .synthetic_multi_roundtrip999 import MultiRoundtripReport1008, report1008
+from .synthetic_constrained_mark949 import Sample954
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class MultiMetricsReport1018:
+    digest: str
+    roundtrip: MultiRoundtripReport1008
+    realized: Realized1010
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+    holding: HoldingDuration704
+    turnover: Turnover705
+    orders: OrderMetrics946
+    uncertainty: Nominal947
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+
+
+def report1018(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+               sell_samples: tuple[Sample954,...], max_age_seconds: int,
+               *, assume_iid: bool) -> MultiMetricsReport1018:
+    roundtrip = report1008(plan,buy_samples,sell_samples,max_age_seconds)
+    realized,holding,orders = realized1010(plan),holding1014(plan),rates1016(plan)
+    final = roundtrip.liquidation.cash_report.final
+    if (realized.net_pnl,holding.remaining_shares,holding.realized_shares) != (
+            final.realized_pnl,final.shares,orders.sell.executed_shares):
+        raise ValueError("MST_1018_EXACT_PORTFOLIO_METRIC_RECONCILIATION")
+    distribution = distribution1012(plan)
+    uncertainty = _nominal947(distribution,orders,assume_iid=assume_iid)
+    digest = _digest849({"roundtrip_digest":roundtrip.digest,"assume_iid":assume_iid})
+    return MultiMetricsReport1018(digest,roundtrip,realized,distribution,quality1013(plan),
+                                  holding,turnover1015(plan),orders,uncertainty)
