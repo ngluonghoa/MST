@@ -229,3 +229,38 @@ class BudgetTrace906:
 
 def trace906(budget: Budget899) -> BudgetTrace906:
     return BudgetTrace906(budget,states906(budget))
+
+@dataclass(frozen=True)
+class BudgetMetrics907:
+    cash: Fraction
+    reserved: Fraction
+    available: Fraction
+    risk: Fraction
+    peak_risk: Fraction
+    peak_reserved: Fraction
+    acquired: int
+
+
+def _reconcile907(trace: BudgetTrace906) -> None:
+    b = trace.budget
+    rows = lifecycle896(b.replay)
+    costs: dict[str,Fraction] = {}
+    for order,_,cost in fill_cost900(b):
+        costs[order] = costs.get(order,Fraction(0))+cost
+    for balance,row in zip(trace.states[-1].balances,rows):
+        remaining = row.state.remaining if row.state.state in (Lifecycle666.OPEN,Lifecycle666.PARTIAL) else 0
+        expected = (row.order_id,remaining,row.state.filled,costs.get(row.order_id,Fraction(0)))
+        if (balance.order_id,balance.reserved_shares,balance.acquired_shares,balance.spent)!=expected:
+            raise ValueError("MST_907_FINAL_LIFECYCLE_CONSERVATION")
+
+
+def metrics907(trace: BudgetTrace906) -> BudgetMetrics907:
+    if type(trace) is not BudgetTrace906:
+        raise ValueError("MST_907_EXACT_TRACE")
+    trace.__post_init__()
+    _reconcile907(trace)
+    b,s = trace.budget,trace.states[-1]
+    cash,reserved = s.cash(b.config),s.reserved(b.risks)
+    return BudgetMetrics907(cash,reserved,cash-reserved,s.risk(b.risks),
+        max(x.risk(b.risks) for x in trace.states),max(x.reserved(b.risks) for x in trace.states),
+        sum(x.acquired_shares for x in s.balances))
