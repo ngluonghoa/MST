@@ -273,3 +273,40 @@ class ForwardLink876:
     @property
     def result(self) -> ForwardReport868:
         return forward_report868(self.inventory, self.outcomes)
+
+@dataclass(frozen=True)
+class EvidenceAxes877:
+    fixture_cases_matched: int
+    fixture_cases_mismatched: int
+    fixture_cases_incomplete: int
+    artifact_reproduction_identical: bool
+    holdout_mean: Fraction
+    jointly_alerted: int
+    matched_outcomes: int
+    paired_net_r_delta: Fraction | None
+    scan_count: int
+    usable_scan_count: int
+    missing_deliveries: int
+    duplicate_delivery_attempts: int
+
+
+def _linked877(reproduction: Reproduction875, forward: ForwardLink876) -> None:
+    if type(reproduction) is not Reproduction875 or type(forward) is not ForwardLink876:
+        raise ValueError("MST_877_TYPED_EVIDENCE_LINKS")
+    reproduction.__post_init__()
+    forward.__post_init__()
+    if reproduction.registry != forward.registry:
+        raise ValueError("MST_877_ONE_EXACT_REGISTRY")
+
+
+def axes877(reproduction: Reproduction875, forward: ForwardLink876) -> EvidenceAxes877:
+    _linked877(reproduction, forward)
+    rows = cases874(reproduction.registry)
+    matched = sum(r.state is FixtureState874.MATCHED_BYTES for r in rows)
+    mismatched = sum(r.state is FixtureState874.MISMATCH for r in rows)
+    result = forward.result
+    op, p = result.operational, result.paired
+    return EvidenceAxes877(matched, mismatched, len(rows)-matched-mismatched,
+                           reproduction.result.identical_artifacts, result.holdout_mean,
+                           p.jointly_alerted, p.matched_settled, p.mean_delta, op.requested,
+                           dict(op.quality_counts)["READY"], op.missing_deliveries, op.retries)
