@@ -81,3 +81,16 @@ def _events831(universe: Universe831) -> None:
             raise ValueError("MST_831_AMBIGUOUS_REVISION")
         revisions.add(revision)
         clocks.add(clock)
+
+def visible_listings832(universe: Universe831, as_of: datetime) -> tuple[ListingEvent830,...]:
+    require_utc(as_of)
+    if type(universe) is not Universe831:
+        raise ValueError("MST_832_EXACT_UNIVERSE")
+    universe.__post_init__()
+    latest: dict[Instrument829,ListingEvent830] = {}
+    for e in universe.events:
+        if e.effective_at<=as_of and e.known_at<=as_of:
+            old = latest.get(e.instrument)
+            if old is None or (e.effective_at,e.known_at)>(old.effective_at,old.known_at):
+                latest[e.instrument] = e
+    return tuple(latest[k] for k in sorted(latest))
