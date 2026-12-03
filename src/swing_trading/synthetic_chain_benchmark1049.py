@@ -208,3 +208,31 @@ def uncertainty1057(rows: tuple[Return1053, ...], policy: BootstrapPolicy716) ->
     _continuity1054(rows)
     interval = nominal_mean_interval716(tuple(r.delta for r in rows),policy)
     return Uncertainty1057(len(rows),interval,policy)
+
+@dataclass(frozen=True)
+class BenchmarkReport1058:
+    digest: str
+    baseline_id: str
+    windows: tuple[Window1051, ...]
+    rows: tuple[Return1053, ...]
+    comparison: Comparison1055
+    support: Support1056
+    uncertainty: Uncertainty1057
+    scope: str = "SYNTHETIC_MATCHED_SETTLED_CAPITAL_ONLY"
+    historical_performance_verified: bool = False
+    market_benchmark_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1058(study: Study1050, policy: BootstrapPolicy716) -> BenchmarkReport1058:
+    rows = returns1054(study)
+    windows = tuple(_window1051(c) for c in study.primary.cycles)
+    comparison = comparison1055(rows)
+    support = support1056(rows)
+    uncertainty = uncertainty1057(rows, policy)
+    if (rows[-1].primary_close,rows[-1].reference_close) != (
+            study.primary.final_cash,study.reference.final_cash):
+        raise ValueError("MST_1058_EXACT_TERMINAL_CAPITAL")
+    digest = _digest849({"study":asdict(study),"policy":asdict(policy)})
+    return BenchmarkReport1058(digest,study.benchmark.baseline_id,windows,rows,
+                               comparison,support,uncertainty)
