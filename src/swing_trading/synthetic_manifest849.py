@@ -56,3 +56,23 @@ class Versions850:
             raise ValueError("MST_850_EXPLICIT_COMPONENT_VERSIONS")
         if self.revision_policy!="AS_KNOWN_AT_DECISION":
             raise ValueError("MST_850_CAUSAL_REVISION_POLICY")
+
+@dataclass(frozen=True)
+class Dataset851:
+    provider_id: str
+    dataset_id: str
+    dataset_digest: str
+    coverage_start: datetime
+    coverage_stop: datetime
+    source_rights_verified: bool = False
+    synthetic_only: bool = True
+
+    def __post_init__(self) -> None:
+        require_utc(self.coverage_start)
+        require_utc(self.coverage_stop)
+        if not _id849(self.provider_id) or not _id849(self.dataset_id):
+            raise ValueError("MST_851_EXACT_DATASET_ID")
+        if not _hex849(self.dataset_digest,64) or self.coverage_start>=self.coverage_stop:
+            raise ValueError("MST_851_EXACT_COVERAGE_AND_HASH")
+        if self.source_rights_verified is not False or self.synthetic_only is not True:
+            raise ValueError("MST_851_NO_EXTERNAL_SOURCE_AUTHORITY")
