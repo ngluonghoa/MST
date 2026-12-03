@@ -100,3 +100,27 @@ class FixturePlan871:
     @property
     def digest(self) -> str:
         return _digest849((self.manifest.digest, self.declared_at, tuple(f.digest for f in self.fixtures)))
+
+@dataclass(frozen=True)
+class Observation872:
+    fixture_digest: str
+    manifest_digest: str
+    code_sha: str
+    actual_bytes: bytes
+    audit_bytes: bytes
+    observed_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.observed_at)
+        if not _hex849(self.fixture_digest, 64) or not _hex849(self.manifest_digest, 64):
+            raise ValueError("MST_872_EXACT_FIXTURE_AND_MANIFEST")
+        if not _hex849(self.code_sha, 40):
+            raise ValueError("MST_872_EXACT_CODE_SHA")
+        if not _bytes870(self.actual_bytes) or not _bytes870(self.audit_bytes):
+            raise ValueError("MST_872_ACTUAL_AND_AUDIT_REQUIRED")
+
+    @property
+    def digest(self) -> str:
+        return _digest849((self.fixture_digest, self.manifest_digest, self.code_sha,
+                           sha256(self.actual_bytes).hexdigest(), sha256(self.audit_bytes).hexdigest(),
+                           self.observed_at))
