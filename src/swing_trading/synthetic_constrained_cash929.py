@@ -102,3 +102,24 @@ def cash933(evidence: CashEvidence930,at: datetime) -> tuple[Fraction,Fraction]:
     if visible:
         return visible[-1].cash,visible[-1].receivable
     return metrics907(evidence.replay.plan.buys).cash,Fraction(0)
+
+
+def residual934(evidence: CashEvidence930,at: datetime) -> tuple[Residual916,...]:
+    events931(evidence)
+    _asof933(evidence,at)
+    quantities: dict[LotKey909,int] = {}
+    costs: dict[LotKey909,Fraction] = {}
+    for s in sales929(evidence.replay):
+        if s.fill.known_utc>at:
+            continue
+        for a in s.allocations:
+            quantities[a.key] = quantities.get(a.key,0)+a.shares
+            costs[a.key] = costs.get(a.key,Fraction(0))+a.cost
+    rows = []
+    for lot in lots909(evidence.replay.plan.buys):
+        n,c = quantities.get(lot.key,0),costs.get(lot.key,Fraction(0))
+        shares = lot.acquisition.shares
+        if not 0<=n<=shares or c!=lot.cost*Fraction(n,shares):
+            raise ValueError("MST_934_LOT_CONSERVATION")
+        rows.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
+    return tuple(rows)
