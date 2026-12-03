@@ -223,3 +223,31 @@ class Replay925:
 
 def replay925(plan: SellPlan919) -> Replay925:
     return Replay925(plan,quotes925(plan))
+
+from .synthetic_execution659 import reconcile_order666
+
+
+@dataclass(frozen=True)
+class Order926:
+    order_id: str
+    state: OrderState666
+    fills: tuple[SimulatedFill665,...]
+
+
+def orders926(replay: Replay925) -> tuple[Order926,...]:
+    if type(replay) is not Replay925:
+        raise ValueError("MST_926_EXACT_REPLAY")
+    replay.__post_init__()
+    grouped: dict[str,list[SimulatedFill665]] = {}
+    for q in replay.quotes:
+        for s in q.sales:
+            grouped.setdefault(s.fill.order_id,[]).append(s.fill)
+    p = replay.plan.sells
+    terminals = {t.order_id:t for t in p.terminals}
+    result = []
+    for c in p.orders.contenders:
+        o = c.order
+        fills = tuple(grouped.get(o.order_id,[]))
+        state = reconcile_order666(o,fills,p.orders.calendar.cutoff,terminal=terminals.get(o.order_id))
+        result.append(Order926(o.order_id,state,fills))
+    return tuple(result)
