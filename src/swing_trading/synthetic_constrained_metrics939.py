@@ -192,3 +192,49 @@ def _nominal947(distribution: OutcomeDistribution702, orders: OrderMetrics946, *
 
 def uncertainty947(replay: Replay925, *, assume_iid: bool) -> Nominal947:
     return _nominal947(distribution941(replay), order_rates946(replay), assume_iid=assume_iid)
+
+
+from dataclasses import asdict
+from .synthetic_constrained_cash929 import CashEvidence930, CostEquity935, reconcile937
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class Report948:
+    digest: str
+    equity: CostEquity935
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+    holding: HoldingDuration704
+    turnover: Turnover705
+    orders: OrderMetrics946
+    uncertainty: Nominal947
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def historical_performance_verified(self) -> bool:
+        return False
+
+    @property
+    def market_drawdown_verified(self) -> bool:
+        return False
+
+
+def report948(evidence: CashEvidence930, *, assume_iid: bool) -> Report948:
+    equity = reconcile937(evidence)
+    replay = evidence.replay
+    lots, rows = _inputs939(replay)
+    closed = _closed940(lots, rows)
+    distribution = _distribution941(closed)
+    holding = _holding943(lots, rows)
+    orders = order_rates946(replay)
+    if (sum((a.net_pnl for a in rows), Fraction(0)) != equity.realized_pnl
+            or holding.remaining_shares != equity.remaining_shares
+            or holding.realized_shares != orders.sell.executed_shares):
+        raise ValueError("MST_948_EXACT_SETTLEMENT_METRIC_RECONCILIATION")
+    nominal = _nominal947(distribution, orders, assume_iid=assume_iid)
+    return Report948(_digest849({"evidence": asdict(evidence), "assume_iid": assume_iid}),
+        equity, distribution, _quality942(closed), holding, turnover944(replay), orders, nominal)
