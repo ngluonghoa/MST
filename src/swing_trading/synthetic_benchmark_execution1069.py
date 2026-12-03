@@ -102,3 +102,36 @@ def quality1072(pairs: tuple[Pair1070,...]) -> Quality1072:
     b = _quality942(tuple(l for p in pairs for l in p.reference.lots))
     return Quality1072(a,b,_delta1072(a.expectancy_net_r,b.expectancy_net_r),
                        _delta1072(a.profit_factor,b.profit_factor))
+
+
+def _holding1073(rows: tuple[HoldingDuration704,...]) -> HoldingDuration704:
+    if any(r.remaining_shares for r in rows):
+        raise ValueError("MST_1073_SETTLED_HOLDING_ONLY")
+    used = tuple(r for r in rows if r.realized_shares)
+    shares = sum(r.realized_shares for r in used)
+    if not shares:
+        return HoldingDuration704(0,0,None,None,None)
+    total = Fraction(0)
+    lows: list[Fraction] = []
+    highs: list[Fraction] = []
+    for r in used:
+        if r.weighted_mean_seconds is None or r.min_seconds is None or r.max_seconds is None:
+            raise ValueError("MST_1073_EXACT_DURATION_SUPPORT")
+        total += r.weighted_mean_seconds*r.realized_shares
+        lows.append(r.min_seconds)
+        highs.append(r.max_seconds)
+    return HoldingDuration704(shares,0,total/shares,min(lows),max(highs))
+
+
+@dataclass(frozen=True)
+class Holding1073:
+    primary: HoldingDuration704
+    reference: HoldingDuration704
+    mean_seconds_delta: Fraction | None
+
+
+def holding1073(pairs: tuple[Pair1070,...]) -> Holding1073:
+    _ordered1071(pairs)
+    a = _holding1073(tuple(p.primary.holding for p in pairs))
+    b = _holding1073(tuple(p.reference.holding for p in pairs))
+    return Holding1073(a,b,_delta1072(a.weighted_mean_seconds,b.weighted_mean_seconds))

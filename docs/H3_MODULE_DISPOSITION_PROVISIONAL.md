@@ -223,7 +223,7 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_execution1069 | domain_and_reference | 104 | 6 | 17 | 0 | KEEP | none |
+| synthetic_benchmark_execution1069 | domain_and_reference | 137 | 8 | 17 | 0 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
 | synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 2 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 0 | KEEP | none |
