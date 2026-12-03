@@ -163,3 +163,43 @@ def turnover1074(pairs: tuple[Pair1070,...]) -> Turnover1074:
     if a.initial_cash != b.initial_cash:
         raise ValueError("MST_1074_COMMON_INITIAL_CAPITAL")
     return Turnover1074(a,b,a.two_sided_turnover-b.two_sided_turnover)
+
+
+from .synthetic_portfolio_metrics699 import FillRates707
+
+
+def _pool_rates1075(rows: tuple[FillRates707,...]) -> FillRates707:
+    count = sum(r.tracked_orders for r in rows)
+    any_fill = sum(r.any_fill_orders for r in rows)
+    full = sum(r.fully_filled_orders for r in rows)
+    partial = sum(r.partial_orders for r in rows)
+    zero = sum(r.zero_fill_orders for r in rows)
+    requested = sum(r.requested_shares for r in rows)
+    executed = sum(r.executed_shares for r in rows)
+    if count != full+partial+zero or any_fill != full+partial or not 0 <= executed <= requested:
+        raise ValueError("MST_1075_EXACT_ORDER_DENOMINATORS")
+    return FillRates707(count,any_fill,full,partial,zero,requested,executed,
+                        Fraction(any_fill,count) if count else None,
+                        Fraction(full,count) if count else None,
+                        Fraction(executed,requested) if requested else None)
+
+
+def _orders1075(rows: tuple[OrderMetrics946,...]) -> OrderMetrics946:
+    buy = _pool_rates1075(tuple(r.buy for r in rows))
+    sell = _pool_rates1075(tuple(r.sell for r in rows))
+    combined = _pool_rates1075(tuple(r.combined for r in rows))
+    if combined != _pool_rates1075((buy,sell)):
+        raise ValueError("MST_1075_EXACT_SIDE_TOTALS")
+    return OrderMetrics946(buy,sell,combined)
+
+
+@dataclass(frozen=True)
+class Execution1075:
+    primary: OrderMetrics946
+    reference: OrderMetrics946
+
+
+def execution1075(pairs: tuple[Pair1070,...]) -> Execution1075:
+    _ordered1071(pairs)
+    return Execution1075(_orders1075(tuple(p.primary.orders for p in pairs)),
+                         _orders1075(tuple(p.reference.orders for p in pairs)))
