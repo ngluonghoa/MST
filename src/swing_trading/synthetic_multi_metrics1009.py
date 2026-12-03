@@ -51,3 +51,10 @@ from .synthetic_constrained_metrics939 import ClosedLot940, _closed940
 
 def closed1011(plan: MultiCash979) -> tuple[ClosedLot940,...]:
     return tuple(lot for b in outcomes1009(plan) for lot in _closed940(b.lots,b.allocations))
+
+from .synthetic_portfolio_metrics699 import OutcomeDistribution702
+from .synthetic_constrained_metrics939 import _distribution941
+
+
+def distribution1012(plan: MultiCash979) -> OutcomeDistribution702:
+    return _distribution941(closed1011(plan))
