@@ -313,3 +313,31 @@ def capacity887(replay: Replay885) -> Capacity887:
                        sum((c.gross for c in cash),Fraction(0)),sum((c.commission for c in cash),Fraction(0)),
                        sum((c.tax for c in cash),Fraction(0)),sum((c.slippage for c in cash),Fraction(0)),
                        sum((c.cash_delta for c in cash),Fraction(0)))
+
+@dataclass(frozen=True)
+class SharedReport888:
+    evidence_digest: str
+    orders: tuple[OrderReconciliation886,...]
+    capacity: Capacity887
+
+    @property
+    def scope(self) -> str:
+        return "SYNTHETIC_SINGLE_SESSION_SHARED_LIQUIDITY_ONLY"
+
+    @property
+    def actual_exchange_priority_verified(self) -> bool:
+        return False
+
+    @property
+    def capital_or_settlement_verified(self) -> bool:
+        return False
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+
+def shared_report888(replay: Replay885) -> SharedReport888:
+    orders = reconcile886(replay)
+    capacity = capacity887(replay)
+    return SharedReport888(_digest849(asdict(replay)),orders,capacity)
