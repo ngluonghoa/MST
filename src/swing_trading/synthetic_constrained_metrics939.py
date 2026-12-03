@@ -43,3 +43,33 @@ def _inputs939(replay: Replay925) -> tuple[tuple[Lot909, ...], tuple[AllocationO
 
 def allocations939(replay: Replay925) -> tuple[AllocationOutcome939, ...]:
     return _inputs939(replay)[1]
+
+
+@dataclass(frozen=True)
+class ClosedLot940:
+    key: LotKey909
+    shares: int
+    net_pnl: Fraction
+    modeled_risk: Fraction
+
+    @property
+    def net_r(self) -> Fraction:
+        return self.net_pnl / self.modeled_risk
+
+
+def _closed940(lots: tuple[Lot909, ...], rows: tuple[AllocationOutcome939, ...]) -> tuple[ClosedLot940, ...]:
+    grouped: dict[LotKey909, list[AllocationOutcome939]] = {}
+    for row in rows:
+        grouped.setdefault(row.lot_key, []).append(row)
+    closed = []
+    for lot in lots:
+        matched = grouped.get(lot.key, [])
+        shares = sum(a.shares for a in matched)
+        if shares == lot.acquisition.shares:
+            closed.append(ClosedLot940(lot.key, shares, sum((a.net_pnl for a in matched), Fraction(0)),
+                sum((a.modeled_risk for a in matched), Fraction(0))))
+    return tuple(closed)
+
+
+def closed_lots940(replay: Replay925) -> tuple[ClosedLot940, ...]:
+    return _closed940(*_inputs939(replay))
