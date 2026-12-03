@@ -153,3 +153,28 @@ def _movements803(before: tuple[InstrumentMark800,...],
 def instrument_movements803(evidence: RoundTripMarks781) -> tuple[tuple[InstrumentMovement803,...], ...]:
     marks = instrument_marks800(evidence)
     return tuple(_movements803(a,b) for a,b in zip(marks,marks[1:]))
+
+@dataclass(frozen=True)
+class EquityAttribution804:
+    ordinal: int
+    repricing: Fraction
+    quantity_at_mark: Fraction
+    settled_cash_change: Fraction
+    receivables_change: Fraction
+    non_repricing: Fraction
+    total_change: Fraction
+
+
+def _attribution804(delta: EquityDelta802, moves: tuple[InstrumentMovement803,...]) -> EquityAttribution804:
+    quantity = sum((m.quantity_change_at_mark for m in moves),Fraction(0))
+    repricing = sum((m.repricing_change for m in moves),Fraction(0))
+    other = delta.settled_cash+delta.receivables+quantity
+    if quantity+repricing!=delta.marked_holdings or other+repricing!=delta.equity:
+        raise ValueError("MST_804_EXACT_OBSERVED_ATTRIBUTION")
+    return EquityAttribution804(delta.ordinal,repricing,quantity,delta.settled_cash,
+                                delta.receivables,other,delta.equity)
+
+
+def equity_attribution804(evidence: RoundTripMarks781) -> tuple[EquityAttribution804,...]:
+    return tuple(_attribution804(d,m) for d,m in
+                 zip(equity_deltas802(evidence),instrument_movements803(evidence)))
