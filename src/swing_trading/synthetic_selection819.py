@@ -251,3 +251,29 @@ def _holdout_scores827(evidence: Holdout827, ids: tuple[str,...]) -> None:
     seen: set[tuple[str,str]] = set()
     for s in evidence.scores:
         _cell822(s,eligible,{evidence.frozen.selected_digest},evidence.as_of,seen)
+
+@dataclass(frozen=True)
+class HoldoutResult828:
+    frozen: Freeze826
+    validation: CandidateMetrics823
+    holdout: CandidateMetrics823
+    mean_change: Fraction
+    purged_count: int
+    evidence_digest: str
+    scope: str = "SYNTHETIC_MATCHED_SELECTION_AND_HOLDOUT_ONLY"
+    historical_backtest_run: bool = False
+    decision: str = "NO_TRADE"
+
+
+def holdout_result828(evidence: Holdout827) -> HoldoutResult828:
+    if type(evidence) is not Holdout827:
+        raise ValueError("MST_828_EXACT_HOLDOUT_EVIDENCE")
+    evidence.__post_init__()
+    v = evidence.verified
+    review = holdout_review818(v.matrix.family.selection,evidence.samples,evidence.as_of)
+    validation = next(m for m in validation_metrics823(v.matrix) if m.candidate_digest==v.selected.digest)
+    holdout = _metrics823(v.selected,tuple(s.net_r for s in evidence.scores))
+    scores = tuple(asdict(s) for s in sorted(evidence.scores,key=lambda s:s.sample_id))
+    digest = _digest819((asdict(evidence.frozen),review.evidence_digest,scores))
+    return HoldoutResult828(evidence.frozen,validation,holdout,
+                            holdout.mean_net_r-validation.mean_net_r,len(review.purged_ids),digest)
