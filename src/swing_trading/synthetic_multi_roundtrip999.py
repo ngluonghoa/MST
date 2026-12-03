@@ -57,3 +57,17 @@ from .synthetic_portfolio_actions689 import Mark695
 def marks1002(trace: MultiTrace976, at: datetime, marks: tuple[Mark695,...],
               max_age_seconds: int) -> dict[tuple[str,str],Mark695]:
     return _exact_marks951(holdings1001(trace,at),at,marks,max_age_seconds)
+
+from .synthetic_constrained_roundtrip959 import BuyPoint963
+
+
+def point1003(trace: MultiTrace976, at: datetime, marks: tuple[Mark695,...],
+              max_age_seconds: int) -> BuyPoint963:
+    holdings = holdings1001(trace,at)
+    mapping = _exact_marks951(holdings,at,marks,max_age_seconds)
+    units = Fraction(trace.plan.config.unit_multiplier)
+    value = sum((h.shares*units*mapping[(h.instrument_id,h.venue)].price for h in holdings),Fraction(0))
+    point = BuyPoint963(balance1000(trace,at),value)
+    if point.equity != trace.plan.config.initial_cash+point.unrealized_pnl:
+        raise ValueError("MST_1003_SHARED_ACQUISITION_EQUITY")
+    return point
