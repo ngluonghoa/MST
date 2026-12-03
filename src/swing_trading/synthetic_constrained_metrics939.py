@@ -130,3 +130,26 @@ def turnover944(replay: Replay925) -> Turnover705:
     buy = sum((Fraction(lot.acquisition.price) * lot.acquisition.shares for lot in lots), Fraction(0)) * multiplier
     sell = sum((Fraction(s.fill.price) * s.fill.shares for s in sales), Fraction(0)) * multiplier
     return Turnover705(buy, sell, config.initial_cash, (buy + sell) / config.initial_cash)
+
+
+from .synthetic_settled919 import orders926
+from .synthetic_portfolio_metrics699 import FillRates707
+
+
+def _rates945(quantities: tuple[tuple[int, int], ...]) -> FillRates707:
+    count = len(quantities)
+    full = sum(remaining == 0 for _, remaining in quantities)
+    partial = sum(0 < filled and remaining > 0 for filled, remaining in quantities)
+    requested = sum(filled + remaining for filled, remaining in quantities)
+    executed = sum(filled for filled, _ in quantities)
+    return FillRates707(count, full + partial, full, partial, count - full - partial,
+        requested, executed, Fraction(full + partial, count) if count else None,
+        Fraction(full, count) if count else None, Fraction(executed, requested) if requested else None)
+
+
+def _sell_quantities945(replay: Replay925) -> tuple[tuple[int, int], ...]:
+    return tuple((x.state.filled, x.state.remaining) for x in orders926(replay))
+
+
+def sell_rates945(replay: Replay925) -> FillRates707:
+    return _rates945(_sell_quantities945(replay))
