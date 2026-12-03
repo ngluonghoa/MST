@@ -95,3 +95,10 @@ from .synthetic_constrained_mark949 import Drawdown956, _drawdown956
 def drawdown996(plan: MultiCash979, samples: tuple[Sample954,...],
                  max_age_seconds: int) -> Drawdown956:
     return _drawdown956(curve994(plan,samples,max_age_seconds))
+
+from .synthetic_constrained_mark949 import MarkMetrics957, _metrics957
+
+
+def metrics997(plan: MultiCash979, samples: tuple[Sample954,...],
+               max_age_seconds: int) -> MarkMetrics957:
+    return _metrics957(curve994(plan,samples,max_age_seconds),plan.buys.plan.config.initial_cash)
