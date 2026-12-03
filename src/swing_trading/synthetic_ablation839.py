@@ -205,3 +205,36 @@ def quality844(a: Ablation843) -> tuple[Quality844,...]:
     a.__post_init__()
     ids = _common844(a)
     return tuple(_quality844(a,m,ids) for m in Mode840)
+
+@dataclass(frozen=True)
+class Latency845:
+    mode: Mode840
+    matched_true_alerts: int
+    mean_seconds: Fraction | None
+    earliest_seconds: Fraction | None
+    latest_seconds: Fraction | None
+
+
+def _seconds845(start: datetime, stop: datetime) -> Fraction:
+    d = stop-start
+    return Fraction(d.days*86400+d.seconds)+Fraction(d.microseconds,1000000)
+
+
+def _matched845(a: Ablation843) -> set[str]:
+    true_ids = {c.case_id for c in a.workload.cases if c.target}
+    return (_common844(a)&true_ids)-{t.case_id for t in a.trials if t.first_alert is None}
+
+
+def latency845(a: Ablation843) -> tuple[Latency845,...]:
+    if type(a) is not Ablation843:
+        raise ValueError("MST_845_EXACT_ABLATION")
+    a.__post_init__()
+    ids = _matched845(a)
+    cases = {c.case_id:c for c in a.workload.cases}
+    result = []
+    for m in Mode840:
+        values = tuple(_seconds845(cases[t.case_id].decision_at,t.first_alert)
+                       for t in a.trials if t.mode is m and t.case_id in ids and t.first_alert is not None)
+        result.append(Latency845(m,len(values),sum(values,Fraction(0))/len(values) if values else None,
+                                 min(values) if values else None,max(values) if values else None))
+    return tuple(result)
