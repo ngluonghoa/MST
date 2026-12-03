@@ -87,3 +87,22 @@ def states972(plan: MultiBudget969) -> tuple[MultiState972, ...]:
         rows.append(MultiState972(row.event.at, tuple(positions),
             tuple(b for i, states in enumerate(local) for b in states[positions[i]].balances)))
     return tuple(rows)
+
+from .synthetic_portfolio669 import BuyRisk670
+
+
+def _risks973(plan: MultiBudget969) -> tuple[BuyRisk670, ...]:
+    return tuple(r for b in plan.books for r in b.risks)
+
+
+def _cash973(plan: MultiBudget969, row: MultiState972) -> tuple[Fraction, Fraction]:
+    cash = plan.config.initial_cash - sum((b.spent for b in row.balances), Fraction(0))
+    reserved = sum((r.cash_per_share * b.reserved_shares
+                    for r, b in zip(_risks973(plan), row.balances)), Fraction(0))
+    if cash < reserved:
+        raise ValueError("MST_973_SHARED_CASH_LIMIT")
+    return cash, reserved
+
+
+def cash_path973(plan: MultiBudget969) -> tuple[tuple[Fraction, Fraction], ...]:
+    return tuple(_cash973(plan, row) for row in states972(plan))
