@@ -160,3 +160,18 @@ def validation_metrics823(matrix: Matrix822) -> tuple[CandidateMetrics823,...]:
     for score in matrix.scores:
         groups.setdefault(score.candidate_digest,[]).append(score.net_r)
     return tuple(_metrics823(c,tuple(groups[c.digest])) for c in matrix.family.candidates)
+
+@dataclass(frozen=True)
+class VerifiedSelection824:
+    matrix: Matrix822
+
+    def __post_init__(self) -> None:
+        metrics = validation_metrics823(self.matrix)
+        winner = min(metrics,key=lambda r:(-r.mean_net_r,r.candidate_id))
+        if winner.candidate_id!=self.matrix.family.selection.selected_id:
+            raise ValueError("MST_824_DECLARED_OBJECTIVE_WINNER")
+
+    @property
+    def selected(self) -> Candidate819:
+        f = self.matrix.family
+        return next(c for c in f.candidates if c.candidate_id==f.selection.selected_id)
