@@ -119,3 +119,30 @@ def buy_curve964(trace: BudgetTrace906, samples: tuple[Sample954, ...],
     points = tuple(buy_point963(trace, s.at, s.marks, max_age_seconds) for s in samples)
     _revision_inventory955(samples)
     return points
+
+from .synthetic_constrained_cash929 import CashEvidence930
+from .synthetic_constrained_mark949 import Equity953, curve954
+
+
+def _project965(point: BuyPoint963) -> Equity953:
+    b = point.balance
+    return Equity953(b.at, b.cash, Fraction(0), b.acquisition_cost,
+                     point.marked_value, Fraction(0))
+
+
+def _boundary965(buy: BuyPoint963, sell: Equity953,
+                 before: Sample954, after: Sample954) -> Equity953:
+    if buy.balance.reserved != 0 or _project965(buy) != sell:
+        raise ValueError("MST_965_EXACT_PHASE_EQUITY")
+    left = {(m.instrument_id, m.venue): m for m in before.marks}
+    right = {(m.instrument_id, m.venue): m for m in after.marks}
+    if before.at != after.at or left != right:
+        raise ValueError("MST_965_IDENTICAL_BOUNDARY_MARKS")
+    return sell
+
+
+def boundary965(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
+                sell_samples: tuple[Sample954, ...], max_age_seconds: int) -> Equity953:
+    buy = buy_curve964(evidence.replay.plan.buys, buy_samples, max_age_seconds)
+    sell = curve954(evidence, sell_samples, max_age_seconds)
+    return _boundary965(buy[-1], sell[0], buy_samples[-1], sell_samples[0])
