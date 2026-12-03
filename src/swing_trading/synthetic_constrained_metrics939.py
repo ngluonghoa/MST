@@ -153,3 +153,19 @@ def _sell_quantities945(replay: Replay925) -> tuple[tuple[int, int], ...]:
 
 def sell_rates945(replay: Replay925) -> FillRates707:
     return _rates945(_sell_quantities945(replay))
+
+
+from .synthetic_shared_sessions889 import lifecycle896
+
+
+@dataclass(frozen=True)
+class OrderMetrics946:
+    buy: FillRates707
+    sell: FillRates707
+    combined: FillRates707
+
+
+def order_rates946(replay: Replay925) -> OrderMetrics946:
+    sell = _sell_quantities945(replay)
+    buy = tuple((x.state.filled, x.state.remaining) for x in lifecycle896(replay.plan.buys.budget.replay))
+    return OrderMetrics946(_rates945(buy), _rates945(sell), _rates945(buy + sell))
