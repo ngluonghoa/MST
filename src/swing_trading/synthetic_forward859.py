@@ -240,3 +240,40 @@ def dedup864(deliveries: tuple[Delivery864, ...]) -> DeliveryAudit864:
         if prior != d.observation.digest:
             raise ValueError("MST_864_CONFLICTING_REPLAY")
     return DeliveryAudit864(tuple(sorted(seen)), len(deliveries)-len(seen))
+
+@dataclass(frozen=True)
+class Inventory865:
+    schedule: Schedule860
+    pairs: tuple[Pair863, ...]
+    deliveries: tuple[Delivery864, ...]
+    as_of: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.as_of)
+        if type(self.schedule) is not Schedule860:
+            raise ValueError("MST_865_EXACT_SCHEDULE")
+        self.schedule.__post_init__()
+        if self.as_of < self.schedule.plan.stop:
+            raise ValueError("MST_865_FORWARD_NOT_CLOSED")
+        self._pairs()
+        self._deliveries()
+
+    def _pairs(self) -> None:
+        if type(self.pairs) is not tuple or len(self.pairs) != len(self.schedule.scans):
+            raise ValueError("MST_865_COMPLETE_PAIR_INVENTORY")
+        for pair in self.pairs:
+            if type(pair) is not Pair863 or pair.schedule != self.schedule:
+                raise ValueError("MST_865_EXACT_PAIR_SCOPE")
+            pair.__post_init__()
+        if tuple(p.scan_id for p in self.pairs) != tuple(s.scan_id for s in self.schedule.scans):
+            raise ValueError("MST_865_EXACT_CANONICAL_SCAN_INVENTORY")
+
+    def _deliveries(self) -> None:
+        dedup864(self.deliveries)
+        allowed = {o.digest for p in self.pairs for o in (p.candidate, p.shadow)
+                   if o.decision is Decision862.ALERT}
+        for d in self.deliveries:
+            if d.schedule_digest != self.schedule.digest or d.observation.digest not in allowed:
+                raise ValueError("MST_865_FOREIGN_DELIVERY")
+            if d.delivered_at > self.as_of:
+                raise ValueError("MST_865_FUTURE_DELIVERY")
