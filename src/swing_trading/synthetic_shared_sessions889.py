@@ -130,3 +130,39 @@ def session_queue893(study: Study892,index: int) -> Terminals882 | None:
     ids = {c.order.order_id for c in contenders}
     terminals = tuple(t for t in study.terminals if t.order_id in ids and t.known_utc<=p.cutoff)
     return Terminals882(Queue881(p,contenders),terminals)
+
+@dataclass(frozen=True)
+class SessionTrace894:
+    index: int
+    opening_remaining: Remaining883
+    allocations: tuple[Allocation884,...]
+    closing_remaining: Remaining883
+
+
+def _session894(study: Study892,index: int,amounts: dict[str,int]) -> SessionTrace894:
+    p = study.orders.calendar.pools[index]
+    q = session_queue893(study,index)
+    if q is None:
+        empty = tuple(Allocation884(x.observation_id,x.available_shares,(),x.available_shares,())
+                      for x in p.evidence.observations)
+        return SessionTrace894(index,(),empty,())
+    opening = tuple((c.order.order_id,amounts[c.order.order_id]) for c in q.queue.contenders)
+    remaining = opening
+    rows: list[Allocation884] = []
+    for quote in p.evidence.observations:
+        a = _allocate884(q,quote,remaining)
+        rows.append(a)
+        remaining = a.remaining
+    amounts.update(remaining)
+    return SessionTrace894(index,opening,tuple(rows),remaining)
+
+
+def traces894(study: Study892) -> tuple[SessionTrace894,...]:
+    if type(study) is not Study892:
+        raise ValueError("MST_894_EXACT_STUDY")
+    study.__post_init__()
+    count = sum(len(p.evidence.observations) for p in study.orders.calendar.pools)
+    if count*len(study.orders.contenders)>65536:
+        raise ValueError("MST_894_BOUNDED_WORK")
+    amounts = {c.order.order_id:c.order.shares for c in study.orders.contenders}
+    return tuple(_session894(study,i,amounts) for i in range(len(study.orders.calendar.pools)))
