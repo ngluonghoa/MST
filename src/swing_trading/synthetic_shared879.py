@@ -28,3 +28,42 @@ class Contender879:
     @property
     def key(self) -> tuple[datetime, int]:
         return self.order.submitted_utc, self.tie_priority
+
+@dataclass(frozen=True)
+class Pool880:
+    instrument: str
+    strategy: Strategy
+    side: VNAction
+    evidence: SessionEvidence729
+    cutoff: datetime
+    complete_fixture_inventory: bool
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if not _identifier(self.instrument) or type(self.strategy) is not Strategy or type(self.side) is not VNAction:
+            raise ValueError("MST_880_EXACT_SCOPE")
+        if type(self.evidence) is not SessionEvidence729 or self.complete_fixture_inventory is not True:
+            raise ValueError("MST_880_EXPLICIT_COMPLETE_FIXTURE")
+        self.evidence.__post_init__()
+        self._coverage()
+        self._quotes()
+
+    def _coverage(self) -> None:
+        s = self.evidence.session
+        if not s.opened_utc <= self.cutoff <= s.closed_utc:
+            raise ValueError("MST_880_SESSION_CUTOFF")
+        if self.evidence.observed_through != self.cutoff:
+            raise ValueError("MST_880_EXACT_COVERAGE")
+
+    def _quotes(self) -> None:
+        prior: datetime | None = None
+        for q in self.evidence.observations:
+            if (q.instrument_id,q.action) != (self.instrument,self.side):
+                raise ValueError("MST_880_EXACT_SHARED_POOL")
+            if q.known_utc != q.event_utc:
+                raise ValueError("MST_880_DELAYED_QUOTE_UNSUPPORTED")
+            if prior is not None and q.event_utc <= prior:
+                raise ValueError("MST_880_STRICT_QUOTE_ORDER")
+            if not self.evidence.terms.price_valid(q.price):
+                raise ValueError("MST_880_PRICE_GRID")
+            prior = q.event_utc
