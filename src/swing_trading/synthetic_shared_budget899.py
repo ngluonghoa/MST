@@ -181,3 +181,24 @@ def _prefix904(budget: Budget899) -> State902:
         state = State902(event.at,rows)
         _limits903(budget,state)
     return state
+
+def _release905(balance: Balance902,event: Event901) -> Balance902:
+    if not 0<event.shares==balance.reserved_shares or event.cost!=0:
+        raise ValueError("MST_905_EXACT_UNFILLED_RELEASE")
+    return Balance902(balance.order_id,0,balance.acquired_shares,balance.spent)
+
+
+def _step905(budget: Budget899,state: State902,event: Event901) -> State902:
+    if event.at<state.at:
+        raise ValueError("MST_905_CAUSAL_EVENT")
+    rows = []
+    for b,r in zip(state.balances,budget.risks):
+        if b.order_id!=event.order_id:
+            rows.append(b)
+        elif event.kind is Kind901.RELEASE:
+            rows.append(_release905(b,event))
+        else:
+            rows.append(_event_balance904(b,r,event))
+    new = State902(event.at,tuple(rows))
+    _limits903(budget,new)
+    return new
