@@ -35,3 +35,19 @@ class Calendar889:
                 raise ValueError("MST_889_CLOSED_PRIOR_SESSION")
         if self.pools[-1].cutoff != self.cutoff:
             raise ValueError("MST_889_EXACT_FINAL_CUTOFF")
+
+def _scope890(pool: Pool880) -> tuple[object,...]:
+    s,t = pool.evidence.session,pool.evidence.terms
+    return pool.instrument,pool.strategy,pool.side,s.venue,s.calendar_revision,t.lot
+
+
+def validate_scope890(calendar: Calendar889) -> None:
+    if type(calendar) is not Calendar889:
+        raise ValueError("MST_890_EXACT_CALENDAR")
+    calendar.__post_init__()
+    expected = _scope890(calendar.pools[0])
+    if any(_scope890(p)!=expected for p in calendar.pools):
+        raise ValueError("MST_890_STABLE_SHARED_SCOPE")
+    ids = tuple(q.observation_id for p in calendar.pools for q in p.evidence.observations)
+    if len(set(ids)) != len(ids):
+        raise ValueError("MST_890_GLOBAL_QUOTE_ID")
