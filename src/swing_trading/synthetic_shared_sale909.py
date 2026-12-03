@@ -246,3 +246,67 @@ def residual916(liquidation: Liquidation915) -> tuple[Residual916,...]:
             raise ValueError("MST_916_COST_QUANTITY_CONSERVATION")
         rows.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
     return tuple(rows)
+
+@dataclass(frozen=True)
+class Receipt917:
+    key: LotKey909
+    revision: str
+    release_session: int
+    known_at: datetime
+    received_session: int
+    received_at: datetime
+    proceeds: Fraction
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_at)
+        require_utc(self.received_at)
+        if type(self.key) is not tuple or len(self.key)!=2 or any(type(k) is not str or not k for k in self.key):
+            raise ValueError("MST_917_EXACT_SALE_KEY")
+        if type(self.revision) is not str or not self.revision.strip():
+            raise ValueError("MST_917_EXACT_RELEASE_REVISION")
+        if type(self.release_session) is not int or type(self.received_session) is not int:
+            raise ValueError("MST_917_EXACT_SESSIONS")
+        if not 0<=self.release_session<=self.received_session or self.known_at>self.received_at:
+            raise ValueError("MST_917_CAUSAL_CASH_RELEASE")
+        if type(self.proceeds) is not Fraction or self.proceeds<0:
+            raise ValueError("MST_917_EXACT_PROCEEDS")
+
+
+def _receipt917(receipt: Receipt917,sale: Sale914,cutoff: datetime) -> None:
+    if type(receipt) is not Receipt917:
+        raise ValueError("MST_917_EXACT_RECEIPT")
+    receipt.__post_init__()
+    f = sale.fill
+    if receipt.key!=(f.order_id,f.observation_id) or receipt.proceeds!=sale.proceeds:
+        raise ValueError("MST_917_EXACT_SALE_PROCEEDS")
+    if receipt.release_session<f.session_index or not f.known_utc<=receipt.known_at<=receipt.received_at<=cutoff:
+        raise ValueError("MST_917_CAUSAL_SALE_RECEIPT")
+
+
+@dataclass(frozen=True)
+class Cash917:
+    liquidation: Liquidation915
+    receipts: tuple[Receipt917,...]
+    cutoff: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        if type(self.liquidation) is not Liquidation915:
+            raise ValueError("MST_917_EXACT_LIQUIDATION")
+        self.liquidation.__post_init__()
+        if self.cutoff<self.liquidation.study.sells.study.orders.calendar.cutoff:
+            raise ValueError("MST_917_FINAL_SALE_CUTOFF")
+        self._receipts()
+
+    def _receipts(self) -> None:
+        sales = {(s.fill.order_id,s.fill.observation_id):s for s in self.liquidation.sales}
+        if type(self.receipts) is not tuple or len(self.receipts)>len(sales):
+            raise ValueError("MST_917_BOUNDED_RECEIPTS")
+        keys = []
+        for r in self.receipts:
+            if type(r) is not Receipt917 or r.key not in sales:
+                raise ValueError("MST_917_FOREIGN_RECEIPT")
+            _receipt917(r,sales[r.key],self.cutoff)
+            keys.append(r.key)
+        if keys!=sorted(set(keys)):
+            raise ValueError("MST_917_CANONICAL_RECEIPTS")
