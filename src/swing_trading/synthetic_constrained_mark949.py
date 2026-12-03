@@ -60,3 +60,20 @@ def marks951(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...]
     if set(result) != {(h.instrument_id, h.venue) for h in holdings}:
         raise ValueError("MST_951_INCOMPLETE_OR_ORPHAN_MARK")
     return result
+
+@dataclass(frozen=True)
+class Valuation952:
+    holding: Holding950
+    mark: Mark695
+    value: Fraction
+
+
+def values952(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...],
+              max_age_seconds: int) -> tuple[Valuation952, ...]:
+    mapping = marks951(evidence, at, marks, max_age_seconds)
+    units = Fraction(evidence.replay.plan.buys.budget.config.unit_multiplier)
+    rows = []
+    for h in inventory950(evidence, at):
+        mark = mapping[(h.instrument_id, h.venue)]
+        rows.append(Valuation952(h, mark, h.shares * units * mark.price))
+    return tuple(rows)
