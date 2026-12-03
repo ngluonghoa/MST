@@ -118,3 +118,32 @@ def _exclusions852(s: Study852) -> None:
         seen.add(i)
     if tuple(i for i,_ in s.exclusions)!=tuple(sorted(seen)):
         raise ValueError("MST_852_CANONICAL_EXCLUSIONS")
+
+from .synthetic_temporal809 import TemporalPlan810
+
+
+@dataclass(frozen=True)
+class Protocol853:
+    split: TemporalPlan810
+    benchmarks: tuple[str,...]
+    seed: int
+    label_horizon_seconds: int
+    limitations: tuple[str,...]
+
+    def __post_init__(self) -> None:
+        if type(self.split) is not TemporalPlan810:
+            raise ValueError("MST_853_EXACT_SPLIT")
+        self.split.__post_init__()
+        if type(self.seed) is not int or not 0<=self.seed<2**64:
+            raise ValueError("MST_853_EXPLICIT_SEED")
+        if type(self.label_horizon_seconds) is not int or not 1<=self.label_horizon_seconds<=31622400:
+            raise ValueError("MST_853_EXPLICIT_LABEL_HORIZON")
+        _strings853(self.benchmarks)
+        _strings853(self.limitations)
+
+
+def _strings853(values: tuple[str,...]) -> None:
+    if type(values) is not tuple or not 1<=len(values)<=128:
+        raise ValueError("MST_853_BOUNDED_TEXT_INVENTORY")
+    if any(not _id849(v) for v in values) or values!=tuple(sorted(set(values))):
+        raise ValueError("MST_853_CANONICAL_TEXT_INVENTORY")
