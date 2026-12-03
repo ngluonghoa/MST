@@ -33,3 +33,14 @@ class MultiBudget969:
         keys = tuple(_book_key969(b) for b in self.books)
         if keys != tuple(sorted(set(keys))):
             raise ValueError("MST_969_UNIQUE_CANONICAL_INSTRUMENTS")
+
+def validate_ids970(plan: MultiBudget969) -> None:
+    if type(plan) is not MultiBudget969:
+        raise ValueError("MST_970_EXACT_PLAN")
+    plan.__post_init__()
+    orders = tuple(r.order.order_id for b in plan.books for r in b.risks)
+    alerts = tuple(r.order.alert_id for b in plan.books for r in b.risks)
+    quotes = tuple(q.observation_id for b in plan.books
+                   for p in b.replay.study.orders.calendar.pools for q in p.evidence.observations)
+    if any(len(x) != len(set(x)) for x in (orders, alerts, quotes)):
+        raise ValueError("MST_970_REUSED_GLOBAL_ID")
