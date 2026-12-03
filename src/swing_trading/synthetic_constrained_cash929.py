@@ -173,3 +173,15 @@ def status936(evidence: CashEvidence930,at: datetime) -> tuple[SaleStatus936,...
             key = (s.fill.order_id,s.fill.observation_id)
             rows.append(SaleStatus936(key,_state936(receipts.get(key),at),s.proceeds))
     return tuple(rows)
+
+
+def reconcile937(evidence: CashEvidence930) -> CostEquity935:
+    final = equity935(evidence,evidence.cutoff)
+    report = report928(evidence.replay)
+    received = sum((r.proceeds for r in evidence.receipts),Fraction(0))
+    expected = (report.remaining_holdings,report.residual_cost,report.realized_pnl,
+                report.usable_cash+received,report.unsettled_proceeds-received)
+    actual = (final.remaining_shares,final.residual_cost,final.realized_pnl,final.cash,final.receivable)
+    if actual!=expected:
+        raise ValueError("MST_937_FINAL_RECONCILIATION")
+    return final
