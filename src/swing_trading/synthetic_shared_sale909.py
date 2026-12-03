@@ -301,3 +301,35 @@ class Cash917:
             keys.append(r.key)
         if keys!=sorted(set(keys)):
             raise ValueError("MST_917_CANONICAL_RECEIPTS")
+
+@dataclass(frozen=True)
+class Report918:
+    digest: str
+    remaining_shares: int
+    residual_cost: Fraction
+    realized_pnl: Fraction
+    received_cash: Fraction
+    receivable: Fraction
+    cash: Fraction
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def real_settlement_verified(self) -> bool:
+        return False
+
+
+def report918(cash: Cash917) -> Report918:
+    if type(cash) is not Cash917:
+        raise ValueError("MST_918_EXACT_CASH")
+    cash.__post_init__()
+    rows = residual916(cash.liquidation)
+    proceeds = sum((s.proceeds for s in cash.liquidation.sales),Fraction(0))
+    realized = sum((r.realized_cost for r in rows),Fraction(0))
+    received = sum((r.proceeds for r in cash.receipts),Fraction(0))
+    base = metrics907(cash.liquidation.study.buys)
+    return Report918(_digest849(asdict(cash)),sum(r.remaining for r in rows),
+        sum((r.residual_cost for r in rows),Fraction(0)),proceeds-realized,
+        received,proceeds-received,base.cash+received)
