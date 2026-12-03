@@ -152,3 +152,22 @@ def chain1084(chain: Chain1032) -> ChainCosts1084:
     if total.net_pnl!=chain.final_cash-chain.initial_cash:
         raise ValueError("MST_1084_EXACT_CHAIN_CAPITAL")
     return ChainCosts1084(chain.initial_cash,cycles,total)
+
+
+@dataclass(frozen=True)
+class VenueCosts1085:
+    venue: str
+    totals: CostTotals1082
+
+
+def venues1085(chain: ChainCosts1084) -> tuple[VenueCosts1085,...]:
+    if type(chain) is not ChainCosts1084:
+        raise ValueError("MST_1085_EXACT_CHAIN_COSTS")
+    rows = tuple(r for c in chain.cycles for r in c.rows)
+    names = sorted({r.fill.venue for r in rows})
+    result = tuple(VenueCosts1085(v,totals1082(tuple(r for r in rows if r.fill.venue==v))) for v in names)
+    if sum((r.totals.net_pnl for r in result),Fraction(0))!=chain.totals.net_pnl:
+        raise ValueError("MST_1085_EXACT_VENUE_NET_PNL")
+    if sum((r.totals.total_cost for r in result),Fraction(0))!=chain.totals.total_cost:
+        raise ValueError("MST_1085_EXACT_VENUE_COST")
+    return result
