@@ -100,3 +100,20 @@ def _quality942(lots: tuple[ClosedLot940, ...]) -> OutcomeQuality703:
 
 def quality942(replay: Replay925) -> OutcomeQuality703:
     return _quality942(closed_lots940(replay))
+
+
+from .synthetic_portfolio_metrics699 import HoldingDuration704
+
+
+def _holding943(lots: tuple[Lot909, ...], rows: tuple[AllocationOutcome939, ...]) -> HoldingDuration704:
+    sold = sum(a.shares for a in rows)
+    remaining = sum(lot.acquisition.shares for lot in lots) - sold
+    if not sold:
+        return HoldingDuration704(0, remaining, None, None, None)
+    weighted = sum((a.holding_seconds * a.shares for a in rows), Fraction(0)) / sold
+    return HoldingDuration704(sold, remaining, weighted, min(a.holding_seconds for a in rows),
+                              max(a.holding_seconds for a in rows))
+
+
+def holding943(replay: Replay925) -> HoldingDuration704:
+    return _holding943(*_inputs939(replay))
