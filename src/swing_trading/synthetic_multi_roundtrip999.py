@@ -71,3 +71,24 @@ def point1003(trace: MultiTrace976, at: datetime, marks: tuple[Mark695,...],
     if point.equity != trace.plan.config.initial_cash+point.unrealized_pnl:
         raise ValueError("MST_1003_SHARED_ACQUISITION_EQUITY")
     return point
+
+from .synthetic_constrained_mark949 import Sample954, _revision_inventory955
+
+
+def curve1004(trace: MultiTrace976, samples: tuple[Sample954,...],
+              max_age_seconds: int) -> tuple[BuyPoint963,...]:
+    required = cutoffs999(trace)
+    if type(samples) is not tuple or not 1 <= len(samples) <= 4096:
+        raise ValueError("MST_1004_BOUNDED_SAMPLES")
+    for sample in samples:
+        if type(sample) is not Sample954:
+            raise ValueError("MST_1004_EXACT_SAMPLE")
+        require_utc(sample.at)
+    times = tuple(s.at for s in samples)
+    if times != tuple(sorted(set(times))):
+        raise ValueError("MST_1004_STRICT_CLOCK")
+    if times[0] != required[0] or times[-1] != required[-1] or not set(required) <= set(times):
+        raise ValueError("MST_1004_COMPLETE_CLOCK")
+    points = tuple(point1003(trace,s.at,s.marks,max_age_seconds) for s in samples)
+    _revision_inventory955(samples)
+    return points
