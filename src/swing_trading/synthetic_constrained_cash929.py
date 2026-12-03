@@ -42,3 +42,21 @@ class CashEvidence930:
             keys.append(r.key)
         if keys!=sorted(set(keys)):
             raise ValueError("MST_930_CANONICAL_RECEIPTS")
+
+
+@dataclass(frozen=True)
+class Event931:
+    at: datetime
+    kind: int
+    key: LotKey909
+    proceeds: Fraction
+
+
+def events931(evidence: CashEvidence930) -> tuple[Event931,...]:
+    if type(evidence) is not CashEvidence930:
+        raise ValueError("MST_931_EXACT_EVIDENCE")
+    evidence.__post_init__()
+    sales = (Event931(s.fill.known_utc,0,(s.fill.order_id,s.fill.observation_id),s.proceeds)
+             for q in evidence.replay.quotes for s in q.sales)
+    receipts = (Event931(r.received_at,1,r.key,r.proceeds) for r in evidence.receipts)
+    return tuple(sorted((*sales,*receipts),key=lambda e:(e.at,e.kind,e.key)))
