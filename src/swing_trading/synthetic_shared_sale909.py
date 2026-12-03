@@ -143,3 +143,58 @@ def capacities913(study: SaleStudy911) -> tuple[tuple[str,str,int],...]:
     if len(lots)*len(fills)>65536:
         raise ValueError("MST_913_BOUNDED_WORK")
     return tuple((f.order_id,f.observation_id,sum(n for _,n in _available913(lots,releases,f,{}))) for f in fills)
+
+@dataclass(frozen=True)
+class Allocation914:
+    key: LotKey909
+    shares: int
+    cost: Fraction
+
+
+@dataclass(frozen=True)
+class Sale914:
+    fill: SimulatedFill665
+    allocations: tuple[Allocation914,...]
+    proceeds: Fraction
+
+    @property
+    def cost(self) -> Fraction:
+        return sum((a.cost for a in self.allocations),Fraction(0))
+
+
+def _allocate914(fill: SimulatedFill665,available: tuple[tuple[Lot909,int],...],
+                 consumed: dict[LotKey909,int]) -> tuple[Allocation914,...]:
+    remaining = fill.shares
+    rows = []
+    for lot,capacity in available:
+        n = min(remaining,capacity)
+        if n:
+            rows.append(Allocation914(lot.key,n,lot.cost*Fraction(n,lot.acquisition.shares)))
+            consumed[lot.key] = consumed.get(lot.key,0)+n
+            remaining -= n
+        if not remaining:
+            break
+    if remaining:
+        raise ValueError("MST_914_INSUFFICIENT_SETTLED_SHARES")
+    return tuple(rows)
+
+
+def sales914(study: SaleStudy911) -> tuple[Sale914,...]:
+    validate_ids912(study)
+    consumed: dict[LotKey909,int] = {}
+    lots = lots909(study.buys)
+    releases = {r.key:r for r in study.releases}
+    count = sum(len(a.fills) for t in study.sells.traces for a in t.allocations)
+    if len(lots)*count>65536:
+        raise ValueError("MST_914_BOUNDED_WORK")
+    rows = []
+    multiplier = Fraction(study.buys.budget.config.unit_multiplier)
+    for trace,pool in zip(study.sells.traces,study.sells.study.orders.calendar.pools):
+        for a in trace.allocations:
+            for f in a.fills:
+                allocation = _allocate914(f,_available913(lots,releases,f,consumed),consumed)
+                proceeds = fill_cash667(f,pool.evidence.terms,f.known_utc).cash_delta*multiplier
+                if proceeds<0:
+                    raise ValueError("MST_914_NONNEGATIVE_PROCEEDS")
+                rows.append(Sale914(f,allocation,proceeds))
+    return tuple(rows)
