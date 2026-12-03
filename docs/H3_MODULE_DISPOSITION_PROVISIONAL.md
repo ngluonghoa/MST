@@ -223,7 +223,7 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_execution1069 | domain_and_reference | 253 | 8 | 17 | 0 | KEEP | none |
+| synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 0 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
 | synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 2 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 0 | KEEP | none |
@@ -236,10 +236,10 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_constrained_roundtrip959 | domain_and_reference | 227 | 9 | 17 | 1 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 3 | KEEP | none |
 | synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 17 | KEEP | HIGH_FAN_IN |
-| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 4 | KEEP | none |
+| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 5 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 20 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 21 | KEEP | HIGH_FAN_IN |
 | synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 3 | KEEP | none |
 | synthetic_multi_cash979 | domain_and_reference | 184 | 8 | 20 | 5 | KEEP | none |
 | synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 4 | KEEP | none |
