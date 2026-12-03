@@ -81,3 +81,20 @@ def evidence1061(pair: PairedMarks1059) -> tuple[Mark695,...]:
                 raise ValueError("MST_1061_EXACT_COMMON_RAW_MARK")
             all_samples.extend((x,y))
     return _revision_inventory955(tuple(all_samples))
+
+
+@dataclass(frozen=True)
+class Paths1062:
+    primary: ChainMarked1037
+    reference: ChainMarked1037
+    revisions: tuple[Mark695,...]
+
+
+def marked1062(study: Study1050, pair: PairedMarks1059) -> Paths1062:
+    windows = matched1052(study)
+    revisions = evidence1061(pair)
+    if len(pair.primary) != len(windows):
+        raise ValueError("MST_1062_EXACT_STUDY_MARK_INVENTORY")
+    a = marked1037(study.primary,pair.primary)
+    b = a if study.primary is study.reference and pair.primary is pair.reference else marked1037(study.reference,pair.reference)
+    return Paths1062(a,b,revisions)
