@@ -98,3 +98,24 @@ def buy_point963(trace: BudgetTrace906, at: datetime, marks: tuple[Mark695, ...]
     if point.equity != trace.budget.config.initial_cash + point.unrealized_pnl:
         raise ValueError("MST_963_EXACT_ACQUISITION_EQUITY")
     return point
+
+from .synthetic_constrained_mark949 import Sample954, _revision_inventory955
+
+
+def buy_curve964(trace: BudgetTrace906, samples: tuple[Sample954, ...],
+                  max_age_seconds: int) -> tuple[BuyPoint963, ...]:
+    required = buy_cutoffs959(trace)
+    if type(samples) is not tuple or not 1 <= len(samples) <= 4096:
+        raise ValueError("MST_964_BOUNDED_BUY_SAMPLES")
+    for s in samples:
+        if type(s) is not Sample954:
+            raise ValueError("MST_964_TYPED_BUY_SAMPLE")
+        require_utc(s.at)
+    times = tuple(s.at for s in samples)
+    if times != tuple(sorted(set(times))):
+        raise ValueError("MST_964_STRICT_BUY_CHRONOLOGY")
+    if times[0] != required[0] or times[-1] != required[-1] or not set(required) <= set(times):
+        raise ValueError("MST_964_EXACT_BUY_TRANSITION_COVERAGE")
+    points = tuple(buy_point963(trace, s.at, s.marks, max_age_seconds) for s in samples)
+    _revision_inventory955(samples)
+    return points
