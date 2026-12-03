@@ -163,3 +163,30 @@ def _relative1064(points: tuple[Point1063,...]) -> tuple[Relative1064,...]:
 
 def relative1064(paths: Paths1062) -> tuple[Relative1064,...]:
     return _relative1064(points1063(paths))
+
+
+from .synthetic_constrained_mark949 import _drawdown956
+
+
+@dataclass(frozen=True)
+class Risk1065:
+    primary: Drawdown956
+    reference: Drawdown956
+
+    @property
+    def drawdown_delta(self) -> Fraction:
+        return self.primary.maximum-self.reference.maximum
+
+
+def _risk1065(points: tuple[Point1063,...]) -> Risk1065:
+    if not points:
+        raise ValueError("MST_1065_NONEMPTY_PATH")
+    return Risk1065(_drawdown956(tuple(p.primary for p in points)),
+                    _drawdown956(tuple(p.reference for p in points)))
+
+
+def risk1065(paths: Paths1062) -> Risk1065:
+    r = _risk1065(points1063(paths))
+    if (r.primary,r.reference) != (paths.primary.drawdown,paths.reference.drawdown):
+        raise ValueError("MST_1065_EXACT_REPLAY_DRAWDOWN")
+    return r
