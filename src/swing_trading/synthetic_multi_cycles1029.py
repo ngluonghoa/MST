@@ -103,3 +103,16 @@ class Chain1032:
     @property
     def final_cash(self) -> Fraction:
         return self.cycles[-1].settled_cash
+
+from .synthetic_multi_metrics1009 import realized1010
+from .synthetic_cycles749 import ChainCash753
+
+
+def cash1033(chain: Chain1032) -> ChainCash753:
+    if type(chain) is not Chain1032:
+        raise ValueError("MST_1033_EXACT_CHAIN")
+    chain.__post_init__()
+    pnl = sum((realized1010(c.plan).net_pnl for c in chain.cycles),Fraction(0))
+    if chain.final_cash-chain.initial_cash != pnl:
+        raise ValueError("MST_1033_EXACT_CUMULATIVE_PNL")
+    return ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash)
