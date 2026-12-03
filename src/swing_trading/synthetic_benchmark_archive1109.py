@@ -66,3 +66,15 @@ def instruments1112(archive: ArchiveInput1110) -> tuple[Instrument829,...]:
     if not seen or not seen<=allowed:
         raise ValueError("MST_1112_EXACT_DECLARED_INSTRUMENT_SCOPE")
     return tuple(sorted(seen))
+
+
+def protocol1113(archive: ArchiveInput1110) -> tuple[str,int]:
+    windows1111(archive)
+    instruments1112(archive)
+    p = archive.manifest_input.manifest.protocol
+    baseline = archive.review.study.benchmark.baseline_id
+    if baseline not in p.benchmarks:
+        raise ValueError("MST_1113_DECLARED_BASELINE_REQUIRED")
+    if p.seed!=archive.review.policy.seed:
+        raise ValueError("MST_1113_EXACT_BOOTSTRAP_SEED")
+    return baseline,p.seed
