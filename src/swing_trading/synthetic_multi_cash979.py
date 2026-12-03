@@ -118,3 +118,27 @@ def residual984(plan: MultiCash979, at: datetime) -> tuple[MultiResidual984, ...
         pool = book.replay.plan.sells.orders.calendar.pools[0]
         rows.append(MultiResidual984(pool.instrument,pool.evidence.session.venue,residual934(book,at)))
     return tuple(rows)
+
+from .synthetic_constrained_cash929 import equity935
+
+
+@dataclass(frozen=True)
+class MultiEquity985:
+    at: datetime
+    cash: Fraction
+    receivable: Fraction
+    shares: int
+    basis: Fraction
+    realized_pnl: Fraction
+    equity: Fraction
+
+
+def equity985(plan: MultiCash979, at: datetime) -> MultiEquity985:
+    cash = cash983(plan,at)
+    rows = tuple(equity935(b,at) for b in plan.books)
+    pnl = sum((r.realized_pnl for r in rows),Fraction(0))
+    basis = sum((r.residual_cost for r in rows),Fraction(0))
+    equity = cash.cash + cash.receivable + basis
+    if equity != plan.buys.plan.config.initial_cash + pnl:
+        raise ValueError("MST_985_SHARED_COST_EQUITY")
+    return MultiEquity985(at,cash.cash,cash.receivable,sum(r.remaining_shares for r in rows),basis,pnl,equity)
