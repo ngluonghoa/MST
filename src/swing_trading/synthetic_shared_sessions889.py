@@ -86,3 +86,32 @@ class Orders891:
             raise ValueError("MST_891_DUPLICATE_ORDER")
         if len({c.order.alert_id for c in self.contenders})!=len(keys):
             raise ValueError("MST_891_DUPLICATE_ALERT")
+
+@dataclass(frozen=True)
+class Study892:
+    orders: Orders891
+    terminals: tuple[Terminal666,...]
+
+    def __post_init__(self) -> None:
+        if type(self.orders) is not Orders891:
+            raise ValueError("MST_892_EXACT_ORDERS")
+        self.orders.__post_init__()
+        if type(self.terminals) is not tuple or len(self.terminals)>len(self.orders.contenders):
+            raise ValueError("MST_892_BOUNDED_TERMINALS")
+        for t in self.terminals:
+            self._validate(t)
+        ids = tuple(t.order_id for t in self.terminals)
+        if ids!=tuple(sorted(set(ids))):
+            raise ValueError("MST_892_CANONICAL_TERMINALS")
+
+    def _validate(self,t: Terminal666) -> None:
+        if type(t) is not Terminal666:
+            raise ValueError("MST_892_EXACT_TERMINAL")
+        t.__post_init__()
+        o = next((c.order for c in self.orders.contenders if c.order.order_id==t.order_id),None)
+        if o is None:
+            raise ValueError("MST_892_FOREIGN_TERMINAL")
+        if t.event_utc!=t.known_utc or not o.submitted_utc<=t.event_utc<o.expires_utc:
+            raise ValueError("MST_892_CAUSAL_TERMINAL")
+        if t.known_utc>self.orders.calendar.cutoff:
+            raise ValueError("MST_892_FUTURE_TERMINAL")
