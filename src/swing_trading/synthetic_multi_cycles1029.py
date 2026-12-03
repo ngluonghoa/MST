@@ -18,8 +18,8 @@ class Closed1029:
         final = reconcile987(self.plan)
         if final.shares or final.receivable or final.basis or metrics977(self.plan.buys).reserved:
             raise ValueError("MST_1029_FLAT_SETTLED_ONLY")
-        states = tuple(r.state.state for b in self.plan.books for r in
-                       (*lifecycle896(b.replay.plan.buys.budget.replay),*orders926(b.replay)))
+        states = tuple(s for b in self.plan.books for s in
+                       (*(r.state.state for r in lifecycle896(b.replay.plan.buys.budget.replay)),*(r.state.state for r in orders926(b.replay))))
         if any(s in (Lifecycle666.OPEN,Lifecycle666.PARTIAL) for s in states):
             raise ValueError("MST_1029_TERMINAL_ORDERS")
         if final.cash != final.equity:
@@ -193,3 +193,26 @@ def marked1037(chain: Chain1032, samples: tuple[CycleMarks1037,...]) -> ChainMar
     if rows[0].equity!=chain.initial_cash or rows[-1].equity!=chain.final_cash:
         raise ValueError("MST_1037_EXACT_CHAIN_EQUITY")
     return ChainMarked1037(rows,_drawdown956(rows),reports)
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class ChainReport1038:
+    digest: str
+    cash: ChainCash753
+    outcomes: Outcomes1034
+    turnover: ChainTurnover755
+    orders: OrderMetrics946
+    marked: ChainMarked1037
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+    real_settlement_verified: bool = False
+
+
+def report1038(chain: Chain1032, samples: tuple[CycleMarks1037,...]) -> ChainReport1038:
+    cash = cash1033(chain)
+    marked = marked1037(chain,samples)
+    digest = _digest849({"chain":asdict(chain),"samples":tuple(asdict(s) for s in samples)})
+    return ChainReport1038(digest,cash,outcomes1034(chain),turnover1035(chain),rates1036(chain),marked)
