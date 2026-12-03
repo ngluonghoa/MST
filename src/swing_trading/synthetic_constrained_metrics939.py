@@ -117,3 +117,16 @@ def _holding943(lots: tuple[Lot909, ...], rows: tuple[AllocationOutcome939, ...]
 
 def holding943(replay: Replay925) -> HoldingDuration704:
     return _holding943(*_inputs939(replay))
+
+
+from .synthetic_portfolio_metrics699 import Turnover705
+
+
+def turnover944(replay: Replay925) -> Turnover705:
+    sales = sales929(replay)
+    lots = lots909(replay.plan.buys)
+    config = replay.plan.buys.budget.config
+    multiplier = Fraction(config.unit_multiplier)
+    buy = sum((Fraction(lot.acquisition.price) * lot.acquisition.shares for lot in lots), Fraction(0)) * multiplier
+    sell = sum((Fraction(s.fill.price) * s.fill.shares for s in sales), Fraction(0)) * multiplier
+    return Turnover705(buy, sell, config.initial_cash, (buy + sell) / config.initial_cash)
