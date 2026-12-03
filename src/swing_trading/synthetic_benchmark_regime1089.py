@@ -93,3 +93,26 @@ def pnl1092(reports: Reports1090, capital: Fraction) -> tuple[RegimePnL1092,...]
         raise ValueError("MST_1092_EXACT_OUTCOME_LABELS")
     return tuple(RegimePnL1092(x.regime,x.realized_pnl,y.realized_pnl,
         (x.realized_pnl-y.realized_pnl)/capital) for x,y in zip(a,b))
+
+
+from .synthetic_benchmark_execution1069 import _delta1072
+
+
+@dataclass(frozen=True)
+class RegimeQuality1093:
+    regime: Regime1019
+    primary_closed: int
+    reference_closed: int
+    expectancy_delta: Fraction | None
+    profit_factor_delta: Fraction | None
+    win_rate_delta: Fraction | None
+
+
+def quality1093(reports: Reports1090) -> tuple[RegimeQuality1093,...]:
+    a,b = reports.primary.outcomes,reports.reference.outcomes
+    if tuple(x.regime for x in a)!=tuple(Regime1019) or tuple(x.regime for x in b)!=tuple(Regime1019):
+        raise ValueError("MST_1093_EXACT_OUTCOME_LABELS")
+    return tuple(RegimeQuality1093(x.regime,x.quality.closed_count,y.quality.closed_count,
+        _delta1072(x.quality.expectancy_net_r,y.quality.expectancy_net_r),
+        _delta1072(x.quality.profit_factor,y.quality.profit_factor),
+        _delta1072(x.distribution.win_rate,y.distribution.win_rate)) for x,y in zip(a,b))
