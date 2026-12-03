@@ -112,3 +112,28 @@ def snapshot953(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, .
     if result.equity != initial + result.realized_pnl + result.unrealized_pnl:
         raise ValueError("MST_953_EXACT_MARKED_EQUITY")
     return result
+
+from .replay import require_utc
+
+
+@dataclass(frozen=True)
+class Sample954:
+    at: datetime
+    marks: tuple[Mark695, ...]
+
+
+def curve954(evidence: CashEvidence930, samples: tuple[Sample954, ...],
+             max_age_seconds: int) -> tuple[Equity953, ...]:
+    required = cutoffs949(evidence)
+    if type(samples) is not tuple or not 1 <= len(samples) <= 4096:
+        raise ValueError("MST_954_BOUNDED_SAMPLES")
+    for sample in samples:
+        if type(sample) is not Sample954:
+            raise ValueError("MST_954_TYPED_SAMPLE")
+        require_utc(sample.at)
+    times = tuple(s.at for s in samples)
+    if times != tuple(sorted(set(times))):
+        raise ValueError("MST_954_STRICT_SAMPLE_CHRONOLOGY")
+    if times[0] != required[0] or times[-1] != required[-1] or not set(required) <= set(times):
+        raise ValueError("MST_954_EXACT_TRANSITION_COVERAGE")
+    return tuple(snapshot953(evidence, s.at, s.marks, max_age_seconds) for s in samples)
