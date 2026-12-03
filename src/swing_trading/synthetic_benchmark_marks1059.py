@@ -28,3 +28,29 @@ class PairedMarks1059:
                 raise ValueError("MST_1059_TYPED_FRESHNESS")
             if a.max_age_seconds != b.max_age_seconds or a.max_age_seconds < 0:
                 raise ValueError("MST_1059_COMMON_FRESHNESS_POLICY")
+
+
+def _clock1060(samples: tuple[Sample954, ...]) -> tuple[datetime, ...]:
+    if type(samples) is not tuple or not 1 <= len(samples) <= 4096:
+        raise ValueError("MST_1060_BOUNDED_SAMPLE_CLOCK")
+    if any(type(s) is not Sample954 for s in samples):
+        raise ValueError("MST_1060_EXACT_SAMPLE")
+    times = tuple(s.at for s in samples)
+    for at in times:
+        require_utc(at)
+    if times != tuple(sorted(set(times))):
+        raise ValueError("MST_1060_STRICT_PHASE_CLOCK")
+    return times
+
+
+def clocks1060(pair: PairedMarks1059) -> tuple[tuple[tuple[datetime,...],tuple[datetime,...]], ...]:
+    if type(pair) is not PairedMarks1059:
+        raise ValueError("MST_1060_EXACT_PAIRED_MARKS")
+    pair.__post_init__()
+    result = []
+    for a,b in zip(pair.primary,pair.reference):
+        buy,sell = _clock1060(a.buy),_clock1060(a.sell)
+        if (buy,sell) != (_clock1060(b.buy),_clock1060(b.sell)) or buy[-1] != sell[0]:
+            raise ValueError("MST_1060_MATCHED_PHASE_CLOCK")
+        result.append((buy,sell))
+    return tuple(result)
