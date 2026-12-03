@@ -61,3 +61,27 @@ class SellPlan919:
             keys.append(r.key)
         if keys!=sorted(set(keys)):
             raise ValueError("MST_919_CANONICAL_RELEASES")
+
+def _available920(lots: tuple[Lot909,...],releases: dict[LotKey909,Release910],
+                  q: Liquidity663,consumed: dict[LotKey909,int]) -> tuple[tuple[Lot909,int],...]:
+    result = []
+    for lot in lots:
+        used = consumed.get(lot.key,0)
+        if not 0<=used<=lot.acquisition.shares:
+            raise ValueError("MST_920_NO_OVERSELL")
+        r = releases.get(lot.key)
+        if r is not None and visible910(r,lot,q.session_index,q.known_utc):
+            result.append((lot,lot.acquisition.shares-used))
+    return tuple(result)
+
+
+def capacity920(plan: SellPlan919) -> tuple[tuple[str,int],...]:
+    if type(plan) is not SellPlan919:
+        raise ValueError("MST_920_EXACT_PLAN")
+    plan.__post_init__()
+    lots = lots909(plan.buys)
+    releases = {r.key:r for r in plan.releases}
+    quotes = tuple(q for p in plan.sells.orders.calendar.pools for q in p.evidence.observations)
+    if len(lots)*len(quotes)>65536:
+        raise ValueError("MST_920_BOUNDED_WORK")
+    return tuple((q.observation_id,sum(n for _,n in _available920(lots,releases,q,{}))) for q in quotes)
