@@ -77,4 +77,14 @@ def _samples994(plan: MultiCash979, samples: tuple[Sample954,...]) -> None:
 def curve994(plan: MultiCash979, samples: tuple[Sample954,...],
              max_age_seconds: int) -> tuple[Equity953,...]:
     _samples994(plan,samples)
-    return tuple(snapshot993(plan,s.at,s.marks,max_age_seconds) for s in samples)
+    rows = tuple(snapshot993(plan,s.at,s.marks,max_age_seconds) for s in samples)
+    _revision_inventory955(samples)
+    return rows
+
+from .synthetic_constrained_mark949 import _revision_inventory955
+
+
+def revisions995(plan: MultiCash979, samples: tuple[Sample954,...],
+                 max_age_seconds: int) -> tuple[Mark695,...]:
+    curve994(plan,samples,max_age_seconds)
+    return _revision_inventory955(samples)
