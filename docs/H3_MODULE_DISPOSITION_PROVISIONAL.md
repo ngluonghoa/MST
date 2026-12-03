@@ -179,7 +179,7 @@ these require separate consumer, migration and rollback evidence.
 | reference_pinned_fd | evidence_and_rights | 163 | 23 | 78 | 1 | IMPROVE | HIGH_BRANCH_SCORE, SILENT_EXCEPT |
 | reference_storage_preflight | evidence_and_rights | 143 | 22 | 82 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | relative_strength421 | domain_and_reference | 155 | 11 | 14 | 3 | KEEP | none |
-| replay | domain_and_reference | 26 | 3 | 5 | 97 | KEEP | HIGH_FAN_IN |
+| replay | domain_and_reference | 26 | 3 | 5 | 98 | KEEP | HIGH_FAN_IN |
 | replay_batch | domain_and_reference | 139 | 13 | 47 | 1 | KEEP | none |
 | rvol_tod_contract | domain_and_reference | 357 | 21 | 75 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | s1_choch442 | domain_and_reference | 119 | 11 | 23 | 7 | KEEP | none |
@@ -227,15 +227,16 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 2 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 1 | KEEP | none |
 | synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 11 | KEEP | HIGH_FAN_IN |
-| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 2 | KEEP | none |
+| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 3 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 2 | KEEP | none |
-| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 13 | KEEP | HIGH_FAN_IN |
+| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 14 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 5 | KEEP | none |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 4 | KEEP | none |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
 | synthetic_roundtrip779 | domain_and_reference | 223 | 7 | 16 | 2 | KEEP | none |
-| synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 0 | KEEP | none |
+| synthetic_selection819 | domain_and_reference | 279 | 10 | 15 | 0 | KEEP | none |
+| synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 1 | KEEP | none |
 | synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 3 | KEEP | none |
 | unified_mode459 | domain_and_reference | 126 | 14 | 28 | 5 | KEEP | none |
 | validation_replay461 | domain_and_reference | 134 | 12 | 19 | 1 | KEEP | none |
