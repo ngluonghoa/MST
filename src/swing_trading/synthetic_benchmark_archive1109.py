@@ -32,3 +32,19 @@ class ArchiveInput1110:
         self.manifest_input.__post_init__()
         if self.manifest_input.dataset_bytes!=fixture_bytes1109(self.review):
             raise ValueError("MST_1110_EXACT_SYNTHETIC_FIXTURE_BINDING")
+
+
+from .synthetic_chain_benchmark1049 import matched1052, Window1051
+
+
+def windows1111(archive: ArchiveInput1110) -> tuple[Window1051,...]:
+    if type(archive) is not ArchiveInput1110:
+        raise ValueError("MST_1111_EXACT_ARCHIVE_INPUT")
+    archive.__post_init__()
+    manifest = archive.manifest_input.manifest
+    rows = matched1052(archive.review.study)
+    if archive.review.study.benchmark.frozen_utc>rows[0].start or manifest.run.created_at>rows[0].start:
+        raise ValueError("MST_1111_PREDECLARED_REVIEW")
+    if any(not manifest.study.start<=r.start<r.end<manifest.study.stop for r in rows):
+        raise ValueError("MST_1111_EXACT_DECLARED_CYCLE_COVERAGE")
+    return rows
