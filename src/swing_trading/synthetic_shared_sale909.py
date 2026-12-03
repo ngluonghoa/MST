@@ -64,3 +64,45 @@ def visible910(release: Release910,lot: Lot909,session_index: int,at: datetime) 
     require_utc(at)
     _release910(release,lot,max(at,release.known_at))
     return release.known_at<=at and release.session_index<=session_index
+
+@dataclass(frozen=True)
+class SaleStudy911:
+    buys: BudgetTrace906
+    sells: Replay895
+    releases: tuple[Release910,...]
+
+    def __post_init__(self) -> None:
+        if type(self.buys) is not BudgetTrace906 or type(self.sells) is not Replay895:
+            raise ValueError("MST_911_EXACT_REPLAYS")
+        metrics = metrics907(self.buys)
+        lifecycle896(self.sells)
+        if metrics.reserved:
+            raise ValueError("MST_911_BUY_RESERVATIONS_OPEN")
+        self._scope()
+        self._releases()
+
+    def _scope(self) -> None:
+        b = self.buys.budget.replay.study.orders.calendar
+        s = self.sells.study.orders.calendar
+        x,y = b.pools[-1],s.pools[0]
+        if y.side is not VNAction.EXIT_LONG_SELL or x.side is not VNAction.BUY:
+            raise ValueError("MST_911_EXPLICIT_BUY_SELL")
+        if (x.instrument,x.strategy,x.evidence.session.venue)!=(y.instrument,y.strategy,y.evidence.session.venue):
+            raise ValueError("MST_911_EXACT_HOLDING_SCOPE")
+        if y.evidence.session.opened_utc<b.cutoff or y.evidence.session.session_index<=x.evidence.session.session_index:
+            raise ValueError("MST_911_DISJOINT_LIQUIDATION")
+        if any(c.order.submitted_utc<b.cutoff for c in self.sells.study.orders.contenders):
+            raise ValueError("MST_911_CAUSAL_SELL_SUBMISSION")
+
+    def _releases(self) -> None:
+        lots = {l.key:l for l in lots909(self.buys)}
+        if type(self.releases) is not tuple or len(self.releases)>len(lots):
+            raise ValueError("MST_911_BOUNDED_RELEASES")
+        keys = []
+        for r in self.releases:
+            if type(r) is not Release910 or r.key not in lots:
+                raise ValueError("MST_911_FOREIGN_RELEASE")
+            _release910(r,lots[r.key],self.sells.study.orders.calendar.cutoff)
+            keys.append(r.key)
+        if keys!=sorted(set(keys)):
+            raise ValueError("MST_911_CANONICAL_RELEASES")
