@@ -106,3 +106,30 @@ def eligibility921(plan: SellPlan919) -> tuple[tuple[str,tuple[str,...]],...]:
     remaining = {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders}
     return tuple((q.observation_id,_eligible921(plan,p,q,remaining))
                  for p in plan.sells.orders.calendar.pools for q in p.evidence.observations)
+
+from .synthetic_shared879 import _fill884
+
+
+def _quote_fills922(plan: SellPlan919,pool: Pool880,q: Liquidity663,
+                    remaining: dict[str,int],settled: int) -> tuple[SimulatedFill665,...]:
+    lot = pool.evidence.terms.lot
+    capacity = min(q.available_shares,settled)//lot*lot
+    orders = {c.order.order_id:c.order for c in plan.sells.orders.contenders}
+    rows = []
+    for key in _eligible921(plan,pool,q,remaining):
+        if capacity<lot:
+            break
+        f = _fill884(pool,orders[key],q,capacity,remaining[key])
+        rows.append(f)
+        capacity -= f.shares
+    return tuple(rows)
+
+
+def preview922(plan: SellPlan919,index: int) -> tuple[SimulatedFill665,...]:
+    capacities = dict(capacity920(plan))
+    quotes = tuple((p,q) for p in plan.sells.orders.calendar.pools for q in p.evidence.observations)
+    if type(index) is not int or not 0<=index<len(quotes):
+        raise ValueError("MST_922_EXACT_QUOTE_INDEX")
+    p,q = quotes[index]
+    remaining = {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders}
+    return _quote_fills922(plan,p,q,remaining,capacities[q.observation_id])
