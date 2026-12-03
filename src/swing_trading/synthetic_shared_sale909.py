@@ -207,3 +207,33 @@ class Liquidation915:
 
 def liquidation915(study: SaleStudy911) -> Liquidation915:
     return Liquidation915(study,sales914(study))
+
+@dataclass(frozen=True)
+class Residual916:
+    key: LotKey909
+    acquired: int
+    sold: int
+    remaining: int
+    original_cost: Fraction
+    realized_cost: Fraction
+    residual_cost: Fraction
+
+
+def residual916(liquidation: Liquidation915) -> tuple[Residual916,...]:
+    if type(liquidation) is not Liquidation915:
+        raise ValueError("MST_916_EXACT_LIQUIDATION")
+    liquidation.__post_init__()
+    counts: dict[LotKey909,int] = {}
+    costs: dict[LotKey909,Fraction] = {}
+    for sale in liquidation.sales:
+        for a in sale.allocations:
+            counts[a.key] = counts.get(a.key,0)+a.shares
+            costs[a.key] = costs.get(a.key,Fraction(0))+a.cost
+    rows = []
+    for lot in lots909(liquidation.study.buys):
+        n,c = counts.get(lot.key,0),costs.get(lot.key,Fraction(0))
+        shares = lot.acquisition.shares
+        if not 0<=n<=shares or c!=lot.cost*Fraction(n,shares):
+            raise ValueError("MST_916_COST_QUANTITY_CONSERVATION")
+        rows.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
+    return tuple(rows)
