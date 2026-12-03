@@ -10,5 +10,5 @@ class MultiChainCash1033Tests(unittest.TestCase):
         r = cash1033(c)
         self.assertEqual(c.final_cash-c.initial_cash,sum(realized1010(x.plan).net_pnl for x in c.cycles))
         self.assertEqual(r,cash1033(c))
-        self.assertEqual(r.initial,c.initial_cash)
-        self.assertEqual(r.final,c.final_cash)
+        self.assertEqual(r.initial_cash,c.initial_cash)
+        self.assertEqual(r.final_cash,c.final_cash)

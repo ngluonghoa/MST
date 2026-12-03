@@ -116,3 +116,23 @@ def cash1033(chain: Chain1032) -> ChainCash753:
     if chain.final_cash-chain.initial_cash != pnl:
         raise ValueError("MST_1033_EXACT_CUMULATIVE_PNL")
     return ChainCash753(chain.initial_cash,chain.final_cash,pnl,pnl/chain.initial_cash)
+
+from .synthetic_multi_metrics1009 import closed1011
+from .synthetic_constrained_metrics939 import _distribution941, _quality942
+from .synthetic_portfolio_metrics699 import OutcomeDistribution702, OutcomeQuality703
+
+
+@dataclass(frozen=True)
+class Outcomes1034:
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+
+
+def outcomes1034(chain: Chain1032) -> Outcomes1034:
+    if type(chain) is not Chain1032:
+        raise ValueError("MST_1034_EXACT_CHAIN")
+    chain.__post_init__()
+    lots = tuple(l for c in chain.cycles for l in closed1011(c.plan))
+    if sum((l.net_pnl for l in lots),Fraction(0)) != chain.final_cash-chain.initial_cash:
+        raise ValueError("MST_1034_EXACT_CLOSED_PNL")
+    return Outcomes1034(_distribution941(lots),_quality942(lots))
