@@ -165,3 +165,30 @@ def roundtrip_curve966(evidence: CashEvidence930, buy_samples: tuple[Sample954, 
                        sell_samples: tuple[Sample954, ...],
                        max_age_seconds: int) -> tuple[Equity953, ...]:
     return _roundtrip966(evidence, buy_samples, sell_samples, max_age_seconds)[1]
+
+from .synthetic_constrained_mark949 import Drawdown956, MarkMetrics957, _drawdown956, _metrics957
+
+
+@dataclass(frozen=True)
+class RoundtripMetrics967:
+    drawdown: Drawdown956
+    performance: MarkMetrics957
+    minimum_available_cash: Fraction
+    peak_acquisition_reserved: Fraction
+    peak_acquisition_risk: Fraction
+
+
+def _roundtrip_metrics967(trace: BudgetTrace906, rows: tuple[Equity953, ...]) -> RoundtripMetrics967:
+    budget = trace.budget
+    available = min(p.cash(budget.config) - p.reserved(budget.risks) for p in trace.states)
+    return RoundtripMetrics967(_drawdown956(rows), _metrics957(rows, budget.config.initial_cash),
+        min(available, min(r.cash for r in rows)),
+        max(p.reserved(budget.risks) for p in trace.states),
+        max(p.risk(budget.risks) for p in trace.states))
+
+
+def roundtrip_metrics967(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
+                         sell_samples: tuple[Sample954, ...],
+                         max_age_seconds: int) -> RoundtripMetrics967:
+    _, rows = _roundtrip966(evidence, buy_samples, sell_samples, max_age_seconds)
+    return _roundtrip_metrics967(evidence.replay.plan.buys, rows)
