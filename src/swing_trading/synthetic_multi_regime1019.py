@@ -141,3 +141,26 @@ def cohorts1024(study: Study1021) -> tuple[Cohort1024,...]:
     return tuple(Cohort1024(regime,tuple(t.lot for t in tags if t.tag.regime is regime),
                            tuple(a for a in outcomes if keys[a.lot_key] is regime))
                  for regime in Regime1019)
+
+from .synthetic_constrained_metrics939 import _closed940
+
+
+@dataclass(frozen=True)
+class Coverage1025:
+    regime: Regime1019
+    acquisition_lots: int
+    acquired_shares: int
+    closed_lots: int
+    realized_shares: int
+    remaining_shares: int
+
+
+def _coverage1025(c: Cohort1024) -> Coverage1025:
+    acquired = sum(l.acquisition.shares for l in c.lots)
+    sold = sum(a.shares for a in c.allocations)
+    return Coverage1025(c.regime,len(c.lots),acquired,len(_closed940(c.lots,c.allocations)),
+                        sold,acquired-sold)
+
+
+def coverage1025(study: Study1021) -> tuple[Coverage1025,...]:
+    return tuple(_coverage1025(c) for c in cohorts1024(study))
