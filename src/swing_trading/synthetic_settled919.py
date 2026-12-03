@@ -85,3 +85,24 @@ def capacity920(plan: SellPlan919) -> tuple[tuple[str,int],...]:
     if len(lots)*len(quotes)>65536:
         raise ValueError("MST_920_BOUNDED_WORK")
     return tuple((q.observation_id,sum(n for _,n in _available920(lots,releases,q,{}))) for q in quotes)
+
+def _eligible921(plan: SellPlan919,pool: Pool880,q: Liquidity663,remaining: dict[str,int]) -> tuple[str,...]:
+    terminals = {t.order_id:t for t in plan.sells.terminals}
+    result = []
+    for c in plan.sells.orders.contenders:
+        o = c.order
+        t = terminals.get(o.order_id)
+        if remaining[o.order_id]<=0 or (t is not None and t.event_utc<=q.event_utc):
+            continue
+        if _eligible664(o,pool.evidence.terms,pool.evidence.session,q,pool.cutoff):
+            result.append(o.order_id)
+    return tuple(result)
+
+
+def eligibility921(plan: SellPlan919) -> tuple[tuple[str,tuple[str,...]],...]:
+    if type(plan) is not SellPlan919:
+        raise ValueError("MST_921_EXACT_PLAN")
+    plan.__post_init__()
+    remaining = {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders}
+    return tuple((q.observation_id,_eligible921(plan,p,q,remaining))
+                 for p in plan.sells.orders.calendar.pools for q in p.evidence.observations)
