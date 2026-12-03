@@ -212,3 +212,33 @@ def cases874(registry: Registry873) -> tuple[CaseResult874, ...]:
     registry.__post_init__()
     observations = {o.fixture_digest: o for o in registry.observations}
     return tuple(_case874(c, registry.plan.fixtures, observations) for c in Case869)
+
+from .synthetic_manifest849 import Output857, Reproduction858, reproduce858
+
+
+@dataclass(frozen=True)
+class Reproduction875:
+    registry: Registry873
+    original: Output857
+    repeated: Output857
+
+    def __post_init__(self) -> None:
+        if type(self.registry) is not Registry873:
+            raise ValueError("MST_875_EXACT_REGISTRY")
+        self.registry.__post_init__()
+        self._output(self.original)
+        self._output(self.repeated)
+        reproduce858(self.original, self.repeated)
+
+    def _output(self, output: Output857) -> None:
+        if type(output) is not Output857:
+            raise ValueError("MST_875_EXACT_OUTPUT")
+        output.__post_init__()
+        if output.inputs.manifest.digest != self.registry.plan.manifest.digest:
+            raise ValueError("MST_875_FOREIGN_MANIFEST")
+        if output.completed_at > self.registry.as_of:
+            raise ValueError("MST_875_FUTURE_OUTPUT")
+
+    @property
+    def result(self) -> Reproduction858:
+        return reproduce858(self.original, self.repeated)
