@@ -57,3 +57,48 @@ class ForwardPlan859:
     def digest(self) -> str:
         return _digest819((holdout_result828(self.holdout).evidence_digest, self.baseline_digest,
                            self.baseline_declared_at, self.declared_at, self.start, self.stop))
+
+@dataclass(frozen=True)
+class Scan860:
+    scan_id: str
+    instrument: str
+    scheduled_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.scheduled_at)
+        if not _key859(self.scan_id) or not _key859(self.instrument):
+            raise ValueError("MST_860_EXACT_SCAN_ID")
+
+
+@dataclass(frozen=True)
+class Schedule860:
+    plan: ForwardPlan859
+    scans: tuple[Scan860, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.plan) is not ForwardPlan859:
+            raise ValueError("MST_860_EXACT_PLAN")
+        self.plan.__post_init__()
+        if type(self.scans) is not tuple or not 1 <= len(self.scans) <= 4096:
+            raise ValueError("MST_860_BOUNDED_SCHEDULE")
+        for scan in self.scans:
+            self._validate_scan(scan)
+        self._unique()
+
+    def _validate_scan(self, scan: Scan860) -> None:
+        if type(scan) is not Scan860:
+            raise ValueError("MST_860_EXACT_SCAN")
+        scan.__post_init__()
+        if not self.plan.start <= scan.scheduled_at < self.plan.stop:
+            raise ValueError("MST_860_SCAN_IN_FORWARD")
+
+    def _unique(self) -> None:
+        ids = tuple(s.scan_id for s in self.scans)
+        if ids != tuple(sorted(set(ids))):
+            raise ValueError("MST_860_CANONICAL_SCAN_IDS")
+        if len({(s.instrument, s.scheduled_at) for s in self.scans}) != len(ids):
+            raise ValueError("MST_860_DUPLICATE_OPPORTUNITY")
+
+    @property
+    def digest(self) -> str:
+        return _digest819((self.plan.digest, tuple(asdict(s) for s in self.scans)))
