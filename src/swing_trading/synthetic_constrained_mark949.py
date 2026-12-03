@@ -183,3 +183,32 @@ def _drawdown956(rows: tuple[Equity953, ...]) -> Drawdown956:
 def drawdown956(evidence: CashEvidence930, samples: tuple[Sample954, ...],
                  max_age_seconds: int) -> Drawdown956:
     return _drawdown956(curve954(evidence, samples, max_age_seconds))
+
+@dataclass(frozen=True)
+class MarkMetrics957:
+    opening_equity: Fraction
+    closing_equity: Fraction
+    window_change: Fraction
+    window_return: Fraction
+    ending_realized: Fraction
+    ending_unrealized: Fraction
+    minimum_cash: Fraction
+    maximum_receivable: Fraction
+
+
+def _metrics957(rows: tuple[Equity953, ...], initial_cash: Fraction) -> MarkMetrics957:
+    a, b = rows[0], rows[-1]
+    if a.equity <= 0:
+        raise ValueError("MST_957_POSITIVE_WINDOW_BASE")
+    if b.equity - initial_cash != b.realized_pnl + b.unrealized_pnl:
+        raise ValueError("MST_957_FINAL_PNL_RECONCILIATION")
+    change = b.equity - a.equity
+    return MarkMetrics957(a.equity, b.equity, change, change / a.equity,
+                          b.realized_pnl, b.unrealized_pnl, min(r.cash for r in rows),
+                          max(r.receivable for r in rows))
+
+
+def metrics957(evidence: CashEvidence930, samples: tuple[Sample954, ...],
+               max_age_seconds: int) -> MarkMetrics957:
+    return _metrics957(curve954(evidence, samples, max_age_seconds),
+                       evidence.replay.plan.buys.budget.config.initial_cash)
