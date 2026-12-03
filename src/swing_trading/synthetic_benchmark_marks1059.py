@@ -98,3 +98,39 @@ def marked1062(study: Study1050, pair: PairedMarks1059) -> Paths1062:
     a = marked1037(study.primary,pair.primary)
     b = a if study.primary is study.reference and pair.primary is pair.reference else marked1037(study.reference,pair.reference)
     return Paths1062(a,b,revisions)
+
+
+@dataclass(frozen=True)
+class Point1063:
+    cycle_index: int
+    ordinal: int
+    primary: Equity953
+    reference: Equity953
+
+
+def _points1063(a: tuple[Equity953,...], b: tuple[Equity953,...], cycle_index: int) -> tuple[Point1063,...]:
+    if type(a) is not tuple or type(b) is not tuple or not a or len(a) != len(b):
+        raise ValueError("MST_1063_EXACT_ROW_INVENTORY")
+    points = []
+    for i,(x,y) in enumerate(zip(a,b)):
+        if type(x) is not Equity953 or type(y) is not Equity953 or x.at != y.at:
+            raise ValueError("MST_1063_EXACT_ROW_CLOCK")
+        require_utc(x.at)
+        if min(x.equity,y.equity)<0:
+            raise ValueError("MST_1063_NONNEGATIVE_EQUITY")
+        points.append(Point1063(cycle_index,i,x,y))
+    if any(x.at>y.at for x,y in zip(a,a[1:])):
+        raise ValueError("MST_1063_NONDECREASING_CLOCK")
+    return tuple(points)
+
+
+def points1063(paths: Paths1062) -> tuple[Point1063,...]:
+    if type(paths) is not Paths1062:
+        raise ValueError("MST_1063_EXACT_PATHS")
+    a,b = paths.primary,paths.reference
+    if not a.reports or len(a.reports)!=len(b.reports):
+        raise ValueError("MST_1063_EXACT_REPORT_INVENTORY")
+    points = tuple(p for i,(x,y) in enumerate(zip(a.reports,b.reports)) for p in _points1063(x.rows,y.rows,i))
+    if tuple(p.primary for p in points)!=a.rows or tuple(p.reference for p in points)!=b.rows:
+        raise ValueError("MST_1063_EXACT_FLATTENED_PATH")
+    return points
