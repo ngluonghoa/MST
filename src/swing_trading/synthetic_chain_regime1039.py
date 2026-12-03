@@ -93,3 +93,17 @@ def support1043(study: ChainRegime1039) -> tuple[Support1043, ...]:
 
 def outcomes1044(study: ChainRegime1039) -> tuple[Outcome1026, ...]:
     return tuple(_outcome1026(c) for c in cohorts1042(study))
+
+
+@dataclass(frozen=True)
+class Holding1045:
+    regime: Regime1019
+    duration: HoldingDuration704
+
+
+def _holding1045(cohorts: tuple[Cohort1024, ...]) -> tuple[Holding1045, ...]:
+    return tuple(Holding1045(c.regime, _holding943(c.lots, c.allocations)) for c in cohorts)
+
+
+def holding1045(study: ChainRegime1039) -> tuple[Holding1045, ...]:
+    return _holding1045(cohorts1042(study))
