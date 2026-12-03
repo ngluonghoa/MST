@@ -38,3 +38,20 @@ def validate980(plan: MultiCash979) -> None:
                    for q in p.evidence.observations)
     if any(len(x) != len(set(x)) for x in (orders, alerts, quotes)):
         raise ValueError("MST_980_REUSED_GLOBAL_ID")
+
+from .synthetic_constrained_cash929 import Event931, events931
+
+
+@dataclass(frozen=True)
+class MultiSaleEvent981:
+    book: int
+    ordinal: int
+    event: Event931
+
+
+def events981(plan: MultiCash979) -> tuple[MultiSaleEvent981, ...]:
+    validate980(plan)
+    rows = tuple(MultiSaleEvent981(i,j,e) for i,b in enumerate(plan.books) for j,e in enumerate(events931(b)))
+    if len(rows) > 8192:
+        raise ValueError("MST_981_BOUNDED_EVENTS")
+    return tuple(sorted(rows, key=lambda r:(r.event.at,r.event.kind,r.book,r.ordinal)))
