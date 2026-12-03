@@ -207,3 +207,44 @@ def intervals1097(rows: tuple[RegimeCycleDelta1095,...], count: int, policy: Boo
         raise ValueError("MST_1097_EXACT_CONTRIBUTION_KEYS")
     return tuple(RegimeInterval1097(r,count,nominal_mean_interval716(
         tuple(x.return_delta for x in rows if x.regime is r),policy)) for r in Regime1019)
+
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+from .synthetic_multi_regime1019 import Observation1020
+from .synthetic_multi_cycles1029 import cash1033
+
+
+@dataclass(frozen=True)
+class PairedRegimeReport1098:
+    digest: str
+    baseline_id: str
+    observations: tuple[Observation1020,...]
+    support: tuple[SupportDelta1091,...]
+    pnl: tuple[RegimePnL1092,...]
+    quality: tuple[RegimeQuality1093,...]
+    holding: tuple[HoldingDelta1094,...]
+    contributions: tuple[RegimeCycleDelta1095,...]
+    sensitivity: tuple[SensitivityDelta1096,...]
+    intervals: tuple[RegimeInterval1097,...]
+    scope: str = "SYNTHETIC_MATCHED_ENTRY_REGIME_ONLY"
+    sensitivity_is_confidence_interval: bool = False
+    historical_performance_verified: bool = False
+    market_regime_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1098(pair: PairedRegime1089, policy: BootstrapPolicy716) -> PairedRegimeReport1098:
+    reports = reports1090(pair)
+    a,b = cash1033(pair.study.primary),cash1033(pair.study.reference)
+    if a.initial_cash!=b.initial_cash:
+        raise ValueError("MST_1098_COMMON_CAPITAL")
+    count = len(pair.study.primary.cycles)
+    pnl = pnl1092(reports,a.initial_cash)
+    if sum(x.return_delta for x in pnl)!=(a.final_cash-b.final_cash)/a.initial_cash:
+        raise ValueError("MST_1098_EXACT_RETURN_CONSERVATION")
+    rows = contributions1095(reports,a.initial_cash,count)
+    digest = _digest849({"pair":asdict(pair),"policy":asdict(policy)})
+    return PairedRegimeReport1098(digest,pair.study.benchmark.baseline_id,reports.primary.evidence,
+        support1091(reports),pnl,quality1093(reports),holding1094(reports),rows,
+        sensitivity1096(reports,count),intervals1097(rows,count,policy))
