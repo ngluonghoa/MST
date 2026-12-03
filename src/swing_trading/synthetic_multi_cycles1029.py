@@ -84,3 +84,22 @@ def disjoint1031(cycles: tuple[Closed1029,...]) -> None:
         orders.update(ids.orders)
         alerts.update(ids.alerts)
         quotes.update(ids.observations)
+
+@dataclass(frozen=True)
+class Chain1032:
+    cycles: tuple[Closed1029,...]
+
+    def __post_init__(self) -> None:
+        if type(self.cycles) is not tuple or not 1 <= len(self.cycles)<=64:
+            raise ValueError("MST_1032_BOUNDED_NONEMPTY_CHAIN")
+        disjoint1031(self.cycles)
+        for a,b in zip(self.cycles,self.cycles[1:]):
+            funding1030(a,b.plan.buys.plan.config)
+
+    @property
+    def initial_cash(self) -> Fraction:
+        return self.cycles[0].plan.buys.plan.config.initial_cash
+
+    @property
+    def final_cash(self) -> Fraction:
+        return self.cycles[-1].settled_cash
