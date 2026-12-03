@@ -73,3 +73,28 @@ from .synthetic_portfolio_actions689 import Mark695
 def buy_marks962(trace: BudgetTrace906, at: datetime, marks: tuple[Mark695, ...],
                  max_age_seconds: int) -> dict[tuple[str, str], Mark695]:
     return _exact_marks951(buy_holdings961(trace, at), at, marks, max_age_seconds)
+
+@dataclass(frozen=True)
+class BuyPoint963:
+    balance: BuyBalance960
+    marked_value: Fraction
+
+    @property
+    def equity(self) -> Fraction:
+        return self.balance.cash + self.marked_value
+
+    @property
+    def unrealized_pnl(self) -> Fraction:
+        return self.marked_value - self.balance.acquisition_cost
+
+
+def buy_point963(trace: BudgetTrace906, at: datetime, marks: tuple[Mark695, ...],
+                 max_age_seconds: int) -> BuyPoint963:
+    mapping = buy_marks962(trace, at, marks, max_age_seconds)
+    h = buy_holdings961(trace, at)
+    units = Fraction(trace.budget.config.unit_multiplier)
+    value = sum((x.shares * units * mapping[(x.instrument_id, x.venue)].price for x in h), Fraction(0))
+    point = BuyPoint963(balance960(trace, at), value)
+    if point.equity != trace.budget.config.initial_cash + point.unrealized_pnl:
+        raise ValueError("MST_963_EXACT_ACQUISITION_EQUITY")
+    return point
