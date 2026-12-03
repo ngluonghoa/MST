@@ -137,3 +137,36 @@ def partition813(plan: TemporalPlan810, samples: tuple[Footprint811,...],
     plan.__post_init__()
     require_utc(as_of)
     return tuple(assignment812(plan,s,as_of) for s in _inventory813(samples))
+
+@dataclass(frozen=True)
+class FoldCounts814:
+    fold: Fold809
+    eligible: int
+    purged: int
+    not_known: int
+    sealed: int
+
+
+@dataclass(frozen=True)
+class PartitionCounts814:
+    folds: tuple[FoldCounts814,...]
+    embargo: int
+    outside: int
+    total: int
+    pre_holdout_ready: bool
+
+
+def _counts814(rows: tuple[Assignment812,...], fold: Fold809) -> FoldCounts814:
+    relevant = tuple(r.disposition for r in rows if r.fold is fold)
+    return FoldCounts814(fold,relevant.count(Disposition812.ELIGIBLE),
+                         relevant.count(Disposition812.PURGED),relevant.count(Disposition812.NOT_KNOWN),
+                         relevant.count(Disposition812.HOLDOUT_SEALED))
+
+
+def counts814(plan: TemporalPlan810, samples: tuple[Footprint811,...], as_of: datetime) -> PartitionCounts814:
+    rows = partition813(plan,samples,as_of)
+    folds = tuple(_counts814(rows,f) for f in Fold809)
+    embargo = sum(r.disposition is Disposition812.EMBARGO for r in rows)
+    outside = sum(r.disposition is Disposition812.OUTSIDE for r in rows)
+    ready = all(r.eligible>0 and not r.not_known for r in folds[:2])
+    return PartitionCounts814(folds,embargo,outside,len(rows),ready)
