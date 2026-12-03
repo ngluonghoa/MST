@@ -186,3 +186,57 @@ class RegimeWitness835:
             raise ValueError("MST_835_CAUSAL_REGIME")
         if not _id829(self.policy_version) or not _id829(self.snapshot_id):
             raise ValueError("MST_835_EXACT_REGIME_EVIDENCE")
+
+@dataclass(frozen=True)
+class Outcome836:
+    sample_id: str
+    instrument: Instrument829
+    decision_at: datetime
+    known_at: datetime
+    net_r: Fraction
+
+    def __post_init__(self) -> None:
+        require_utc(self.decision_at)
+        require_utc(self.known_at)
+        if type(self.instrument) is not Instrument829 or not _id829(self.sample_id):
+            raise ValueError("MST_836_EXACT_OUTCOME_ID")
+        self.instrument.__post_init__()
+        if type(self.net_r) is not Fraction or self.known_at<=self.decision_at:
+            raise ValueError("MST_836_CAUSAL_EXACT_OUTCOME")
+
+
+@dataclass(frozen=True)
+class Slice836:
+    universe: Universe831
+    cutoff: datetime
+    witnesses: tuple[CoverageWitness834,...]
+    regime: RegimeWitness835
+    outcomes: tuple[Outcome836,...]
+    report_as_of: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.report_as_of)
+        if type(self.regime) is not RegimeWitness835 or self.regime.cutoff!=self.cutoff:
+            raise ValueError("MST_836_EXACT_REGIME_CUTOFF")
+        self.regime.__post_init__()
+        if self.report_as_of<self.cutoff:
+            raise ValueError("MST_836_REPORT_BEFORE_CUTOFF")
+        _outcomes836(self)
+
+
+def _outcomes836(s: Slice836) -> None:
+    eligible = {r.membership.instrument for r in coverage834(s.universe,s.cutoff,s.witnesses) if r.eligible}
+    if type(s.outcomes) is not tuple or len(s.outcomes)>len(eligible):
+        raise ValueError("MST_836_BOUNDED_OUTCOMES")
+    seen: set[Instrument829] = set()
+    ids: set[str] = set()
+    for o in s.outcomes:
+        if type(o) is not Outcome836:
+            raise ValueError("MST_836_EXACT_OUTCOME")
+        o.__post_init__()
+        if o.instrument not in eligible or o.instrument in seen or o.sample_id in ids:
+            raise ValueError("MST_836_EXACT_ELIGIBLE_UNIQUE_OUTCOME")
+        if o.decision_at!=s.cutoff or o.known_at>s.report_as_of:
+            raise ValueError("MST_836_CAUSAL_REPORT_OUTCOME")
+        seen.add(o.instrument)
+        ids.add(o.sample_id)
