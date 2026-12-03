@@ -186,3 +186,24 @@ def sensitivity1096(reports: Reports1090, count: int) -> tuple[SensitivityDelta1
         raise ValueError("MST_1096_EXACT_OMISSION_KEYS")
     return tuple(SensitivityDelta1096(x.omitted_cycle,x.regime,x.remaining_lots,y.remaining_lots,
         _delta1072(x.expectancy_net_r,y.expectancy_net_r)) for x,y in zip(a,b))
+
+
+from .synthetic_experiment709 import BootstrapPolicy716, nominal_mean_interval716
+
+
+@dataclass(frozen=True)
+class RegimeInterval1097:
+    regime: Regime1019
+    cycle_count: int
+    interval: tuple[Fraction,Fraction] | None
+    independence_verified: bool = False
+
+
+def intervals1097(rows: tuple[RegimeCycleDelta1095,...], count: int, policy: BootstrapPolicy716) -> tuple[RegimeInterval1097,...]:
+    if type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_1097_EXACT_POLICY")
+    policy.__post_init__()
+    if tuple((x.index,x.regime) for x in rows)!=_cycle_keys1095(count):
+        raise ValueError("MST_1097_EXACT_CONTRIBUTION_KEYS")
+    return tuple(RegimeInterval1097(r,count,nominal_mean_interval716(
+        tuple(x.return_delta for x in rows if x.regime is r),policy)) for r in Regime1019)
