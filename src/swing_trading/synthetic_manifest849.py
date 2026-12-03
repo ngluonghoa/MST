@@ -147,3 +147,37 @@ def _strings853(values: tuple[str,...]) -> None:
         raise ValueError("MST_853_BOUNDED_TEXT_INVENTORY")
     if any(not _id849(v) for v in values) or values!=tuple(sorted(set(values))):
         raise ValueError("MST_853_CANONICAL_TEXT_INVENTORY")
+
+@dataclass(frozen=True)
+class Manifest854:
+    run: Run849
+    versions: Versions850
+    dataset: Dataset851
+    study: Study852
+    protocol: Protocol853
+
+    def __post_init__(self) -> None:
+        for value,expected in ((self.run,Run849),(self.versions,Versions850),
+                               (self.dataset,Dataset851),(self.study,Study852),(self.protocol,Protocol853)):
+            if type(value) is not expected:
+                raise ValueError("MST_854_EXACT_MANIFEST_PART")
+        self.run.__post_init__()
+        self.versions.__post_init__()
+        self.dataset.__post_init__()
+        self.study.__post_init__()
+        self.protocol.__post_init__()
+        _scope854(self)
+
+    @property
+    def digest(self) -> str:
+        return _digest849(asdict(self))
+
+
+def _scope854(m: Manifest854) -> None:
+    s,d,p = m.study,m.dataset,m.protocol
+    if not d.coverage_start<=s.start<s.stop<=d.coverage_stop:
+        raise ValueError("MST_854_STUDY_WITHIN_DATASET")
+    if not s.start<=p.split.development.start<p.split.holdout.stop<=s.stop:
+        raise ValueError("MST_854_SPLIT_WITHIN_STUDY")
+    if m.run.created_at>p.split.development.start:
+        raise ValueError("MST_854_PLAN_BEFORE_DEVELOPMENT")
