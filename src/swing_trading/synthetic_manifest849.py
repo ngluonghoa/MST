@@ -76,3 +76,45 @@ class Dataset851:
             raise ValueError("MST_851_EXACT_COVERAGE_AND_HASH")
         if self.source_rights_verified is not False or self.synthetic_only is not True:
             raise ValueError("MST_851_NO_EXTERNAL_SOURCE_AUTHORITY")
+
+from .synthetic_universe829 import Instrument829
+
+
+@dataclass(frozen=True)
+class Study852:
+    start: datetime
+    stop: datetime
+    timezone_id: str
+    universe: tuple[Instrument829,...]
+    exclusions: tuple[tuple[Instrument829,str],...]
+
+    def __post_init__(self) -> None:
+        require_utc(self.start)
+        require_utc(self.stop)
+        if self.start>=self.stop or self.timezone_id!="Asia/Ho_Chi_Minh":
+            raise ValueError("MST_852_EXACT_STUDY_WINDOW")
+        _universe852(self)
+        _exclusions852(self)
+
+
+def _universe852(s: Study852) -> None:
+    if type(s.universe) is not tuple or not 1<=len(s.universe)<=8192:
+        raise ValueError("MST_852_BOUNDED_UNIVERSE")
+    for i in s.universe:
+        if type(i) is not Instrument829:
+            raise ValueError("MST_852_EXACT_INSTRUMENT")
+        i.__post_init__()
+    if s.universe!=tuple(sorted(set(s.universe))):
+        raise ValueError("MST_852_CANONICAL_UNIVERSE")
+
+
+def _exclusions852(s: Study852) -> None:
+    if type(s.exclusions) is not tuple or len(s.exclusions)>=len(s.universe):
+        raise ValueError("MST_852_EXACT_EXCLUSION_INVENTORY")
+    seen: set[Instrument829] = set()
+    for i,reason in s.exclusions:
+        if i not in s.universe or i in seen or not _id849(reason):
+            raise ValueError("MST_852_EXPLICIT_UNIQUE_EXCLUSION")
+        seen.add(i)
+    if tuple(i for i,_ in s.exclusions)!=tuple(sorted(seen)):
+        raise ValueError("MST_852_CANONICAL_EXCLUSIONS")
