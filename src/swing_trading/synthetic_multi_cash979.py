@@ -98,3 +98,23 @@ def cash983(plan: MultiCash979, at: datetime) -> MultiCashPoint982:
     _asof983(plan,at)
     row = next(r for r in reversed(rows) if r.at <= at)
     return MultiCashPoint982(at,row.cash,row.receivable)
+
+from .synthetic_constrained_cash929 import residual934
+from .synthetic_shared_sale909 import Residual916
+
+
+@dataclass(frozen=True)
+class MultiResidual984:
+    instrument: str
+    venue: str
+    lots: tuple[Residual916, ...]
+
+
+def residual984(plan: MultiCash979, at: datetime) -> tuple[MultiResidual984, ...]:
+    validate980(plan)
+    _asof983(plan,at)
+    rows = []
+    for book in plan.books:
+        pool = book.replay.plan.sells.orders.calendar.pools[0]
+        rows.append(MultiResidual984(pool.instrument,pool.evidence.session.venue,residual934(book,at)))
+    return tuple(rows)

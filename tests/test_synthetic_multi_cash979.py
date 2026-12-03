@@ -27,9 +27,10 @@ def cash_book979(budget, *, receive=True):
     releases = tuple(sorted((replace(x, key=lot.key)
         for x, lot in zip(p.releases, lots909(buy))), key=lambda x:x.key))
     replay = replay925(replace(p, buys=buy, sells=sells, releases=releases))
-    receipts = tuple(sorted((replace(template, key=(sale.fill.order_id,sale.fill.observation_id),
-        proceeds=sale.proceeds) for template,sale in zip(original.receipts, sales929(replay))),
-        key=lambda x:x.key)) if receive else ()
+    templates = {x.key:x for x in original.receipts}
+    receipts = tuple(sorted((replace(templates[(sale.fill.order_id[len(prefix):],
+        sale.fill.observation_id[len(prefix):])], key=(sale.fill.order_id,sale.fill.observation_id),
+        proceeds=sale.proceeds) for sale in sales929(replay)),key=lambda x:x.key)) if receive else ()
     return CashEvidence930(replay, receipts, original.cutoff)
 
 
