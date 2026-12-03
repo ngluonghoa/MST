@@ -264,3 +264,25 @@ def metrics907(trace: BudgetTrace906) -> BudgetMetrics907:
     return BudgetMetrics907(cash,reserved,cash-reserved,s.risk(b.risks),
         max(x.risk(b.risks) for x in trace.states),max(x.reserved(b.risks) for x in trace.states),
         sum(x.acquired_shares for x in s.balances))
+
+@dataclass(frozen=True)
+class BudgetReport908:
+    digest: str
+    metrics: BudgetMetrics907
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def settlement_verified(self) -> bool:
+        return False
+
+    @property
+    def real_account_verified(self) -> bool:
+        return False
+
+
+def report908(trace: BudgetTrace906) -> BudgetReport908:
+    m = metrics907(trace)
+    return BudgetReport908(_digest849(asdict(trace)),m)
