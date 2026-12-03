@@ -160,3 +160,37 @@ def first_sales923(plan: SellPlan919) -> tuple[Sale914,...]:
     q = p.evidence.observations[0]
     return _consume923(plan,p,q,fills,lots909(plan.buys),{r.key:r for r in plan.releases},{},
                        {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders})
+
+@dataclass(frozen=True)
+class Quote924:
+    observation_id: str
+    supplied: int
+    settled_before: int
+    eligible_remaining: int
+    sales: tuple[Sale914,...]
+    unallocated: int
+
+    @property
+    def filled(self) -> int:
+        return sum(s.fill.shares for s in self.sales)
+
+
+def _quote924(plan: SellPlan919,p: Pool880,q: Liquidity663,
+               lots: tuple[Lot909,...],releases: dict[LotKey909,Release910],
+               consumed: dict[LotKey909,int],remaining: dict[str,int]) -> Quote924:
+    settled = sum(n for _,n in _available920(lots,releases,q,consumed))
+    eligible = sum(remaining[k] for k in _eligible921(plan,p,q,remaining))
+    fills = _quote_fills922(plan,p,q,remaining,settled)
+    sales = _consume923(plan,p,q,fills,lots,releases,consumed,remaining)
+    used = sum(s.fill.shares for s in sales)
+    if not 0<=used<=min(q.available_shares,settled,eligible):
+        raise ValueError("MST_924_CAPACITY_CONSERVATION")
+    return Quote924(q.observation_id,q.available_shares,settled,eligible,sales,q.available_shares-used)
+
+
+def first_quote924(plan: SellPlan919) -> Quote924:
+    capacity920(plan)
+    p = next(p for p in plan.sells.orders.calendar.pools if p.evidence.observations)
+    return _quote924(plan,p,p.evidence.observations[0],lots909(plan.buys),
+                     {r.key:r for r in plan.releases},{},
+                     {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders})
