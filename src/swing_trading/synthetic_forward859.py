@@ -376,3 +376,34 @@ def performance867(inventory: Inventory865, outcomes: tuple[Outcome867, ...]) ->
     a = sum((x for x, _ in matched), Fraction(0))/n
     b = sum((y for _, y in matched), Fraction(0))/n
     return Paired867(len(jointly), n, len(jointly)-n, a, b, a-b)
+
+@dataclass(frozen=True)
+class ForwardReport868:
+    holdout_digest: str
+    forward_digest: str
+    holdout_mean: Fraction
+    operational: Operational866
+    paired: Paired867
+    observed_mean_change: Fraction | None
+    scope: str = "SYNTHETIC_HOLDOUT_FORWARD_COMPARISON_ONLY"
+    historical_backtest_run: bool = False
+    forward_pass: bool = False
+    release_approved: bool = False
+    decision: str = "NO_TRADE"
+
+
+def _evidence868(inventory: Inventory865, outcomes: tuple[Outcome867, ...]) -> str:
+    deliveries = tuple(sorted((d.key, d.observation.digest, d.delivered_at) for d in inventory.deliveries))
+    values = tuple(asdict(o) for o in sorted(outcomes, key=lambda o: o.observation_digest))
+    return _digest819((inventory.schedule.digest, tuple(p.digest for p in inventory.pairs),
+                       deliveries, values, inventory.as_of))
+
+
+def forward_report868(inventory: Inventory865, outcomes: tuple[Outcome867, ...]) -> ForwardReport868:
+    operational = operational866(inventory)
+    paired = performance867(inventory, outcomes)
+    holdout = holdout_result828(inventory.schedule.plan.holdout)
+    mean = holdout.holdout.mean_net_r
+    change = None if paired.candidate_mean is None else paired.candidate_mean-mean
+    return ForwardReport868(holdout.evidence_digest, _evidence868(inventory, outcomes), mean,
+                            operational, paired, change)
