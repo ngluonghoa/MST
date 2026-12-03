@@ -129,3 +129,24 @@ def _active975(plan: MultiBudget969, row: MultiState972) -> tuple[tuple[str, str
 
 def active_path975(plan: MultiBudget969) -> tuple[tuple[tuple[str, str], ...], ...]:
     return tuple(_active975(plan, row) for row in states972(plan))
+
+def _limits976(plan: MultiBudget969, row: MultiState972) -> None:
+    _cash973(plan, row)
+    _risk974(plan, row)
+    _active975(plan, row)
+
+
+@dataclass(frozen=True)
+class MultiTrace976:
+    plan: MultiBudget969
+    states: tuple[MultiState972, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.states) is not tuple or self.states != states972(self.plan):
+            raise ValueError("MST_976_EXACT_TRACE")
+        for row in self.states:
+            _limits976(self.plan, row)
+
+
+def trace976(plan: MultiBudget969) -> MultiTrace976:
+    return MultiTrace976(plan, states972(plan))
