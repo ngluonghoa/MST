@@ -136,4 +136,21 @@ def curve954(evidence: CashEvidence930, samples: tuple[Sample954, ...],
         raise ValueError("MST_954_STRICT_SAMPLE_CHRONOLOGY")
     if times[0] != required[0] or times[-1] != required[-1] or not set(required) <= set(times):
         raise ValueError("MST_954_EXACT_TRANSITION_COVERAGE")
-    return tuple(snapshot953(evidence, s.at, s.marks, max_age_seconds) for s in samples)
+    rows = tuple(snapshot953(evidence, s.at, s.marks, max_age_seconds) for s in samples)
+    _revision_inventory955(samples)
+    return rows
+
+def _revision_inventory955(samples: tuple[Sample954, ...]) -> tuple[Mark695, ...]:
+    revisions: dict[tuple[str, str, str], Mark695] = {}
+    for sample in samples:
+        for mark in sample.marks:
+            key = (mark.instrument_id, mark.venue, mark.revision)
+            if revisions.setdefault(key, mark) != mark:
+                raise ValueError("MST_955_MARK_REVISION_REWRITE")
+    return tuple(revisions[k] for k in sorted(revisions))
+
+
+def revisions955(evidence: CashEvidence930, samples: tuple[Sample954, ...],
+                 max_age_seconds: int) -> tuple[Mark695, ...]:
+    curve954(evidence, samples, max_age_seconds)
+    return _revision_inventory955(samples)
