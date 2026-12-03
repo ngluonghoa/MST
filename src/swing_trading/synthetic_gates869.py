@@ -310,3 +310,54 @@ def axes877(reproduction: Reproduction875, forward: ForwardLink876) -> EvidenceA
                            reproduction.result.identical_artifacts, result.holdout_mean,
                            p.jointly_alerted, p.matched_settled, p.mean_delta, op.requested,
                            dict(op.quality_counts)["READY"], op.missing_deliveries, op.retries)
+
+class Stage878(str, Enum):
+    ENGINE_FIXTURE_TESTED = "ENGINE_FIXTURE_TESTED"
+    SOURCE_VERIFIED = "SOURCE_VERIFIED"
+    HISTORICAL_BACKTEST_RUN = "HISTORICAL_BACKTEST_RUN"
+    VALIDATION_PASS_OR_FAIL = "VALIDATION_PASS_OR_FAIL"
+    OOS_PASS_OR_FAIL = "OOS_PASS_OR_FAIL"
+    FORWARD_PASS_OR_FAIL = "FORWARD_PASS_OR_FAIL"
+    RELEASE_APPROVED = "RELEASE_APPROVED"
+
+
+_STAGE_BLOCKERS878 = (
+    "INDEPENDENT_FIXTURE_EXECUTION_NOT_ATTESTED",
+    "LICENSED_SOURCE_NOT_VERIFIED",
+    "REAL_HISTORICAL_BACKTEST_NOT_RUN",
+    "REAL_VALIDATION_NOT_RUN",
+    "REAL_OOS_NOT_RUN",
+    "REAL_FORWARD_NOT_RUN",
+    "INDEPENDENT_RELEASE_APPROVAL_ABSENT",
+)
+
+
+@dataclass(frozen=True)
+class GateReport878:
+    evidence_digest: str
+    axes: EvidenceAxes877
+
+    @property
+    def blocked_stages(self) -> tuple[tuple[str, str], ...]:
+        return tuple((stage.value, reason) for stage, reason in zip(Stage878, _STAGE_BLOCKERS878))
+
+    @property
+    def release_approved(self) -> bool:
+        return False
+
+    @property
+    def historical_backtest_run(self) -> bool:
+        return False
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+
+def gates878(reproduction: Reproduction875, forward: ForwardLink876) -> GateReport878:
+    axes = axes877(reproduction, forward)
+    r, f = reproduction.result, forward.result
+    digest = _digest849((reproduction.registry.digest, r.original_digest, r.repeated_digest,
+                         f.holdout_digest, f.forward_digest, tuple(s.value for s in Stage878),
+                         _STAGE_BLOCKERS878))
+    return GateReport878(digest, axes)
