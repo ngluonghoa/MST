@@ -189,3 +189,21 @@ def sales914(study: SaleStudy911) -> tuple[Sale914,...]:
                     raise ValueError("MST_914_NONNEGATIVE_PROCEEDS")
                 rows.append(Sale914(f,allocation,proceeds))
     return tuple(rows)
+
+@dataclass(frozen=True)
+class Liquidation915:
+    study: SaleStudy911
+    sales: tuple[Sale914,...]
+
+    def __post_init__(self) -> None:
+        if type(self.study) is not SaleStudy911:
+            raise ValueError("MST_915_EXACT_STUDY")
+        if type(self.sales) is not tuple or self.sales!=sales914(self.study):
+            raise ValueError("MST_915_EXACT_FIFO_TRACE")
+        keys = tuple((s.fill.order_id,s.fill.observation_id) for s in self.sales)
+        if len(keys)!=len(set(keys)):
+            raise ValueError("MST_915_DUPLICATE_SALE")
+
+
+def liquidation915(study: SaleStudy911) -> Liquidation915:
+    return Liquidation915(study,sales914(study))
