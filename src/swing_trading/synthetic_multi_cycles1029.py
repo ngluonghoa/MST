@@ -28,3 +28,28 @@ class Closed1029:
     @property
     def settled_cash(self) -> Fraction:
         return reconcile987(self.plan).cash
+
+from .synthetic_portfolio669 import PortfolioConfig671
+
+
+def funding1030(previous: Closed1029, config: PortfolioConfig671) -> None:
+    if type(previous) is not Closed1029 or type(config) is not PortfolioConfig671:
+        raise ValueError("MST_1030_EXACT_FUNDING")
+    previous.__post_init__()
+    config.__post_init__()
+    old = previous.plan.buys.plan.config
+    if (config.account_id,config.strategy,config.currency_policy,config.unit_multiplier) != (
+            old.account_id,old.strategy,old.currency_policy,old.unit_multiplier):
+        raise ValueError("MST_1030_ACCOUNT_SCOPE")
+    if config.frozen_utc < previous.plan.cutoff or config.initial_cash != previous.settled_cash:
+        raise ValueError("MST_1030_CAUSAL_SETTLED_CAPITAL")
+
+
+def next_config1030(previous: Closed1029, at: datetime, *, risk_limit: Fraction,
+                    max_instruments: int) -> PortfolioConfig671:
+    if type(previous) is not Closed1029:
+        raise ValueError("MST_1030_EXACT_CYCLE")
+    config = replace(previous.plan.buys.plan.config,frozen_utc=at,initial_cash=previous.settled_cash,
+                     risk_limit=risk_limit,max_instruments=max_instruments)
+    funding1030(previous,config)
+    return config
