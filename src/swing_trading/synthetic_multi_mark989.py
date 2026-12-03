@@ -54,3 +54,27 @@ def snapshot993(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
     if result.equity != plan.buys.plan.config.initial_cash + result.realized_pnl + result.unrealized_pnl:
         raise ValueError("MST_993_SHARED_MARKED_EQUITY")
     return result
+
+from .synthetic_constrained_mark949 import Sample954
+from .replay import require_utc
+
+
+def _samples994(plan: MultiCash979, samples: tuple[Sample954,...]) -> None:
+    required = cutoffs989(plan)
+    if type(samples) is not tuple or not 1 <= len(samples) <= 4096:
+        raise ValueError("MST_994_BOUNDED_SAMPLES")
+    for sample in samples:
+        if type(sample) is not Sample954:
+            raise ValueError("MST_994_EXACT_SAMPLE")
+        require_utc(sample.at)
+    times = tuple(s.at for s in samples)
+    if times != tuple(sorted(set(times))):
+        raise ValueError("MST_994_STRICT_CLOCK")
+    if times[0] != required[0] or times[-1] != required[-1] or not set(required) <= set(times):
+        raise ValueError("MST_994_COMPLETE_CUTOFFS")
+
+
+def curve994(plan: MultiCash979, samples: tuple[Sample954,...],
+             max_age_seconds: int) -> tuple[Equity953,...]:
+    _samples994(plan,samples)
+    return tuple(snapshot993(plan,s.at,s.marks,max_age_seconds) for s in samples)
