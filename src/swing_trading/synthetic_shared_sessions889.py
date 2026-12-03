@@ -115,3 +115,18 @@ class Study892:
             raise ValueError("MST_892_CAUSAL_TERMINAL")
         if t.known_utc>self.orders.calendar.cutoff:
             raise ValueError("MST_892_FUTURE_TERMINAL")
+
+def session_queue893(study: Study892,index: int) -> Terminals882 | None:
+    if type(study) is not Study892:
+        raise ValueError("MST_893_EXACT_STUDY")
+    study.__post_init__()
+    pools = study.orders.calendar.pools
+    if type(index) is not int or not 0<=index<len(pools):
+        raise ValueError("MST_893_EXACT_SESSION_INDEX")
+    p = pools[index]
+    contenders = tuple(c for c in study.orders.contenders if c.order.submitted_utc<=p.cutoff)
+    if not contenders:
+        return None
+    ids = {c.order.order_id for c in contenders}
+    terminals = tuple(t for t in study.terminals if t.order_id in ids and t.known_utc<=p.cutoff)
+    return Terminals882(Queue881(p,contenders),terminals)
