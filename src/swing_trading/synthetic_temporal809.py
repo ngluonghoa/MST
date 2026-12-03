@@ -170,3 +170,46 @@ def counts814(plan: TemporalPlan810, samples: tuple[Footprint811,...], as_of: da
     outside = sum(r.disposition is Disposition812.OUTSIDE for r in rows)
     ready = all(r.eligible>0 and not r.not_known for r in folds[:2])
     return PartitionCounts814(folds,embargo,outside,len(rows),ready)
+
+@dataclass(frozen=True)
+class WalkPair815:
+    train: Window809
+    score: Window809
+
+    def __post_init__(self) -> None:
+        if type(self.train) is not Window809 or type(self.score) is not Window809:
+            raise ValueError("MST_815_EXACT_WALK_WINDOWS")
+        if self.train.fold is not Fold809.DEVELOPMENT or self.score.fold is not Fold809.VALIDATION:
+            raise ValueError("MST_815_EXACT_WALK_ROLES")
+        self.train.__post_init__()
+        self.score.__post_init__()
+        if self.train.stop > self.score.start:
+            raise ValueError("MST_815_WALK_CHRONOLOGY")
+
+
+def _pair815(plan: TemporalPlan810, pair: WalkPair815) -> None:
+    if type(pair) is not WalkPair815:
+        raise ValueError("MST_815_EXACT_WALK_PAIR")
+    pair.__post_init__()
+    if pair.train.start < plan.development.start or pair.score.stop > plan.validation.stop:
+        raise ValueError("MST_815_WALK_PREHOLDOUT_SCOPE")
+    if pair.score.start-pair.train.stop < timedelta(seconds=plan.embargo_seconds):
+        raise ValueError("MST_815_WALK_EMBARGO")
+
+
+@dataclass(frozen=True)
+class WalkPlan815:
+    plan: TemporalPlan810
+    pairs: tuple[WalkPair815,...]
+
+    def __post_init__(self) -> None:
+        if type(self.plan) is not TemporalPlan810:
+            raise ValueError("MST_815_EXACT_TEMPORAL_PLAN")
+        self.plan.__post_init__()
+        if type(self.pairs) is not tuple or not 1<=len(self.pairs)<=256:
+            raise ValueError("MST_815_BOUNDED_WALK_PAIRS")
+        for pair in self.pairs:
+            _pair815(self.plan,pair)
+        for a,b in zip(self.pairs,self.pairs[1:]):
+            if a.score.stop > b.score.start or a.train.start > b.train.start or a.train.stop > b.train.stop:
+                raise ValueError("MST_815_ORDERED_NONOVERLAP_WALK_SCORES")
