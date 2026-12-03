@@ -37,3 +37,26 @@ def inventory950(evidence: CashEvidence930, at: datetime) -> tuple[Holding950, .
         quantities[key] = quantities.get(key, 0) + row.remaining
         costs[key] = costs.get(key, Fraction(0)) + row.residual_cost
     return tuple(Holding950(*k, quantities[k], costs[k]) for k in sorted(quantities))
+
+from .synthetic_portfolio_actions689 import Mark695
+
+
+def marks951(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...],
+             max_age_seconds: int) -> dict[tuple[str, str], Mark695]:
+    holdings = inventory950(evidence, at)
+    if type(marks) is not tuple or len(marks) > 4096:
+        raise ValueError("MST_951_BOUNDED_MARKS")
+    if type(max_age_seconds) is not int or not 0 <= max_age_seconds <= 31622400:
+        raise ValueError("MST_951_EXPLICIT_FRESHNESS")
+    result: dict[tuple[str, str], Mark695] = {}
+    for mark in marks:
+        if type(mark) is not Mark695:
+            raise ValueError("MST_951_TYPED_MARK")
+        mark.__post_init__()
+        key = (mark.instrument_id, mark.venue)
+        if key in result or not mark.visible(at, max_age_seconds):
+            raise ValueError("MST_951_DUPLICATE_OR_UNAVAILABLE_MARK")
+        result[key] = mark
+    if set(result) != {(h.instrument_id, h.venue) for h in holdings}:
+        raise ValueError("MST_951_INCOMPLETE_OR_ORPHAN_MARK")
+    return result
