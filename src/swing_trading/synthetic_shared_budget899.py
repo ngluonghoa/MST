@@ -95,3 +95,34 @@ def events901(budget: Budget899) -> tuple[Event901,...]:
     rank = {Kind901.RESERVE:0,Kind901.RELEASE:1,Kind901.FILL:2}
     order = {r.order.order_id:i for i,r in enumerate(budget.risks)}
     return tuple(sorted(result,key=lambda e:(e.at,rank[e.kind],order[e.order_id],e.observation_id)))
+
+@dataclass(frozen=True)
+class Balance902:
+    order_id: str
+    reserved_shares: int
+    acquired_shares: int
+    spent: Fraction
+
+
+@dataclass(frozen=True)
+class State902:
+    at: datetime
+    balances: tuple[Balance902,...]
+
+    def cash(self,config: PortfolioConfig671) -> Fraction:
+        return config.initial_cash-sum((b.spent for b in self.balances),Fraction(0))
+
+    def reserved(self,risks: tuple[BuyRisk670,...]) -> Fraction:
+        return sum((r.cash_per_share*b.reserved_shares for b,r in zip(self.balances,risks)),Fraction(0))
+
+    def risk(self,risks: tuple[BuyRisk670,...]) -> Fraction:
+        return sum((r.risk_per_share*(b.reserved_shares+b.acquired_shares)
+                    for b,r in zip(self.balances,risks)),Fraction(0))
+
+
+def initial902(budget: Budget899) -> State902:
+    if type(budget) is not Budget899:
+        raise ValueError("MST_902_EXACT_BUDGET")
+    budget.__post_init__()
+    return State902(budget.config.frozen_utc,tuple(Balance902(r.order.order_id,0,0,Fraction(0))
+                                                 for r in budget.risks))
