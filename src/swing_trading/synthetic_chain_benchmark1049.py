@@ -48,3 +48,34 @@ class Study1050:
                   self.reference.cycles[0].plan.buys.plan.config.frozen_utc)
         if self.benchmark.frozen_utc > min(starts):
             raise ValueError("MST_1050_PRE_STUDY_FREEZE")
+
+
+@dataclass(frozen=True)
+class Window1051:
+    start: datetime
+    buy_cutoff: datetime
+    end: datetime
+
+
+def _window1051(cycle: Closed1029) -> Window1051:
+    return Window1051(cycle.plan.buys.plan.config.frozen_utc, cycle.plan.buys.plan.cutoff,
+                      cycle.plan.cutoff)
+
+
+def _scope1051(primary: Closed1029, reference: Closed1029) -> Window1051:
+    a, b = primary.plan.buys.plan.config, reference.plan.buys.plan.config
+    if _window1051(primary) != _window1051(reference):
+        raise ValueError("MST_1051_EXACT_MATCHED_WINDOWS")
+    if (a.strategy, a.currency_policy, a.unit_multiplier, a.max_instruments) != (
+            b.strategy, b.currency_policy, b.unit_multiplier, b.max_instruments):
+        raise ValueError("MST_1051_MATCHED_STRATEGY_SCOPE")
+    if a.risk_limit/a.initial_cash != b.risk_limit/b.initial_cash:
+        raise ValueError("MST_1051_MATCHED_RISK_FRACTION")
+    return _window1051(primary)
+
+
+def windows1051(study: Study1050) -> tuple[Window1051, ...]:
+    if type(study) is not Study1050:
+        raise ValueError("MST_1051_EXACT_STUDY")
+    study.__post_init__()
+    return tuple(_scope1051(a,b) for a,b in zip(study.primary.cycles,study.reference.cycles))
