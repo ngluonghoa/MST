@@ -94,3 +94,21 @@ def visible_listings832(universe: Universe831, as_of: datetime) -> tuple[Listing
             if old is None or (e.effective_at,e.known_at)>(old.effective_at,old.known_at):
                 latest[e.instrument] = e
     return tuple(latest[k] for k in sorted(latest))
+
+@dataclass(frozen=True)
+class Membership833:
+    instrument: Instrument829
+    listing: ListingEvent830 | None
+
+    @property
+    def listing_eligible(self) -> bool:
+        return self.listing is not None and self.listing.state is Listing830.LISTED
+
+
+def membership833(universe: Universe831, as_of: datetime) -> tuple[Membership833,...]:
+    visible = visible_listings832(universe,as_of)
+    lookup = {e.instrument:e for e in visible}
+    listed_symbols = [(e.instrument.venue,e.symbol) for e in visible if e.state is Listing830.LISTED]
+    if len(set(listed_symbols))!=len(listed_symbols):
+        raise ValueError("MST_833_AMBIGUOUS_LIVE_SYMBOL")
+    return tuple(Membership833(i,lookup.get(i)) for i in sorted(universe.instruments))
