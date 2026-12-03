@@ -117,3 +117,15 @@ def _risk974(plan: MultiBudget969, row: MultiState972) -> Fraction:
 
 def risk_path974(plan: MultiBudget969) -> tuple[Fraction, ...]:
     return tuple(_risk974(plan, row) for row in states972(plan))
+
+def _active975(plan: MultiBudget969, row: MultiState972) -> tuple[tuple[str, str], ...]:
+    keys = {(r.order.instrument_id, r.order.venue)
+            for r, b in zip(_risks973(plan), row.balances)
+            if b.reserved_shares or b.acquired_shares}
+    if len(keys) > plan.config.max_instruments:
+        raise ValueError("MST_975_SHARED_INSTRUMENT_LIMIT")
+    return tuple(sorted(keys))
+
+
+def active_path975(plan: MultiBudget969) -> tuple[tuple[tuple[str, str], ...], ...]:
+    return tuple(_active975(plan, row) for row in states972(plan))
