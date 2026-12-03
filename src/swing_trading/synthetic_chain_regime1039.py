@@ -40,3 +40,18 @@ def evidence1040(study: ChainRegime1039) -> tuple[Observation1020, ...]:
                 raise ValueError("MST_1040_IMMUTABLE_EVIDENCE")
             observed[row.evidence_id] = row
     return tuple(observed[k] for k in sorted(observed))
+
+
+@dataclass(frozen=True)
+class CycleTagged1041:
+    cycle_index: int
+    tagged: TaggedLot1023
+
+
+def tagged1041(study: ChainRegime1039) -> tuple[CycleTagged1041, ...]:
+    evidence1040(study)
+    rows = tuple(CycleTagged1041(i, lot) for i, cycle in enumerate(study.studies)
+                 for lot in tagged1023(cycle))
+    if len({r.tagged.lot.key for r in rows}) != len(rows):
+        raise ValueError("MST_1041_UNIQUE_CHAIN_LOTS")
+    return rows
