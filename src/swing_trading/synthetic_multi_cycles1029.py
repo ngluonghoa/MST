@@ -53,3 +53,34 @@ def next_config1030(previous: Closed1029, at: datetime, *, risk_limit: Fraction,
                      risk_limit=risk_limit,max_instruments=max_instruments)
     funding1030(previous,config)
     return config
+
+@dataclass(frozen=True)
+class Identity1031:
+    orders: frozenset[str]
+    alerts: frozenset[str]
+    observations: frozenset[str]
+
+
+def identity1031(cycle: Closed1029) -> Identity1031:
+    if type(cycle) is not Closed1029:
+        raise ValueError("MST_1031_EXACT_CYCLE")
+    cycle.__post_init__()
+    studies = tuple(s for b in cycle.plan.books for s in
+                    (b.replay.plan.buys.budget.replay.study,b.replay.plan.sells))
+    return Identity1031(frozenset(c.order.order_id for s in studies for c in s.orders.contenders),
+        frozenset(c.order.alert_id for s in studies for c in s.orders.contenders),
+        frozenset(q.observation_id for s in studies for p in s.orders.calendar.pools
+                  for q in p.evidence.observations))
+
+
+def disjoint1031(cycles: tuple[Closed1029,...]) -> None:
+    orders: set[str] = set()
+    alerts: set[str] = set()
+    quotes: set[str] = set()
+    for cycle in cycles:
+        ids = identity1031(cycle)
+        if orders&ids.orders or alerts&ids.alerts or quotes&ids.observations:
+            raise ValueError("MST_1031_GLOBAL_ID_REUSE")
+        orders.update(ids.orders)
+        alerts.update(ids.alerts)
+        quotes.update(ids.observations)
