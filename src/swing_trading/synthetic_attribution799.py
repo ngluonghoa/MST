@@ -196,3 +196,9 @@ def concentration_peaks805(evidence: RoundTripMarks781) -> tuple[Concentration80
             if old is None or weight>old.weight:
                 peaks[key] = Concentration805(instrument,venue,row.ordinal,weight)
     return tuple(peaks[k] for k in sorted(peaks))
+
+def concentration_breaches806(evidence: RoundTripMarks781, limit: Fraction) -> tuple[Concentration805,...]:
+    if type(limit) is not Fraction or not 0<limit<=1:
+        raise ValueError("MST_806_EXPLICIT_EXACT_CONCENTRATION_LIMIT")
+    return tuple(Concentration805(i,v,row.ordinal,w) for row in allocations801(evidence)
+                 for i,v,w in row.instruments if w>limit)
