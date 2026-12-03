@@ -142,3 +142,8 @@ def equity985(plan: MultiCash979, at: datetime) -> MultiEquity985:
     if equity != plan.buys.plan.config.initial_cash + pnl:
         raise ValueError("MST_985_SHARED_COST_EQUITY")
     return MultiEquity985(at,cash.cash,cash.receivable,sum(r.remaining_shares for r in rows),basis,pnl,equity)
+
+def cost_curve986(plan: MultiCash979) -> tuple[MultiEquity985, ...]:
+    events = events981(plan)
+    times = {plan.buys.plan.cutoff,plan.cutoff,*(r.event.at for r in events)}
+    return tuple(equity985(plan,t) for t in sorted(times))
