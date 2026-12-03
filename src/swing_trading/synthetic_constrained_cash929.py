@@ -19,3 +19,26 @@ def sales929(replay: Replay925) -> tuple[Sale914,...]:
     if len(keys)!=len(set(keys)):
         raise ValueError("MST_929_DUPLICATE_SALE")
     return rows
+
+
+@dataclass(frozen=True)
+class CashEvidence930:
+    replay: Replay925
+    receipts: tuple[Receipt917,...]
+    cutoff: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        sales = {(s.fill.order_id,s.fill.observation_id):s for s in sales929(self.replay)}
+        if self.cutoff<self.replay.plan.sells.orders.calendar.cutoff:
+            raise ValueError("MST_930_FINAL_SALE_CUTOFF")
+        if type(self.receipts) is not tuple or len(self.receipts)>len(sales):
+            raise ValueError("MST_930_BOUNDED_RECEIPTS")
+        keys = []
+        for r in self.receipts:
+            if type(r) is not Receipt917 or r.key not in sales:
+                raise ValueError("MST_930_FOREIGN_RECEIPT")
+            _receipt917(r,sales[r.key],self.cutoff)
+            keys.append(r.key)
+        if keys!=sorted(set(keys)):
+            raise ValueError("MST_930_CANONICAL_RECEIPTS")
