@@ -50,3 +50,19 @@ def views1100(inputs: ReviewInput1099) -> Views1100:
     s,p = inputs.study,inputs.policy
     return Views1100(report1058(s,p),report1068(s,inputs.marks),report1078(s,p),
                      report1088(s),report1098(inputs.regimes,p))
+
+
+from fractions import Fraction
+
+
+def returns1101(views: Views1100) -> Fraction:
+    a,b = views.settled,views.marked
+    if tuple(c.returns for c in b.cycles) != a.rows or a.comparison != b.comparison:
+        raise ValueError("MST_1101_EXACT_CYCLE_RETURN")
+    if not b.path:
+        raise ValueError("MST_1101_NONEMPTY_MARKED_PATH")
+    end = b.path[-1]
+    if (end.primary_return,end.reference_return,end.active_return) != (
+            a.comparison.primary_compound,a.comparison.reference_compound,a.comparison.compound_delta):
+        raise ValueError("MST_1101_EXACT_TERMINAL_RETURN")
+    return end.active_return
