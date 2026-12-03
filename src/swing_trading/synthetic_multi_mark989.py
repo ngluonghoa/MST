@@ -38,3 +38,19 @@ def value992(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
     mapping = _exact_marks951(rows,at,marks,max_age_seconds)
     units = Fraction(plan.buys.plan.config.unit_multiplier)
     return sum((h.shares*units*mapping[(h.instrument_id,h.venue)].price for h in rows),Fraction(0))
+
+from .synthetic_multi_cash979 import equity985
+from .synthetic_constrained_mark949 import Equity953
+
+
+def snapshot993(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
+                max_age_seconds: int) -> Equity953:
+    cost = equity985(plan,at)
+    rows = inventory990(plan,at)
+    if (sum(h.shares for h in rows),sum(h.cost for h in rows)) != (cost.shares,cost.basis):
+        raise ValueError("MST_993_EXACT_RESIDUAL_RECONCILIATION")
+    value = value992(plan,at,marks,max_age_seconds)
+    result = Equity953(at,cost.cash,cost.receivable,cost.basis,value,cost.realized_pnl)
+    if result.equity != plan.buys.plan.config.initial_cash + result.realized_pnl + result.unrealized_pnl:
+        raise ValueError("MST_993_SHARED_MARKED_EQUITY")
+    return result
