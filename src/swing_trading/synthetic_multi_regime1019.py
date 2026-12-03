@@ -208,3 +208,30 @@ def _metrics1027(c: Cohort1024, *, assume_iid: bool) -> CohortMetrics1027:
 
 def metrics1027(study: Study1021, *, assume_iid: bool) -> tuple[CohortMetrics1027,...]:
     return tuple(_metrics1027(c,assume_iid=assume_iid) for c in cohorts1024(study))
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+from .synthetic_multi_metrics1009 import realized1010, distribution1012, holding1014
+
+
+@dataclass(frozen=True)
+class Report1028:
+    digest: str
+    cohorts: tuple[CohortMetrics1027,...]
+    scope: str = "SYNTHETIC_FROZEN_ENTRY_REGIME_ONLY"
+    decision: str = "NO_TRADE"
+    market_regime_verified: bool = False
+    historical_performance_verified: bool = False
+
+
+def report1028(study: Study1021, *, assume_iid: bool) -> Report1028:
+    rows = metrics1027(study,assume_iid=assume_iid)
+    realized = realized1010(study.plan)
+    distribution = distribution1012(study.plan)
+    holding = holding1014(study.plan)
+    actual = (sum(r.outcomes.realized_pnl for r in rows),
+              sum(r.coverage.closed_lots for r in rows),sum(r.coverage.realized_shares for r in rows),
+              sum(r.coverage.remaining_shares for r in rows))
+    if actual != (realized.net_pnl,distribution.count,holding.realized_shares,holding.remaining_shares):
+        raise ValueError("MST_1028_EXACT_GLOBAL_CONSERVATION")
+    return Report1028(_digest849({"study":asdict(study),"assume_iid":assume_iid}),rows)
