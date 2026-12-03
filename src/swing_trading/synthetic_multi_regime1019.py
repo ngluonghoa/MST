@@ -48,3 +48,37 @@ class Observation1020:
             raise ValueError("MST_1020_CAUSAL_VALIDITY")
         if type(self.regime) is not Regime1019 or self.regime is Regime1019.UNKNOWN:
             raise ValueError("MST_1020_EXPLICIT_CLASSIFICATION")
+
+from .synthetic_multi_cash979 import MultiCash979, validate980
+
+
+@dataclass(frozen=True)
+class Study1021:
+    plan: MultiCash979
+    protocol: Protocol1019
+    observations: tuple[Observation1020,...]
+
+    def __post_init__(self) -> None:
+        validate980(self.plan)
+        if type(self.protocol) is not Protocol1019:
+            raise ValueError("MST_1021_EXACT_PROTOCOL")
+        self.protocol.__post_init__()
+        if self.protocol.frozen_utc > self.plan.buys.plan.config.frozen_utc:
+            raise ValueError("MST_1021_PRE_STUDY_FREEZE")
+        if type(self.observations) is not tuple or len(self.observations)>4096:
+            raise ValueError("MST_1021_BOUNDED_INVENTORY")
+        for row in self.observations:
+            self._observation(row)
+        if len({r.evidence_id for r in self.observations}) != len(self.observations):
+            raise ValueError("MST_1021_UNIQUE_EVIDENCE")
+        if any(a.end>b.start for a,b in zip(self.observations,self.observations[1:])):
+            raise ValueError("MST_1021_CANONICAL_NONOVERLAP")
+
+    def _observation(self,row: Observation1020) -> None:
+        if type(row) is not Observation1020:
+            raise ValueError("MST_1021_EXACT_OBSERVATION")
+        row.__post_init__()
+        if row.protocol_revision != self.protocol.revision or row.known_utc < self.protocol.frozen_utc:
+            raise ValueError("MST_1021_PROTOCOL_BINDING")
+        if row.start > self.plan.buys.plan.cutoff or row.end <= self.plan.buys.plan.config.frozen_utc:
+            raise ValueError("MST_1021_ORPHAN_INTERVAL")
