@@ -58,3 +58,10 @@ from .synthetic_constrained_metrics939 import _distribution941
 
 def distribution1012(plan: MultiCash979) -> OutcomeDistribution702:
     return _distribution941(closed1011(plan))
+
+from .synthetic_portfolio_metrics699 import OutcomeQuality703
+from .synthetic_constrained_metrics939 import _quality942
+
+
+def quality1013(plan: MultiCash979) -> OutcomeQuality703:
+    return _quality942(closed1011(plan))
