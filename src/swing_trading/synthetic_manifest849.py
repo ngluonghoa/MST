@@ -181,3 +181,21 @@ def _scope854(m: Manifest854) -> None:
         raise ValueError("MST_854_SPLIT_WITHIN_STUDY")
     if m.run.created_at>p.split.development.start:
         raise ValueError("MST_854_PLAN_BEFORE_DEVELOPMENT")
+
+@dataclass(frozen=True)
+class Input855:
+    manifest: Manifest854
+    dataset_bytes: bytes
+
+    def __post_init__(self) -> None:
+        if type(self.manifest) is not Manifest854:
+            raise ValueError("MST_855_EXACT_MANIFEST")
+        self.manifest.__post_init__()
+        if type(self.dataset_bytes) is not bytes or not 1<=len(self.dataset_bytes)<=16777216:
+            raise ValueError("MST_855_BOUNDED_IMMUTABLE_DATASET")
+        if sha256(self.dataset_bytes).hexdigest()!=self.manifest.dataset.dataset_digest:
+            raise ValueError("MST_855_DATASET_HASH_MISMATCH")
+
+    @property
+    def digest(self) -> str:
+        return _digest849((self.manifest.digest,self.manifest.dataset.dataset_digest))
