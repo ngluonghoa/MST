@@ -16,3 +16,19 @@ def cutoffs999(trace: MultiTrace976) -> tuple[datetime, ...]:
     times.update(p.cutoff for b in plan.books for p in b.replay.study.orders.calendar.pools
                  if start <= p.cutoff <= end)
     return tuple(sorted(times))
+
+from .replay import require_utc
+from .synthetic_multi_budget969 import _cash973, _risk974, _active975
+from .synthetic_constrained_roundtrip959 import BuyBalance960
+
+
+def balance1000(trace: MultiTrace976, at: datetime) -> BuyBalance960:
+    require_utc(at)
+    times = cutoffs999(trace)
+    if not times[0] <= at <= times[-1]:
+        raise ValueError("MST_1000_EXACT_ACQUISITION_WINDOW")
+    row = next(s for s in reversed(trace.states) if s.at <= at)
+    cash, reserved = _cash973(trace.plan,row)
+    return BuyBalance960(at,cash,reserved,cash-reserved,_risk974(trace.plan,row),
+                         sum(b.acquired_shares for b in row.balances),
+                         sum((b.spent for b in row.balances),Fraction(0)))
