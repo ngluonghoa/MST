@@ -149,3 +149,16 @@ def turnover1035(chain: Chain1032) -> ChainTurnover755:
     buy = sum((r.gross_buy_notional for r in rows),Fraction(0))
     sell = sum((r.gross_sell_notional for r in rows),Fraction(0))
     return ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash)
+
+from .synthetic_constrained_metrics939 import OrderMetrics946, _rates945, _sell_quantities945
+
+
+def rates1036(chain: Chain1032) -> OrderMetrics946:
+    if type(chain) is not Chain1032:
+        raise ValueError("MST_1036_EXACT_CHAIN")
+    chain.__post_init__()
+    books = tuple(b for c in chain.cycles for b in c.plan.books)
+    buys = tuple((r.state.filled,r.state.remaining) for b in books
+                 for r in lifecycle896(b.replay.plan.buys.budget.replay))
+    sells = tuple(q for b in books for q in _sell_quantities945(b.replay))
+    return OrderMetrics946(_rates945(buys),_rates945(sells),_rates945(buys+sells))
