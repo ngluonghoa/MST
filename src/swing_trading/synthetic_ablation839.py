@@ -63,3 +63,39 @@ class Workload840:
             raise ValueError("MST_840_UNIQUE_CASE_ID")
         if any(c.label_known_at>self.report_at for c in self.cases):
             raise ValueError("MST_840_LABEL_NOT_YET_OBSERVED")
+
+@dataclass(frozen=True)
+class Scan841:
+    frame_minutes: int
+    at: datetime
+    armed_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        require_utc(self.at)
+        if type(self.frame_minutes) is not int or self.frame_minutes not in (5,15,30):
+            raise ValueError("MST_841_EXACT_FRAME")
+        if self.armed_at is not None:
+            require_utc(self.armed_at)
+        if self.frame_minutes==5:
+            if self.armed_at is None or self.armed_at>=self.at:
+                raise ValueError("MST_841_M5_REQUIRES_PRIOR_ARM")
+        elif self.armed_at is not None:
+            raise ValueError("MST_841_ARM_ONLY_FOR_M5")
+
+
+def scans841(mode: Mode840, scans: tuple[Scan841,...], case: Opportunity839) -> None:
+    if type(mode) is not Mode840 or type(scans) is not tuple or len(scans)>4096:
+        raise ValueError("MST_841_BOUNDED_MODE_SCANS")
+    allowed = {Mode840.A_M30:{30},Mode840.B_M15:{15},Mode840.C_M15_ARMED_M5:{15,5}}[mode]
+    previous: datetime | None = None
+    for s in scans:
+        if type(s) is not Scan841:
+            raise ValueError("MST_841_EXACT_SCAN")
+        s.__post_init__()
+        if s.frame_minutes not in allowed or not case.decision_at<=s.at<case.label_end:
+            raise ValueError("MST_841_MODE_AND_WINDOW")
+        if previous is not None and s.at<=previous:
+            raise ValueError("MST_841_ORDERED_SCAN_TIMES")
+        if s.armed_at is not None and s.armed_at<case.decision_at:
+            raise ValueError("MST_841_ARM_OUTSIDE_SCOPE")
+        previous = s.at
