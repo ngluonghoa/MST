@@ -179,7 +179,7 @@ these require separate consumer, migration and rollback evidence.
 | reference_pinned_fd | evidence_and_rights | 163 | 23 | 78 | 1 | IMPROVE | HIGH_BRANCH_SCORE, SILENT_EXCEPT |
 | reference_storage_preflight | evidence_and_rights | 143 | 22 | 82 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | relative_strength421 | domain_and_reference | 155 | 11 | 14 | 3 | KEEP | none |
-| replay | domain_and_reference | 26 | 3 | 5 | 113 | KEEP | HIGH_FAN_IN |
+| replay | domain_and_reference | 26 | 3 | 5 | 114 | KEEP | HIGH_FAN_IN |
 | replay_batch | domain_and_reference | 139 | 13 | 47 | 1 | KEEP | none |
 | rvol_tod_contract | domain_and_reference | 357 | 21 | 75 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | s1_choch442 | domain_and_reference | 119 | 11 | 23 | 7 | KEEP | none |
@@ -223,6 +223,7 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
+| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 0 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
 | synthetic_concurrent_cycle789 | domain_and_reference | 256 | 8 | 16 | 0 | KEEP | none |
@@ -233,13 +234,13 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_constrained_roundtrip959 | domain_and_reference | 227 | 9 | 17 | 1 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 2 | KEEP | none |
 | synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 17 | KEEP | HIGH_FAN_IN |
-| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 3 | KEEP | none |
+| synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 4 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 18 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 19 | KEEP | HIGH_FAN_IN |
 | synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 3 | KEEP | none |
 | synthetic_multi_cash979 | domain_and_reference | 184 | 8 | 20 | 5 | KEEP | none |
-| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 1 | KEEP | none |
+| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 2 | KEEP | none |
 | synthetic_multi_mark989 | domain_and_reference | 136 | 9 | 13 | 1 | KEEP | none |
 | synthetic_multi_metrics1009 | domain_and_reference | 140 | 3 | 14 | 2 | KEEP | none |
 | synthetic_multi_regime1019 | domain_and_reference | 237 | 8 | 15 | 1 | KEEP | none |
@@ -256,7 +257,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_shared879 | domain_and_reference | 343 | 10 | 17 | 2 | KEEP | none |
 | synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 7 | KEEP | none |
 | synthetic_shared_sale909 | domain_and_reference | 344 | 13 | 19 | 8 | KEEP | none |
-| synthetic_shared_sessions889 | domain_and_reference | 275 | 8 | 18 | 6 | KEEP | none |
+| synthetic_shared_sessions889 | domain_and_reference | 275 | 8 | 18 | 7 | KEEP | none |
 | synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 2 | KEEP | none |
 | synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 3 | KEEP | none |
 | synthetic_universe829 | domain_and_reference | 310 | 11 | 16 | 2 | KEEP | none |
