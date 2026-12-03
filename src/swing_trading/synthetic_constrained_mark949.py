@@ -77,3 +77,38 @@ def values952(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...
         mark = mapping[(h.instrument_id, h.venue)]
         rows.append(Valuation952(h, mark, h.shares * units * mark.price))
     return tuple(rows)
+
+from .synthetic_constrained_cash929 import equity935
+
+
+@dataclass(frozen=True)
+class Equity953:
+    at: datetime
+    cash: Fraction
+    receivable: Fraction
+    residual_cost: Fraction
+    marked_value: Fraction
+    realized_pnl: Fraction
+
+    @property
+    def equity(self) -> Fraction:
+        return self.cash + self.receivable + self.marked_value
+
+    @property
+    def unrealized_pnl(self) -> Fraction:
+        return self.marked_value - self.residual_cost
+
+
+def snapshot953(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...],
+                max_age_seconds: int) -> Equity953:
+    rows = values952(evidence, at, marks, max_age_seconds)
+    cost = equity935(evidence, at)
+    if (sum(r.holding.shares for r in rows) != cost.remaining_shares
+            or sum((r.holding.cost for r in rows), Fraction(0)) != cost.residual_cost):
+        raise ValueError("MST_953_EXACT_RESIDUAL_RECONCILIATION")
+    result = Equity953(at, cost.cash, cost.receivable, cost.residual_cost,
+                       sum((r.value for r in rows), Fraction(0)), cost.realized_pnl)
+    initial = evidence.replay.plan.buys.budget.config.initial_cash
+    if result.equity != initial + result.realized_pnl + result.unrealized_pnl:
+        raise ValueError("MST_953_EXACT_MARKED_EQUITY")
+    return result
