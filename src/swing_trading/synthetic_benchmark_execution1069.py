@@ -78,3 +78,27 @@ def outcomes1071(pairs: tuple[Pair1070,...]) -> Outcomes1071:
     a = tuple(l for p in pairs for l in p.primary.lots)
     b = tuple(l for p in pairs for l in p.reference.lots)
     return Outcomes1071(_distribution941(a),_distribution941(b))
+
+
+from .synthetic_constrained_metrics939 import _quality942
+from .synthetic_portfolio_metrics699 import OutcomeQuality703
+
+
+def _delta1072(a: Fraction | None, b: Fraction | None) -> Fraction | None:
+    return None if a is None or b is None else a-b
+
+
+@dataclass(frozen=True)
+class Quality1072:
+    primary: OutcomeQuality703
+    reference: OutcomeQuality703
+    expectancy_delta: Fraction | None
+    profit_factor_delta: Fraction | None
+
+
+def quality1072(pairs: tuple[Pair1070,...]) -> Quality1072:
+    _ordered1071(pairs)
+    a = _quality942(tuple(l for p in pairs for l in p.primary.lots))
+    b = _quality942(tuple(l for p in pairs for l in p.reference.lots))
+    return Quality1072(a,b,_delta1072(a.expectancy_net_r,b.expectancy_net_r),
+                       _delta1072(a.profit_factor,b.profit_factor))
