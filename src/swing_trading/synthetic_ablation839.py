@@ -169,3 +169,39 @@ def _matrix843(a: Ablation843) -> None:
         if key in seen:
             raise ValueError("MST_843_UNIQUE_MATRIX_CELL")
         seen.add(key)
+
+@dataclass(frozen=True)
+class Quality844:
+    mode: Mode840
+    requested: int
+    comparable: int
+    true_alerts: int
+    false_alerts: int
+    missed: int
+    true_negatives: int
+    precision: Fraction | None
+    recall: Fraction | None
+
+
+def _common844(a: Ablation843) -> set[str]:
+    return {c.case_id for c in a.workload.cases}-{t.case_id for t in a.trials
+                if t.state is Observation842.INCOMPLETE}
+
+
+def _quality844(a: Ablation843, mode: Mode840, ids: set[str]) -> Quality844:
+    targets = {c.case_id:c.target for c in a.workload.cases}
+    rows = tuple(t for t in a.trials if t.mode is mode and t.case_id in ids)
+    tp = sum(targets[t.case_id] and t.first_alert is not None for t in rows)
+    fp = sum(not targets[t.case_id] and t.first_alert is not None for t in rows)
+    fn = sum(targets[t.case_id] and t.first_alert is None for t in rows)
+    tn = len(rows)-tp-fp-fn
+    return Quality844(mode,len(a.workload.cases),len(rows),tp,fp,fn,tn,
+                      Fraction(tp,tp+fp) if tp+fp else None,Fraction(tp,tp+fn) if tp+fn else None)
+
+
+def quality844(a: Ablation843) -> tuple[Quality844,...]:
+    if type(a) is not Ablation843:
+        raise ValueError("MST_844_EXACT_ABLATION")
+    a.__post_init__()
+    ids = _common844(a)
+    return tuple(_quality844(a,m,ids) for m in Mode840)
