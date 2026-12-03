@@ -276,3 +276,40 @@ def reconcile886(replay: Replay885) -> tuple[OrderReconciliation886,...]:
         state = reconcile_order666(o,fills,e.queue.pool.cutoff,terminal=e.terminal_for(o.order_id))
         result.append(OrderReconciliation886(o.order_id,state,len(fills)))
     return tuple(result)
+
+from fractions import Fraction
+from .synthetic_execution659 import fill_cash667
+
+
+@dataclass(frozen=True)
+class Capacity887:
+    supplied: int
+    used: int
+    unused: int
+    requested: int
+    filled: int
+    outstanding: int
+    gross: Fraction
+    commission: Fraction
+    tax: Fraction
+    slippage: Fraction
+    cash_delta: Fraction
+
+
+def capacity887(replay: Replay885) -> Capacity887:
+    orders = reconcile886(replay)
+    p = replay.inventory.queue.pool
+    supplied = sum(a.capacity for a in replay.allocations)
+    unused = sum(a.unallocated for a in replay.allocations)
+    fills = tuple(f for a in replay.allocations for f in a.fills)
+    used = sum(f.shares for f in fills)
+    filled = sum(r.state.filled for r in orders)
+    outstanding = sum(r.state.remaining for r in orders)
+    requested = sum(c.order.shares for c in replay.inventory.queue.contenders)
+    if supplied != used+unused or used != filled or requested != filled+outstanding:
+        raise ValueError("MST_887_CONSERVATION")
+    cash = tuple(fill_cash667(f,p.evidence.terms,p.cutoff) for f in fills)
+    return Capacity887(supplied,used,unused,requested,filled,outstanding,
+                       sum((c.gross for c in cash),Fraction(0)),sum((c.commission for c in cash),Fraction(0)),
+                       sum((c.tax for c in cash),Fraction(0)),sum((c.slippage for c in cash),Fraction(0)),
+                       sum((c.cash_delta for c in cash),Fraction(0)))
