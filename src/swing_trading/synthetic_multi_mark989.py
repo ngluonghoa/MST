@@ -88,3 +88,10 @@ def revisions995(plan: MultiCash979, samples: tuple[Sample954,...],
                  max_age_seconds: int) -> tuple[Mark695,...]:
     curve994(plan,samples,max_age_seconds)
     return _revision_inventory955(samples)
+
+from .synthetic_constrained_mark949 import Drawdown956, _drawdown956
+
+
+def drawdown996(plan: MultiCash979, samples: tuple[Sample954,...],
+                 max_age_seconds: int) -> Drawdown956:
+    return _drawdown956(curve994(plan,samples,max_age_seconds))
