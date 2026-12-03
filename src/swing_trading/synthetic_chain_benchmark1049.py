@@ -111,8 +111,10 @@ class Return1053:
         if type(self.cycle_index) is not int or self.cycle_index < 0:
             raise ValueError("MST_1053_EXACT_CYCLE_INDEX")
         cash = (self.primary_open, self.primary_close, self.reference_open, self.reference_close)
-        if any(type(x) is not Fraction or x <= 0 for x in cash):
-            raise ValueError("MST_1053_POSITIVE_EXACT_CAPITAL")
+        if any(type(x) is not Fraction for x in cash):
+            raise ValueError("MST_1053_EXACT_CAPITAL")
+        if min(self.primary_open,self.reference_open) <= 0 or min(self.primary_close,self.reference_close) < 0:
+            raise ValueError("MST_1053_POSITIVE_OPEN_NONNEGATIVE_CLOSE")
 
     @property
     def primary_return(self) -> Fraction:
@@ -148,3 +150,26 @@ def returns1054(study: Study1050) -> tuple[Return1053, ...]:
         for i,(a,b) in enumerate(zip(study.primary.cycles,study.reference.cycles)))
     _continuity1054(rows)
     return rows
+
+
+@dataclass(frozen=True)
+class Comparison1055:
+    primary_compound: Fraction
+    reference_compound: Fraction
+    compound_delta: Fraction
+    mean_cycle_delta: Fraction
+    relative_terminal_wealth: Fraction | None
+
+
+def comparison1055(rows: tuple[Return1053, ...]) -> Comparison1055:
+    _continuity1054(rows)
+    primary, reference = Fraction(1), Fraction(1)
+    for row in rows:
+        primary *= 1 + row.primary_return
+        reference *= 1 + row.reference_return
+    if (primary, reference) != (rows[-1].primary_close/rows[0].primary_open,
+                                  rows[-1].reference_close/rows[0].reference_open):
+        raise ValueError("MST_1055_EXACT_COMPOUND_RECONCILIATION")
+    mean = sum((r.delta for r in rows),Fraction(0))/len(rows)
+    return Comparison1055(primary-1,reference-1,primary-reference,mean,
+                          primary/reference if reference else None)
