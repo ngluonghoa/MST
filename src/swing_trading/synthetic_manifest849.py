@@ -239,3 +239,36 @@ def inventory856(items: tuple[Artifact856,...]) -> tuple[tuple[str,str,str],...]
     if sum(len(i.content) for i in items)>16777216:
         raise ValueError("MST_856_BOUNDED_TOTAL_CONTENT")
     return tuple(sorted(rows))
+
+@dataclass(frozen=True)
+class Output857:
+    inputs: Input855
+    artifacts: tuple[Artifact856,...]
+    counts: tuple[tuple[Kind856,int],...]
+    completed_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.completed_at)
+        if type(self.inputs) is not Input855:
+            raise ValueError("MST_857_EXACT_INPUT")
+        self.inputs.__post_init__()
+        if self.completed_at<self.inputs.manifest.study.stop:
+            raise ValueError("MST_857_STUDY_NOT_COMPLETE")
+        inventory856(self.artifacts)
+        _counts857(self)
+
+    @property
+    def digest(self) -> str:
+        return _digest849((self.inputs.digest,inventory856(self.artifacts),self.counts,self.completed_at))
+
+
+def _counts857(o: Output857) -> None:
+    if type(o.counts) is not tuple or len(o.counts)!=len(Kind856):
+        raise ValueError("MST_857_EXPLICIT_ALL_KIND_COUNTS")
+    for (kind,count),expected in zip(o.counts,Kind856):
+        if kind is not expected or type(count) is not int or count<0:
+            raise ValueError("MST_857_EXACT_KIND_COUNT")
+        if count!=sum(a.kind is kind for a in o.artifacts):
+            raise ValueError("MST_857_COUNT_MISMATCH")
+    if not any(a.kind is Kind856.AUDIT for a in o.artifacts):
+        raise ValueError("MST_857_AUDIT_REQUIRED")
