@@ -242,3 +242,34 @@ class Reproduction875:
     @property
     def result(self) -> Reproduction858:
         return reproduce858(self.original, self.repeated)
+
+from .synthetic_forward859 import Inventory865, Outcome867, ForwardReport868, forward_report868
+
+
+@dataclass(frozen=True)
+class ForwardLink876:
+    registry: Registry873
+    inventory: Inventory865
+    outcomes: tuple[Outcome867, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.registry) is not Registry873 or type(self.inventory) is not Inventory865:
+            raise ValueError("MST_876_EXACT_REGISTRY_FORWARD")
+        self.registry.__post_init__()
+        self.inventory.__post_init__()
+        self._scope()
+        forward_report868(self.inventory, self.outcomes)
+
+    def _scope(self) -> None:
+        plan = self.inventory.schedule.plan
+        protocol = self.registry.plan.manifest.protocol
+        if plan.holdout.verified.matrix.family.selection.plan != protocol.split:
+            raise ValueError("MST_876_EXACT_TEMPORAL_SPLIT")
+        if plan.baseline_id not in protocol.benchmarks:
+            raise ValueError("MST_876_PREDECLARED_COMPARATOR")
+        if self.inventory.as_of > self.registry.as_of:
+            raise ValueError("MST_876_FUTURE_FORWARD_EVIDENCE")
+
+    @property
+    def result(self) -> ForwardReport868:
+        return forward_report868(self.inventory, self.outcomes)
