@@ -73,3 +73,16 @@ def _closed940(lots: tuple[Lot909, ...], rows: tuple[AllocationOutcome939, ...])
 
 def closed_lots940(replay: Replay925) -> tuple[ClosedLot940, ...]:
     return _closed940(*_inputs939(replay))
+
+
+from .synthetic_portfolio_metrics699 import OutcomeDistribution702
+
+
+def _distribution941(lots: tuple[ClosedLot940, ...]) -> OutcomeDistribution702:
+    return OutcomeDistribution702(sum(x.net_pnl > 0 for x in lots),
+                                  sum(x.net_pnl < 0 for x in lots),
+                                  sum(x.net_pnl == 0 for x in lots))
+
+
+def distribution941(replay: Replay925) -> OutcomeDistribution702:
+    return _distribution941(closed_lots940(replay))
