@@ -126,3 +126,30 @@ def initial902(budget: Budget899) -> State902:
     budget.__post_init__()
     return State902(budget.config.frozen_utc,tuple(Balance902(r.order.order_id,0,0,Fraction(0))
                                                  for r in budget.risks))
+
+def _limits903(budget: Budget899,state: State902) -> None:
+    if state.cash(budget.config)<state.reserved(budget.risks):
+        raise ValueError("MST_903_CASH_LIMIT")
+    if state.risk(budget.risks)>budget.config.risk_limit:
+        raise ValueError("MST_903_RISK_LIMIT")
+
+
+def _reserve903(balance: Balance902,risk: BuyRisk670,event: Event901) -> Balance902:
+    if event.at!=risk.order.submitted_utc or event.shares!=risk.order.shares:
+        raise ValueError("MST_903_EXACT_RESERVATION")
+    if balance.reserved_shares or balance.acquired_shares or balance.spent:
+        raise ValueError("MST_903_RESERVATION_REUSE")
+    return Balance902(balance.order_id,event.shares,0,Fraction(0))
+
+
+def reserve_prefix903(budget: Budget899) -> State902:
+    events = events901(budget)
+    state = initial902(budget)
+    for event in events:
+        if event.kind is not Kind901.RESERVE:
+            break
+        rows = tuple(_reserve903(b,r,event) if b.order_id==event.order_id else b
+                     for b,r in zip(state.balances,budget.risks))
+        state = State902(event.at,rows)
+        _limits903(budget,state)
+    return state
