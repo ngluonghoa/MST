@@ -67,3 +67,41 @@ class Pool880:
             if not self.evidence.terms.price_valid(q.price):
                 raise ValueError("MST_880_PRICE_GRID")
             prior = q.event_utc
+
+@dataclass(frozen=True)
+class Queue881:
+    pool: Pool880
+    contenders: tuple[Contender879, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.pool) is not Pool880:
+            raise ValueError("MST_881_EXACT_POOL")
+        self.pool.__post_init__()
+        if type(self.contenders) is not tuple or not 1 <= len(self.contenders) <= 256:
+            raise ValueError("MST_881_BOUNDED_QUEUE")
+        for c in self.contenders:
+            self._contender(c)
+        self._unique()
+
+    def _contender(self, c: Contender879) -> None:
+        if type(c) is not Contender879:
+            raise ValueError("MST_881_EXACT_CONTENDER")
+        c.__post_init__()
+        o,p = c.order,self.pool
+        if (o.instrument_id,o.venue,o.action,o.plan.strategy) != (
+                p.instrument,p.evidence.session.venue,p.side,p.strategy):
+            raise ValueError("MST_881_EXACT_COMPETING_SCOPE")
+        if o.submitted_utc > p.cutoff:
+            raise ValueError("MST_881_FUTURE_ORDER")
+        terms = p.evidence.terms
+        if o.shares % terms.lot or not terms.price_valid(o.limit):
+            raise ValueError("MST_881_EXACT_LOT_LIMIT")
+
+    def _unique(self) -> None:
+        keys = tuple(c.key for c in self.contenders)
+        if keys != tuple(sorted(set(keys))):
+            raise ValueError("MST_881_EXPLICIT_CANONICAL_PRIORITY")
+        if len({c.order.order_id for c in self.contenders}) != len(keys):
+            raise ValueError("MST_881_DUPLICATE_ORDER")
+        if len({c.order.alert_id for c in self.contenders}) != len(keys):
+            raise ValueError("MST_881_DUPLICATE_ALERT")
