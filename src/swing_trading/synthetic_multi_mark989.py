@@ -31,3 +31,10 @@ from .synthetic_portfolio_actions689 import Mark695
 def marks991(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
              max_age_seconds: int) -> dict[tuple[str,str],Mark695]:
     return _exact_marks951(inventory990(plan,at),at,marks,max_age_seconds)
+
+def value992(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
+             max_age_seconds: int) -> Fraction:
+    rows = inventory990(plan,at)
+    mapping = _exact_marks951(rows,at,marks,max_age_seconds)
+    units = Fraction(plan.buys.plan.config.unit_multiplier)
+    return sum((h.shares*units*mapping[(h.instrument_id,h.venue)].price for h in rows),Fraction(0))
