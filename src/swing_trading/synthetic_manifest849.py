@@ -199,3 +199,43 @@ class Input855:
     @property
     def digest(self) -> str:
         return _digest849((self.manifest.digest,self.manifest.dataset.dataset_digest))
+
+class Kind856(str, Enum):
+    EVENT = "EVENT"
+    TRADE = "TRADE"
+    SOURCE_ERROR = "SOURCE_ERROR"
+    NON_FILL = "NON_FILL"
+    AUDIT = "AUDIT"
+
+
+@dataclass(frozen=True)
+class Artifact856:
+    kind: Kind856
+    artifact_id: str
+    content: bytes
+
+    def __post_init__(self) -> None:
+        if type(self.kind) is not Kind856 or not _id849(self.artifact_id):
+            raise ValueError("MST_856_EXACT_ARTIFACT_ID")
+        if type(self.content) is not bytes or not 1<=len(self.content)<=1048576:
+            raise ValueError("MST_856_BOUNDED_IMMUTABLE_ARTIFACT")
+
+    @property
+    def digest(self) -> str:
+        return sha256(self.content).hexdigest()
+
+
+def inventory856(items: tuple[Artifact856,...]) -> tuple[tuple[str,str,str],...]:
+    if type(items) is not tuple or not 1<=len(items)<=4096:
+        raise ValueError("MST_856_BOUNDED_ARTIFACTS")
+    rows = []
+    for item in items:
+        if type(item) is not Artifact856:
+            raise ValueError("MST_856_EXACT_ARTIFACT")
+        item.__post_init__()
+        rows.append((item.kind.value,item.artifact_id,item.digest))
+    if len({(k,i) for k,i,_ in rows})!=len(rows):
+        raise ValueError("MST_856_UNIQUE_ARTIFACT_ID")
+    if sum(len(i.content) for i in items)>16777216:
+        raise ValueError("MST_856_BOUNDED_TOTAL_CONTENT")
+    return tuple(sorted(rows))
