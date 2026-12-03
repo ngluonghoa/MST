@@ -74,3 +74,18 @@ def _pool1042(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Cohort1024, .
 
 def cohorts1042(study: ChainRegime1039) -> tuple[Cohort1024, ...]:
     return _pool1042(_matrix1042(study))
+
+
+@dataclass(frozen=True)
+class Support1043:
+    coverage: Coverage1025
+    supporting_cycles: int
+
+
+def _support1043(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Support1043, ...]:
+    return tuple(Support1043(_coverage1025(c), sum(bool(row[i].lots) for row in matrix))
+                 for i, c in enumerate(_pool1042(matrix)))
+
+
+def support1043(study: ChainRegime1039) -> tuple[Support1043, ...]:
+    return _support1043(_matrix1042(study))
