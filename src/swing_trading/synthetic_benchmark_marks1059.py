@@ -207,3 +207,23 @@ def _extrema1066(rows: tuple[Relative1064,...]) -> Extrema1066:
 
 def extrema1066(paths: Paths1062) -> Extrema1066:
     return _extrema1066(relative1064(paths))
+
+
+@dataclass(frozen=True)
+class CycleRisk1067:
+    returns: Return1053
+    risk: Risk1065
+
+
+def cycles1067(paths: Paths1062) -> tuple[CycleRisk1067,...]:
+    points1063(paths)
+    result = []
+    for i,(a,b) in enumerate(zip(paths.primary.reports,paths.reference.reports)):
+        returns = Return1053(i,a.rows[0].equity,a.rows[-1].equity,
+                              b.rows[0].equity,b.rows[-1].equity)
+        risk = _risk1065(_points1063(a.rows,b.rows,i))
+        if (risk.primary,risk.reference) != (a.metrics.drawdown,b.metrics.drawdown):
+            raise ValueError("MST_1067_EXACT_CYCLE_DRAWDOWN")
+        result.append(CycleRisk1067(returns,risk))
+    comparison1055(tuple(r.returns for r in result))
+    return tuple(result)
