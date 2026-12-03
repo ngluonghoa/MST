@@ -41,3 +41,23 @@ class Budget899:
             raise ValueError("MST_899_EXACT_PORTFOLIO_SCOPE")
         if c.frozen_utc>o.plan.frozen_utc:
             raise ValueError("MST_899_CAUSAL_CONFIG")
+
+def _fills900(budget: Budget899) -> tuple[tuple[SimulatedFill665,BuyRisk670],...]:
+    by_id = {r.order.order_id:r for r in budget.risks}
+    result = []
+    for row,pool in zip(budget.replay.traces,budget.replay.study.orders.calendar.pools):
+        for a in row.allocations:
+            for f in a.fills:
+                r = by_id[f.order_id]
+                if r.terms!=pool.evidence.terms or f.price<=r.stop:
+                    raise ValueError("MST_900_FIXED_TERMS_AND_STOP")
+                result.append((f,r))
+    return tuple(result)
+
+
+def fill_cost900(budget: Budget899) -> tuple[tuple[str,str,Fraction],...]:
+    if type(budget) is not Budget899:
+        raise ValueError("MST_900_EXACT_BUDGET")
+    budget.__post_init__()
+    return tuple((f.order_id,f.observation_id,-fill_cash667(f,r.terms,f.known_utc).cash_delta*
+                  Fraction(r.unit_multiplier)) for f,r in _fills900(budget))
