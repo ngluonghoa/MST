@@ -102,3 +102,35 @@ from .synthetic_constrained_mark949 import MarkMetrics957, _metrics957
 def metrics997(plan: MultiCash979, samples: tuple[Sample954,...],
                max_age_seconds: int) -> MarkMetrics957:
     return _metrics957(curve994(plan,samples,max_age_seconds),plan.buys.plan.config.initial_cash)
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+from .synthetic_multi_cash979 import MultiCashReport988, report988
+
+
+@dataclass(frozen=True)
+class MultiMarkReport998:
+    digest: str
+    cash_report: MultiCashReport988
+    rows: tuple[Equity953,...]
+    drawdown: Drawdown956
+    metrics: MarkMetrics957
+    revisions: tuple[Mark695,...]
+    scope: str = "SYNTHETIC_MULTI_BOOK_POST_BUY_OBSERVED_MARKS_ONLY"
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+    market_drawdown_verified: bool = False
+
+
+def report998(plan: MultiCash979, samples: tuple[Sample954,...],
+              max_age_seconds: int) -> MultiMarkReport998:
+    rows = curve994(plan,samples,max_age_seconds)
+    cash = report988(plan)
+    last, cost = rows[-1],cash.final
+    if (last.cash,last.receivable,last.residual_cost,last.realized_pnl) != (
+            cost.cash,cost.receivable,cost.basis,cost.realized_pnl):
+        raise ValueError("MST_998_EXACT_FINAL_CASH")
+    digest = _digest849({"plan":asdict(plan),"samples":tuple(asdict(s) for s in samples),
+                         "max_age_seconds":max_age_seconds})
+    return MultiMarkReport998(digest,cash,rows,_drawdown956(rows),
+        _metrics957(rows,plan.buys.plan.config.initial_cash),_revision_inventory955(samples))
