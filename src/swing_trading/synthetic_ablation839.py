@@ -263,3 +263,33 @@ def resources846(a: Ablation843) -> tuple[Resource846,...]:
         raise ValueError("MST_846_EXACT_ABLATION")
     a.__post_init__()
     return tuple(_resource846(a,m) for m in Mode840)
+
+@dataclass(frozen=True)
+class Paired847:
+    baseline: Mode840
+    comparison: Mode840
+    comparable_outcomes: int
+    mean_delta: Fraction | None
+    positive: int
+    negative: int
+    unchanged: int
+
+
+def _pair847(a: Ablation843, base: Mode840, other: Mode840) -> Paired847:
+    ids = _common844(a)
+    rows = {(t.mode,t.case_id):t.net_r for t in a.trials if t.case_id in ids}
+    deltas = []
+    for key in sorted(ids):
+        left,right = rows[base,key],rows[other,key]
+        if left is not None and right is not None:
+            deltas.append(right-left)
+    return Paired847(base,other,len(deltas),sum(deltas,Fraction(0))/len(deltas) if deltas else None,
+                     sum(d>0 for d in deltas),sum(d<0 for d in deltas),sum(d==0 for d in deltas))
+
+
+def paired847(a: Ablation843) -> tuple[Paired847,...]:
+    if type(a) is not Ablation843:
+        raise ValueError("MST_847_EXACT_ABLATION")
+    a.__post_init__()
+    modes = tuple(Mode840)
+    return tuple(_pair847(a,x,y) for i,x in enumerate(modes) for y in modes[i+1:])
