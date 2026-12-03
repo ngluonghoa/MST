@@ -166,3 +166,18 @@ def traces894(study: Study892) -> tuple[SessionTrace894,...]:
         raise ValueError("MST_894_BOUNDED_WORK")
     amounts = {c.order.order_id:c.order.shares for c in study.orders.contenders}
     return tuple(_session894(study,i,amounts) for i in range(len(study.orders.calendar.pools)))
+
+@dataclass(frozen=True)
+class Replay895:
+    study: Study892
+    traces: tuple[SessionTrace894,...]
+
+    def __post_init__(self) -> None:
+        if type(self.study) is not Study892:
+            raise ValueError("MST_895_EXACT_STUDY")
+        if type(self.traces) is not tuple or self.traces!=traces894(self.study):
+            raise ValueError("MST_895_EXACT_TRACE")
+
+
+def replay895(study: Study892) -> Replay895:
+    return Replay895(study,traces894(study))
