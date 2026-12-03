@@ -124,3 +124,28 @@ def _contributions1046(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Cont
 
 def contributions1046(study: ChainRegime1039) -> tuple[Contribution1046, ...]:
     return _contributions1046(_matrix1042(study))
+
+
+@dataclass(frozen=True)
+class Sensitivity1047:
+    omitted_cycle: int
+    regime: Regime1019
+    remaining_lots: int
+    expectancy_net_r: Fraction | None
+
+
+def _sensitivity1047(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Sensitivity1047, ...]:
+    result = []
+    for i, regime in enumerate(Regime1019):
+        groups = tuple(_closed940(row[i].lots, row[i].allocations) for row in matrix)
+        totals = tuple(sum((l.net_r for l in group), Fraction(0)) for group in groups)
+        total = sum(totals, Fraction(0))
+        count = sum(len(g) for g in groups)
+        for k, (group, subtotal) in enumerate(zip(groups, totals)):
+            n = count - len(group)
+            result.append(Sensitivity1047(k, regime, n, (total-subtotal)/n if n else None))
+    return tuple(result)
+
+
+def sensitivity1047(study: ChainRegime1039) -> tuple[Sensitivity1047, ...]:
+    return _sensitivity1047(_matrix1042(study))
