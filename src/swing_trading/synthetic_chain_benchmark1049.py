@@ -194,3 +194,17 @@ def support1056(rows: tuple[Return1053, ...]) -> Support1056:
     _continuity1054(rows)
     return Support1056(sum(r.delta>0 for r in rows),sum(r.delta<0 for r in rows),
                        sum(r.delta==0 for r in rows))
+
+
+@dataclass(frozen=True)
+class Uncertainty1057:
+    sample_count: int
+    interval: tuple[Fraction, Fraction] | None
+    policy: BootstrapPolicy716
+    independence_verified: bool = False
+
+
+def uncertainty1057(rows: tuple[Return1053, ...], policy: BootstrapPolicy716) -> Uncertainty1057:
+    _continuity1054(rows)
+    interval = nominal_mean_interval716(tuple(r.delta for r in rows),policy)
+    return Uncertainty1057(len(rows),interval,policy)
