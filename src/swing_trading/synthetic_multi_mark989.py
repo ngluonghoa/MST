@@ -23,3 +23,11 @@ def inventory990(plan: MultiCash979, at: datetime) -> tuple[Holding950, ...]:
     if keys != tuple(sorted(set(keys))):
         raise ValueError("MST_990_UNIQUE_BOOK_INVENTORY")
     return rows
+
+from .synthetic_constrained_mark949 import _exact_marks951
+from .synthetic_portfolio_actions689 import Mark695
+
+
+def marks991(plan: MultiCash979, at: datetime, marks: tuple[Mark695, ...],
+             max_age_seconds: int) -> dict[tuple[str,str],Mark695]:
+    return _exact_marks951(inventory990(plan,at),at,marks,max_age_seconds)
