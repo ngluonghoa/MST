@@ -227,3 +227,32 @@ def cycles1067(paths: Paths1062) -> tuple[CycleRisk1067,...]:
         result.append(CycleRisk1067(returns,risk))
     comparison1055(tuple(r.returns for r in result))
     return tuple(result)
+
+@dataclass(frozen=True)
+class MarkedBenchmark1068:
+    digest: str
+    baseline_id: str
+    path: tuple[Relative1064,...]
+    risk: Risk1065
+    extrema: Extrema1066
+    cycles: tuple[CycleRisk1067,...]
+    comparison: Comparison1055
+    revisions: tuple[Mark695,...]
+    scope: str = "SYNTHETIC_MATCHED_OBSERVED_EQUITY_ONLY"
+    historical_performance_verified: bool = False
+    market_drawdown_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1068(study: Study1050, pair: PairedMarks1059) -> MarkedBenchmark1068:
+    paths = marked1062(study,pair)
+    rows = relative1064(paths)
+    risk = risk1065(paths)
+    cycles = cycles1067(paths)
+    comp = comparison1055(tuple(r.returns for r in cycles))
+    if (rows[-1].primary_return,rows[-1].reference_return,rows[-1].active_return) != (
+            comp.primary_compound,comp.reference_compound,comp.compound_delta):
+        raise ValueError("MST_1068_EXACT_SETTLED_RETURN_RECONCILIATION")
+    digest = _digest849({"study":asdict(study),"marks":asdict(pair)})
+    return MarkedBenchmark1068(digest,study.benchmark.baseline_id,rows,risk,_extrema1066(rows),
+                               cycles,comp,paths.revisions)
