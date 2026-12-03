@@ -32,3 +32,20 @@ def balance1000(trace: MultiTrace976, at: datetime) -> BuyBalance960:
     return BuyBalance960(at,cash,reserved,cash-reserved,_risk974(trace.plan,row),
                          sum(b.acquired_shares for b in row.balances),
                          sum((b.spent for b in row.balances),Fraction(0)))
+
+from .synthetic_shared_budget899 import BudgetTrace906, states906
+from .synthetic_constrained_roundtrip959 import buy_holdings961
+from .synthetic_constrained_mark949 import Holding950
+
+
+def holdings1001(trace: MultiTrace976, at: datetime) -> tuple[Holding950,...]:
+    balance = balance1000(trace,at)
+    rows = tuple(h for b in trace.plan.books
+                 for h in buy_holdings961(BudgetTrace906(b,states906(b)),at))
+    keys = tuple((h.instrument_id,h.venue) for h in rows)
+    if keys != tuple(sorted(set(keys))):
+        raise ValueError("MST_1001_UNIQUE_HOLDINGS")
+    if (sum(h.shares for h in rows),sum((h.cost for h in rows),Fraction(0))) != (
+            balance.acquired,balance.acquisition_cost):
+        raise ValueError("MST_1001_EXACT_ACQUISITION_RECONCILIATION")
+    return rows
