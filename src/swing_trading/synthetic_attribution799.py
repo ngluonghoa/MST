@@ -117,3 +117,39 @@ def _equity_delta802(before: EquityRow783, after: EquityRow783) -> EquityDelta80
 def equity_deltas802(evidence: RoundTripMarks781) -> tuple[EquityDelta802, ...]:
     rows = equity_rows783(evidence)
     return tuple(_equity_delta802(a,b) for a,b in zip(rows,rows[1:]))
+
+@dataclass(frozen=True)
+class InstrumentMovement803:
+    instrument_id: str
+    venue: str
+    quantity_change_at_mark: Fraction
+    repricing_change: Fraction
+    value_change: Fraction
+
+
+def _movement803(key: tuple[str,str], before: InstrumentMark800 | None,
+                 after: InstrumentMark800 | None) -> InstrumentMovement803:
+    if before is None:
+        if after is None:
+            raise ValueError("MST_803_MISSING_INSTRUMENT")
+        return InstrumentMovement803(*key,after.value,Fraction(0),after.value)
+    if after is None:
+        return InstrumentMovement803(*key,-before.value,Fraction(0),-before.value)
+    quantity = (after.units-before.units)*before.price
+    repricing = after.units*(after.price-before.price)
+    change = after.value-before.value
+    if quantity+repricing!=change:
+        raise ValueError("MST_803_EXACT_MARK_DECOMPOSITION")
+    return InstrumentMovement803(*key,quantity,repricing,change)
+
+
+def _movements803(before: tuple[InstrumentMark800,...],
+                  after: tuple[InstrumentMark800,...]) -> tuple[InstrumentMovement803,...]:
+    old = {(r.instrument_id,r.venue):r for r in before}
+    new = {(r.instrument_id,r.venue):r for r in after}
+    return tuple(_movement803(k,old.get(k),new.get(k)) for k in sorted(old.keys() | new.keys()))
+
+
+def instrument_movements803(evidence: RoundTripMarks781) -> tuple[tuple[InstrumentMovement803,...], ...]:
+    marks = instrument_marks800(evidence)
+    return tuple(_movements803(a,b) for a,b in zip(marks,marks[1:]))
