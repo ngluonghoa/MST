@@ -175,3 +175,31 @@ class VerifiedSelection824:
     def selected(self) -> Candidate819:
         f = self.matrix.family
         return next(c for c in f.candidates if c.candidate_id==f.selection.selected_id)
+
+from .synthetic_experiment709 import BootstrapPolicy716, nominal_mean_interval716
+
+
+@dataclass(frozen=True)
+class PairedDelta825:
+    comparator: str
+    count: int
+    mean_delta: Fraction
+    nominal_interval: tuple[Fraction,Fraction] | None
+    assumption_verified: bool = False
+
+
+def paired_deltas825(verified: VerifiedSelection824, policy: BootstrapPolicy716) -> tuple[PairedDelta825,...]:
+    if type(verified) is not VerifiedSelection824 or type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_825_EXACT_COMPARISON_POLICY")
+    verified.__post_init__()
+    policy.__post_init__()
+    rows = {(s.candidate_digest,s.sample_id):s.net_r for s in verified.matrix.scores}
+    winner = verified.selected.digest
+    ids = verified.matrix.family.selection.scoring_ids
+    result = []
+    for c in verified.matrix.family.candidates:
+        if c.digest!=winner:
+            delta = tuple(rows[winner,i]-rows[c.digest,i] for i in ids)
+            result.append(PairedDelta825(c.candidate_id,len(delta),sum(delta,Fraction(0))/len(delta),
+                                        nominal_mean_interval716(delta,policy)))
+    return tuple(result)
