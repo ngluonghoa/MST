@@ -86,3 +86,17 @@ def _distribution941(lots: tuple[ClosedLot940, ...]) -> OutcomeDistribution702:
 
 def distribution941(replay: Replay925) -> OutcomeDistribution702:
     return _distribution941(closed_lots940(replay))
+
+
+from .synthetic_portfolio_metrics699 import OutcomeQuality703
+
+
+def _quality942(lots: tuple[ClosedLot940, ...]) -> OutcomeQuality703:
+    gains = sum((x.net_pnl for x in lots if x.net_pnl > 0), Fraction(0))
+    losses = sum((-x.net_pnl for x in lots if x.net_pnl < 0), Fraction(0))
+    mean = sum((x.net_r for x in lots), Fraction(0)) / len(lots) if lots else None
+    return OutcomeQuality703(len(lots), mean, gains, losses, gains / losses if losses else None)
+
+
+def quality942(replay: Replay925) -> OutcomeQuality703:
+    return _quality942(closed_lots940(replay))
