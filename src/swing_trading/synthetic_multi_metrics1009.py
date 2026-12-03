@@ -65,3 +65,12 @@ from .synthetic_constrained_metrics939 import _quality942
 
 def quality1013(plan: MultiCash979) -> OutcomeQuality703:
     return _quality942(closed1011(plan))
+
+from .synthetic_portfolio_metrics699 import HoldingDuration704
+from .synthetic_constrained_metrics939 import _holding943
+
+
+def holding1014(plan: MultiCash979) -> HoldingDuration704:
+    books = outcomes1009(plan)
+    return _holding943(tuple(l for b in books for l in b.lots),
+                       tuple(a for b in books for a in b.allocations))
