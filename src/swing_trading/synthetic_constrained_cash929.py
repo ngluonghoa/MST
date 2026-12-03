@@ -185,3 +185,24 @@ def reconcile937(evidence: CashEvidence930) -> CostEquity935:
     if actual!=expected:
         raise ValueError("MST_937_FINAL_RECONCILIATION")
     return final
+
+
+@dataclass(frozen=True)
+class Report938:
+    digest: str
+    cutoff: datetime
+    equity: CostEquity935
+    sales: tuple[SaleStatus936,...]
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def real_settlement_verified(self) -> bool:
+        return False
+
+
+def report938(evidence: CashEvidence930) -> Report938:
+    final = reconcile937(evidence)
+    return Report938(_digest849(asdict(evidence)),evidence.cutoff,final,status936(evidence,evidence.cutoff))
