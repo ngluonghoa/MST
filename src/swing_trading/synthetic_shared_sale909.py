@@ -106,3 +106,18 @@ class SaleStudy911:
             keys.append(r.key)
         if keys!=sorted(set(keys)):
             raise ValueError("MST_911_CANONICAL_RELEASES")
+
+def validate_ids912(study: SaleStudy911) -> None:
+    if type(study) is not SaleStudy911:
+        raise ValueError("MST_912_EXACT_STUDY")
+    study.__post_init__()
+    b,s = study.buys.budget.replay.study.orders,study.sells.study.orders
+    for field in ("order_id","alert_id"):
+        before = {getattr(c.order,field) for c in b.contenders}
+        after = {getattr(c.order,field) for c in s.contenders}
+        if before & after:
+            raise ValueError("MST_912_REUSED_ORDER_ALERT")
+    before_quotes = {q.observation_id for p in b.calendar.pools for q in p.evidence.observations}
+    after_quotes = {q.observation_id for p in s.calendar.pools for q in p.evidence.observations}
+    if before_quotes & after_quotes:
+        raise ValueError("MST_912_REUSED_QUOTE")
