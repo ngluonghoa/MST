@@ -251,3 +251,24 @@ def orders926(replay: Replay925) -> tuple[Order926,...]:
         state = reconcile_order666(o,fills,p.orders.calendar.cutoff,terminal=terminals.get(o.order_id))
         result.append(Order926(o.order_id,state,fills))
     return tuple(result)
+
+from .synthetic_shared_sale909 import Residual916
+
+
+def residual927(replay: Replay925) -> tuple[Residual916,...]:
+    orders926(replay)
+    quantities: dict[LotKey909,int] = {}
+    costs: dict[LotKey909,Fraction] = {}
+    for q in replay.quotes:
+        for sale in q.sales:
+            for a in sale.allocations:
+                quantities[a.key] = quantities.get(a.key,0)+a.shares
+                costs[a.key] = costs.get(a.key,Fraction(0))+a.cost
+    result = []
+    for lot in lots909(replay.plan.buys):
+        n,c = quantities.get(lot.key,0),costs.get(lot.key,Fraction(0))
+        shares = lot.acquisition.shares
+        if not 0<=n<=shares or c!=lot.cost*Fraction(n,shares):
+            raise ValueError("MST_927_LOT_CONSERVATION")
+        result.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
+    return tuple(result)
