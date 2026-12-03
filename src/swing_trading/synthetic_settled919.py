@@ -194,3 +194,32 @@ def first_quote924(plan: SellPlan919) -> Quote924:
     return _quote924(plan,p,p.evidence.observations[0],lots909(plan.buys),
                      {r.key:r for r in plan.releases},{},
                      {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders})
+
+def quotes925(plan: SellPlan919) -> tuple[Quote924,...]:
+    if type(plan) is not SellPlan919:
+        raise ValueError("MST_925_EXACT_PLAN")
+    plan.__post_init__()
+    lots = lots909(plan.buys)
+    releases = {r.key:r for r in plan.releases}
+    remaining = {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders}
+    quotes = tuple((p,q) for p in plan.sells.orders.calendar.pools for q in p.evidence.observations)
+    if len(quotes)*(len(lots)+len(remaining))>65536:
+        raise ValueError("MST_925_BOUNDED_WORK")
+    consumed: dict[LotKey909,int] = {}
+    return tuple(_quote924(plan,p,q,lots,releases,consumed,remaining) for p,q in quotes)
+
+
+@dataclass(frozen=True)
+class Replay925:
+    plan: SellPlan919
+    quotes: tuple[Quote924,...]
+
+    def __post_init__(self) -> None:
+        if type(self.plan) is not SellPlan919:
+            raise ValueError("MST_925_EXACT_PLAN")
+        if type(self.quotes) is not tuple or self.quotes!=quotes925(self.plan):
+            raise ValueError("MST_925_EXACT_TRACE")
+
+
+def replay925(plan: SellPlan919) -> Replay925:
+    return Replay925(plan,quotes925(plan))
