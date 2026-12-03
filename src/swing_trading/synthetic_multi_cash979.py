@@ -55,3 +55,31 @@ def events981(plan: MultiCash979) -> tuple[MultiSaleEvent981, ...]:
     if len(rows) > 8192:
         raise ValueError("MST_981_BOUNDED_EVENTS")
     return tuple(sorted(rows, key=lambda r:(r.event.at,r.event.kind,r.book,r.ordinal)))
+
+@dataclass(frozen=True)
+class MultiCashPoint982:
+    at: datetime
+    cash: Fraction
+    receivable: Fraction
+
+
+def trace982(plan: MultiCash979) -> tuple[MultiCashPoint982, ...]:
+    rows = events981(plan)
+    cash = metrics977(plan.buys).cash
+    pending: dict[tuple[str,str],Fraction] = {}
+    receivable = Fraction(0)
+    points = [MultiCashPoint982(plan.buys.plan.cutoff,cash,receivable)]
+    for row in rows:
+        e = row.event
+        if e.kind == 0:
+            if e.key in pending:
+                raise ValueError("MST_982_DUPLICATE_PENDING")
+            pending[e.key] = e.proceeds
+            receivable += e.proceeds
+        else:
+            if pending.pop(e.key,None) != e.proceeds:
+                raise ValueError("MST_982_EXACT_RECEIPT")
+            cash += e.proceeds
+            receivable -= e.proceeds
+        points.append(MultiCashPoint982(e.at,cash,receivable))
+    return tuple(points)
