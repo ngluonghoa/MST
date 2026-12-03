@@ -136,3 +136,16 @@ def outcomes1034(chain: Chain1032) -> Outcomes1034:
     if sum((l.net_pnl for l in lots),Fraction(0)) != chain.final_cash-chain.initial_cash:
         raise ValueError("MST_1034_EXACT_CLOSED_PNL")
     return Outcomes1034(_distribution941(lots),_quality942(lots))
+
+from .synthetic_cycles749 import ChainTurnover755
+from .synthetic_multi_metrics1009 import turnover1015
+
+
+def turnover1035(chain: Chain1032) -> ChainTurnover755:
+    if type(chain) is not Chain1032:
+        raise ValueError("MST_1035_EXACT_CHAIN")
+    chain.__post_init__()
+    rows = tuple(turnover1015(c.plan) for c in chain.cycles)
+    buy = sum((r.gross_buy_notional for r in rows),Fraction(0))
+    sell = sum((r.gross_sell_notional for r in rows),Fraction(0))
+    return ChainTurnover755(buy,sell,chain.initial_cash,(buy+sell)/chain.initial_cash)
