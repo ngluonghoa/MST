@@ -165,3 +165,50 @@ class Registry873:
     @property
     def digest(self) -> str:
         return _digest849((self.plan.digest, tuple(sorted(o.digest for o in self.observations)), self.as_of))
+
+class FixtureState874(str, Enum):
+    UNPLANNED = "UNPLANNED"
+    NOT_OBSERVED = "NOT_OBSERVED"
+    PARTIAL = "PARTIAL"
+    MISMATCH = "MISMATCH"
+    MATCHED_BYTES = "MATCHED_BYTES"
+
+
+@dataclass(frozen=True)
+class CaseResult874:
+    case: Case869
+    planned: int
+    matched: int
+    mismatched: int
+    missing: int
+    state: FixtureState874
+
+
+def _state874(planned: int, matched: int, mismatched: int) -> FixtureState874:
+    if not planned:
+        return FixtureState874.UNPLANNED
+    if mismatched:
+        return FixtureState874.MISMATCH
+    if not matched:
+        return FixtureState874.NOT_OBSERVED
+    if matched != planned:
+        return FixtureState874.PARTIAL
+    return FixtureState874.MATCHED_BYTES
+
+
+def _case874(case: Case869, fixtures: tuple[Fixture870, ...],
+             observations: dict[str, Observation872]) -> CaseResult874:
+    scoped = tuple(f for f in fixtures if f.case is case)
+    observed = tuple(f for f in scoped if f.digest in observations)
+    matched = sum(observations[f.digest].actual_bytes == f.expected_bytes for f in observed)
+    failed = len(observed)-matched
+    return CaseResult874(case, len(scoped), matched, failed, len(scoped)-len(observed),
+                         _state874(len(scoped), matched, failed))
+
+
+def cases874(registry: Registry873) -> tuple[CaseResult874, ...]:
+    if type(registry) is not Registry873:
+        raise ValueError("MST_874_EXACT_REGISTRY")
+    registry.__post_init__()
+    observations = {o.fixture_digest: o for o in registry.observations}
+    return tuple(_case874(c, registry.plan.fixtures, observations) for c in Case869)
