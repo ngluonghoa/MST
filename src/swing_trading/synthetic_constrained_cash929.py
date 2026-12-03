@@ -146,3 +146,30 @@ def equity935(evidence: CashEvidence930,at: datetime) -> CostEquity935:
     if equity!=evidence.replay.plan.buys.budget.config.initial_cash+pnl:
         raise ValueError("MST_935_COST_EQUITY_CONSERVATION")
     return CostEquity935(cash,receivable,sum(r.remaining for r in residual),basis,pnl,equity)
+
+
+@dataclass(frozen=True)
+class SaleStatus936:
+    key: LotKey909
+    state: str
+    proceeds: Fraction
+
+
+def _state936(receipt: Receipt917|None,at: datetime) -> str:
+    if receipt is None or receipt.known_at>at:
+        return "UNRELEASED_OR_UNEVIDENCED"
+    if receipt.received_at>at:
+        return "RELEASE_EVIDENCED_PENDING"
+    return "RECEIVED"
+
+
+def status936(evidence: CashEvidence930,at: datetime) -> tuple[SaleStatus936,...]:
+    events931(evidence)
+    _asof933(evidence,at)
+    receipts = {r.key:r for r in evidence.receipts}
+    rows = []
+    for s in sales929(evidence.replay):
+        if s.fill.known_utc<=at:
+            key = (s.fill.order_id,s.fill.observation_id)
+            rows.append(SaleStatus936(key,_state936(receipts.get(key),at),s.proceeds))
+    return tuple(rows)
