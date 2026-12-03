@@ -23,3 +23,28 @@ class Benchmark1049:
             raise ValueError("MST_1049_EXACT_BASELINE_DEFINITION")
         if self.synthetic_only is not True:
             raise ValueError("MST_1049_SYNTHETIC_ONLY")
+
+
+@dataclass(frozen=True)
+class Study1050:
+    primary: Chain1032
+    reference: Chain1032
+    benchmark: Benchmark1049
+
+    def __post_init__(self) -> None:
+        if type(self.primary) is not Chain1032 or type(self.reference) is not Chain1032:
+            raise ValueError("MST_1050_EXACT_CHAINS")
+        self.primary.__post_init__()
+        if self.reference is not self.primary:
+            self.reference.__post_init__()
+        if type(self.benchmark) is not Benchmark1049:
+            raise ValueError("MST_1050_EXACT_BENCHMARK")
+        self.benchmark.__post_init__()
+        if len(self.primary.cycles) != len(self.reference.cycles):
+            raise ValueError("MST_1050_MATCHED_CYCLE_COUNT")
+        if self.primary.initial_cash != self.reference.initial_cash:
+            raise ValueError("MST_1050_MATCHED_INITIAL_CAPITAL")
+        starts = (self.primary.cycles[0].plan.buys.plan.config.frozen_utc,
+                  self.reference.cycles[0].plan.buys.plan.config.frozen_utc)
+        if self.benchmark.frozen_utc > min(starts):
+            raise ValueError("MST_1050_PRE_STUDY_FREEZE")
