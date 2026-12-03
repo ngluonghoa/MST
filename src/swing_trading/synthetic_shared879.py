@@ -220,3 +220,35 @@ def _fill884(pool: Pool880,order: OrderIntent660,quote: Liquidity663,
 def allocate884(inventory: Terminals882,quote: Liquidity663,remaining: Remaining883) -> Allocation884:
     eligible883(inventory,quote,remaining)
     return _allocate884(inventory,quote,remaining)
+
+def _allocations885(inventory: Terminals882) -> tuple[Allocation884,...]:
+    inventory.__post_init__()
+    q = inventory.queue
+    quotes = q.pool.evidence.observations
+    if len(q.contenders)*len(quotes) > 65536:
+        raise ValueError("MST_885_BOUNDED_REPLAY_WORK")
+    remaining = initial_remaining883(q)
+    result: list[Allocation884] = []
+    for quote in quotes:
+        a = _allocate884(inventory,quote,remaining)
+        result.append(a)
+        remaining = a.remaining
+    return tuple(result)
+
+
+@dataclass(frozen=True)
+class Replay885:
+    inventory: Terminals882
+    allocations: tuple[Allocation884,...]
+
+    def __post_init__(self) -> None:
+        if type(self.inventory) is not Terminals882:
+            raise ValueError("MST_885_EXACT_INVENTORY")
+        if type(self.allocations) is not tuple or self.allocations != _allocations885(self.inventory):
+            raise ValueError("MST_885_EXACT_REPLAY_TRACE")
+
+
+def replay885(inventory: Terminals882) -> Replay885:
+    if type(inventory) is not Terminals882:
+        raise ValueError("MST_885_TYPED_INVENTORY")
+    return Replay885(inventory,_allocations885(inventory))
