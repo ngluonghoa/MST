@@ -35,3 +35,36 @@ def _lots799(point: EquityPoint697) -> tuple[LotMark799, ...]:
 def lot_marks799(evidence: RoundTripMarks781) -> tuple[tuple[LotMark799, ...], ...]:
     mark_revisions782(evidence)
     return tuple(_lots799(p) for p in evidence.points())
+
+@dataclass(frozen=True)
+class InstrumentMark800:
+    instrument_id: str
+    venue: str
+    shares: int
+    units: Fraction
+    price: Fraction
+    cost_basis: Fraction
+    value: Fraction
+    unrealized_change: Fraction
+
+
+def _instrument800(lots: list[LotMark799]) -> InstrumentMark800:
+    first = lots[0]
+    units = sum((r.units for r in lots),Fraction(0))
+    cost = sum((r.cost_basis for r in lots),Fraction(0))
+    value = sum((r.value for r in lots),Fraction(0))
+    if value!=units*first.price:
+        raise ValueError("MST_800_EXACT_INSTRUMENT_VALUE")
+    return InstrumentMark800(first.instrument_id,first.venue,sum(r.shares for r in lots),
+                             units,first.price,cost,value,value-cost)
+
+
+def _instruments800(lots: tuple[LotMark799, ...]) -> tuple[InstrumentMark800, ...]:
+    groups: dict[tuple[str,str],list[LotMark799]] = {}
+    for lot in lots:
+        groups.setdefault((lot.instrument_id,lot.venue),[]).append(lot)
+    return tuple(_instrument800(groups[k]) for k in sorted(groups))
+
+
+def instrument_marks800(evidence: RoundTripMarks781) -> tuple[tuple[InstrumentMark800, ...], ...]:
+    return tuple(_instruments800(row) for row in lot_marks799(evidence))
