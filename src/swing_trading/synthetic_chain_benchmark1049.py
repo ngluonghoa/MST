@@ -125,3 +125,26 @@ class Return1053:
     @property
     def delta(self) -> Fraction:
         return self.primary_return-self.reference_return
+
+
+def _continuity1054(rows: tuple[Return1053, ...]) -> None:
+    if type(rows) is not tuple or not 1 <= len(rows) <= 64:
+        raise ValueError("MST_1054_BOUNDED_MATCHED_RETURNS")
+    for i, row in enumerate(rows):
+        if type(row) is not Return1053 or row.cycle_index != i:
+            raise ValueError("MST_1054_EXACT_CYCLE_ORDER")
+        row.__post_init__()
+    for a,b in zip(rows, rows[1:]):
+        if (a.primary_close,a.reference_close) != (b.primary_open,b.reference_open):
+            raise ValueError("MST_1054_EXACT_CAPITAL_CONTINUITY")
+    if rows[0].primary_open != rows[0].reference_open:
+        raise ValueError("MST_1054_EXACT_INITIAL_CAPITAL")
+
+
+def returns1054(study: Study1050) -> tuple[Return1053, ...]:
+    matched1052(study)
+    rows = tuple(Return1053(i,a.plan.buys.plan.config.initial_cash,a.settled_cash,
+        b.plan.buys.plan.config.initial_cash,a.settled_cash if b is a else b.settled_cash)
+        for i,(a,b) in enumerate(zip(study.primary.cycles,study.reference.cycles)))
+    _continuity1054(rows)
+    return rows
