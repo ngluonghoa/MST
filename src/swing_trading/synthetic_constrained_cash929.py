@@ -60,3 +60,29 @@ def events931(evidence: CashEvidence930) -> tuple[Event931,...]:
              for q in evidence.replay.quotes for s in q.sales)
     receipts = (Event931(r.received_at,1,r.key,r.proceeds) for r in evidence.receipts)
     return tuple(sorted((*sales,*receipts),key=lambda e:(e.at,e.kind,e.key)))
+
+
+@dataclass(frozen=True)
+class CashPoint932:
+    event: Event931
+    cash: Fraction
+    receivable: Fraction
+
+
+def trace932(evidence: CashEvidence930) -> tuple[CashPoint932,...]:
+    events = events931(evidence)
+    cash = metrics907(evidence.replay.plan.buys).cash
+    pending: dict[LotKey909,Fraction] = {}
+    receivable = Fraction(0)
+    rows = []
+    for e in events:
+        if e.kind==0:
+            pending[e.key] = e.proceeds
+            receivable += e.proceeds
+        else:
+            if pending.pop(e.key,None)!=e.proceeds:
+                raise ValueError("MST_932_RECEIPT_WITHOUT_SALE")
+            cash += e.proceeds
+            receivable -= e.proceeds
+        rows.append(CashPoint932(e,cash,receivable))
+    return tuple(rows)
