@@ -162,3 +162,27 @@ def coverage834(universe: Universe831, as_of: datetime,
             raise ValueError("MST_834_COVERAGE_SCOPE")
         lookup[w.instrument] = w
     return tuple(Eligible834(r,lookup.get(r.instrument)) for r in rows)
+
+class Regime835(str, Enum):
+    BULL = "BULL"
+    BEAR = "BEAR"
+    RANGE = "RANGE"
+    VOLATILE = "VOLATILE"
+    UNKNOWN = "UNKNOWN"
+
+
+@dataclass(frozen=True)
+class RegimeWitness835:
+    cutoff: datetime
+    known_at: datetime
+    regime: Regime835
+    policy_version: str
+    snapshot_id: str
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        require_utc(self.known_at)
+        if type(self.regime) is not Regime835 or self.known_at>self.cutoff:
+            raise ValueError("MST_835_CAUSAL_REGIME")
+        if not _id829(self.policy_version) or not _id829(self.snapshot_id):
+            raise ValueError("MST_835_EXACT_REGIME_EVIDENCE")
