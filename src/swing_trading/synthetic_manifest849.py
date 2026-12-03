@@ -272,3 +272,26 @@ def _counts857(o: Output857) -> None:
             raise ValueError("MST_857_COUNT_MISMATCH")
     if not any(a.kind is Kind856.AUDIT for a in o.artifacts):
         raise ValueError("MST_857_AUDIT_REQUIRED")
+
+@dataclass(frozen=True)
+class Reproduction858:
+    original_digest: str
+    repeated_digest: str
+    identical_artifacts: bool
+    changed: tuple[tuple[str,str],...]
+    scope: str = "SYNTHETIC_REPRODUCIBILITY_ONLY"
+    historical_backtest_run: bool = False
+    decision: str = "NO_TRADE"
+
+
+def reproduce858(original: Output857, repeated: Output857) -> Reproduction858:
+    if type(original) is not Output857 or type(repeated) is not Output857:
+        raise ValueError("MST_858_EXACT_OUTPUTS")
+    original.__post_init__()
+    repeated.__post_init__()
+    if original.inputs.digest!=repeated.inputs.digest:
+        raise ValueError("MST_858_IDENTICAL_INPUT_REQUIRED")
+    a = {(k,i):h for k,i,h in inventory856(original.artifacts)}
+    b = {(k,i):h for k,i,h in inventory856(repeated.artifacts)}
+    changed = tuple(sorted(k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)))
+    return Reproduction858(original.digest,repeated.digest,not changed,changed)
