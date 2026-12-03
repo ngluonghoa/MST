@@ -133,3 +133,30 @@ def preview922(plan: SellPlan919,index: int) -> tuple[SimulatedFill665,...]:
     p,q = quotes[index]
     remaining = {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders}
     return _quote_fills922(plan,p,q,remaining,capacities[q.observation_id])
+
+from .synthetic_shared_sale909 import Sale914,_allocate914
+from .synthetic_execution659 import fill_cash667
+
+
+def _consume923(plan: SellPlan919,pool: Pool880,q: Liquidity663,
+                fills: tuple[SimulatedFill665,...],lots: tuple[Lot909,...],
+                releases: dict[LotKey909,Release910],consumed: dict[LotKey909,int],
+                remaining: dict[str,int]) -> tuple[Sale914,...]:
+    rows = []
+    multiplier = Fraction(plan.buys.budget.config.unit_multiplier)
+    for f in fills:
+        allocations = _allocate914(f,_available920(lots,releases,q,consumed),consumed)
+        proceeds = fill_cash667(f,pool.evidence.terms,f.known_utc).cash_delta*multiplier
+        if proceeds<0:
+            raise ValueError("MST_923_NONNEGATIVE_PROCEEDS")
+        remaining[f.order_id] -= f.shares
+        rows.append(Sale914(f,allocations,proceeds))
+    return tuple(rows)
+
+
+def first_sales923(plan: SellPlan919) -> tuple[Sale914,...]:
+    fills = preview922(plan,0)
+    p = next(p for p in plan.sells.orders.calendar.pools if p.evidence.observations)
+    q = p.evidence.observations[0]
+    return _consume923(plan,p,q,fills,lots909(plan.buys),{r.key:r for r in plan.releases},{},
+                       {c.order.order_id:c.order.shares for c in plan.sells.orders.contenders})
