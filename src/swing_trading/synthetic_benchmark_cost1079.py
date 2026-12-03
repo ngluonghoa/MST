@@ -211,3 +211,25 @@ def paired1086(study: Study1050) -> PairedCosts1086:
     if a.initial_cash!=b.initial_cash:
         raise ValueError("MST_1086_MATCHED_FUNDING")
     return PairedCosts1086(a,b,delta1086(a.totals,b.totals,a.initial_cash))
+
+
+@dataclass(frozen=True)
+class CycleCostDelta1087:
+    index: int
+    effect: CostDelta1086
+
+
+def cycles1087(pair: PairedCosts1086) -> tuple[CycleCostDelta1087,...]:
+    if type(pair) is not PairedCosts1086:
+        raise ValueError("MST_1087_EXACT_PAIR")
+    a,b = pair.primary,pair.reference
+    if not a.cycles or len(a.cycles)!=len(b.cycles) or a.initial_cash!=b.initial_cash:
+        raise ValueError("MST_1087_EXACT_CYCLE_INVENTORY")
+    rows = tuple(CycleCostDelta1087(i,delta1086(x.totals,y.totals,a.initial_cash))
+                 for i,(x,y) in enumerate(zip(a.cycles,b.cycles)))
+    summed = (sum((r.effect.gross_return_delta for r in rows),Fraction(0)),
+              sum((r.effect.cost_return_delta for r in rows),Fraction(0)),
+              sum((r.effect.net_return_delta for r in rows),Fraction(0)))
+    if summed!=(pair.delta.gross_return_delta,pair.delta.cost_return_delta,pair.delta.net_return_delta):
+        raise ValueError("MST_1087_EXACT_ADDITIVE_RETURN")
+    return rows
