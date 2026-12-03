@@ -139,3 +139,43 @@ class Terminals882:
 
     def terminal_for(self,order_id: str) -> Terminal666 | None:
         return next((t for t in self.terminals if t.order_id == order_id),None)
+
+Remaining883 = tuple[tuple[str,int],...]
+
+
+def initial_remaining883(queue: Queue881) -> Remaining883:
+    if type(queue) is not Queue881:
+        raise ValueError("MST_883_EXACT_QUEUE")
+    queue.__post_init__()
+    return tuple((c.order.order_id,c.order.shares) for c in queue.contenders)
+
+
+def _remaining883(queue: Queue881,remaining: Remaining883) -> None:
+    if type(remaining) is not tuple or len(remaining) != len(queue.contenders):
+        raise ValueError("MST_883_EXACT_REMAINING_INVENTORY")
+    for pair,c in zip(remaining,queue.contenders):
+        if type(pair) is not tuple or len(pair) != 2 or pair[0] != c.order.order_id:
+            raise ValueError("MST_883_EXACT_REMAINING_ID")
+        n = pair[1]
+        if type(n) is not int or not 0 <= n <= c.order.shares or n % queue.pool.evidence.terms.lot:
+            raise ValueError("MST_883_EXACT_REMAINING_LOTS")
+
+
+def eligible883(inventory: Terminals882,quote: Liquidity663,remaining: Remaining883) -> tuple[str,...]:
+    if type(inventory) is not Terminals882:
+        raise ValueError("MST_883_EXACT_TERMINALS")
+    inventory.__post_init__()
+    q = inventory.queue
+    _remaining883(q,remaining)
+    if type(quote) is not Liquidity663 or quote not in q.pool.evidence.observations:
+        raise ValueError("MST_883_EXACT_POOL_QUOTE")
+    return tuple(c.order.order_id for c,(_,n) in zip(q.contenders,remaining)
+                 if n and _eligible883(inventory,c.order,quote))
+
+
+def _eligible883(inventory: Terminals882,order: OrderIntent660,quote: Liquidity663) -> bool:
+    terminal = inventory.terminal_for(order.order_id)
+    if terminal is not None and terminal.event_utc <= quote.event_utc:
+        return False
+    p = inventory.queue.pool
+    return _eligible664(order,p.evidence.terms,p.evidence.session,quote,p.cutoff)
