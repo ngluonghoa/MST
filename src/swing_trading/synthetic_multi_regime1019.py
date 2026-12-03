@@ -104,3 +104,20 @@ def at1022(study: Study1021, at: datetime) -> RegimeAt1022:
         raise ValueError("MST_1022_EXACT_STUDY")
     study.__post_init__()
     return _at1022(study,at)
+
+from .synthetic_shared_sale909 import Lot909
+from .synthetic_multi_metrics1009 import outcomes1009
+
+
+@dataclass(frozen=True)
+class TaggedLot1023:
+    lot: Lot909
+    tag: RegimeAt1022
+
+
+def tagged1023(study: Study1021) -> tuple[TaggedLot1023,...]:
+    if type(study) is not Study1021:
+        raise ValueError("MST_1023_EXACT_STUDY")
+    study.__post_init__()
+    return tuple(TaggedLot1023(lot,_at1022(study,lot.acquisition.known_utc))
+                 for book in outcomes1009(study.plan) for lot in book.lots)
