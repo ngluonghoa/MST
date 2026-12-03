@@ -167,3 +167,22 @@ def contributions1095(reports: Reports1090, capital: Fraction, count: int) -> tu
         if sum(x.primary_pnl for x in subset)!=total.primary_pnl or sum(x.reference_pnl for x in subset)!=total.reference_pnl:
             raise ValueError("MST_1095_EXACT_REGIME_PNL_CONSERVATION")
     return rows
+
+
+@dataclass(frozen=True)
+class SensitivityDelta1096:
+    omitted_cycle: int
+    regime: Regime1019
+    primary_remaining_lots: int
+    reference_remaining_lots: int
+    expectancy_delta: Fraction | None
+
+
+def sensitivity1096(reports: Reports1090, count: int) -> tuple[SensitivityDelta1096,...]:
+    _cycle_keys1095(count)
+    expected = tuple((i,r) for r in Regime1019 for i in range(count))
+    a,b = reports.primary.sensitivity,reports.reference.sensitivity
+    if tuple((x.omitted_cycle,x.regime) for x in a)!=expected or tuple((x.omitted_cycle,x.regime) for x in b)!=expected:
+        raise ValueError("MST_1096_EXACT_OMISSION_KEYS")
+    return tuple(SensitivityDelta1096(x.omitted_cycle,x.regime,x.remaining_lots,y.remaining_lots,
+        _delta1072(x.expectancy_net_r,y.expectancy_net_r)) for x,y in zip(a,b))
