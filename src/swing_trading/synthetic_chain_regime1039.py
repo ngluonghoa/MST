@@ -89,3 +89,7 @@ def _support1043(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Support104
 
 def support1043(study: ChainRegime1039) -> tuple[Support1043, ...]:
     return _support1043(_matrix1042(study))
+
+
+def outcomes1044(study: ChainRegime1039) -> tuple[Outcome1026, ...]:
+    return tuple(_outcome1026(c) for c in cohorts1042(study))
