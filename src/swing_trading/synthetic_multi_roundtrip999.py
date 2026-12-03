@@ -49,3 +49,11 @@ def holdings1001(trace: MultiTrace976, at: datetime) -> tuple[Holding950,...]:
             balance.acquired,balance.acquisition_cost):
         raise ValueError("MST_1001_EXACT_ACQUISITION_RECONCILIATION")
     return rows
+
+from .synthetic_constrained_mark949 import _exact_marks951
+from .synthetic_portfolio_actions689 import Mark695
+
+
+def marks1002(trace: MultiTrace976, at: datetime, marks: tuple[Mark695,...],
+              max_age_seconds: int) -> dict[tuple[str,str],Mark695]:
+    return _exact_marks951(holdings1001(trace,at),at,marks,max_age_seconds)
