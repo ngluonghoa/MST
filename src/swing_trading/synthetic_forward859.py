@@ -102,3 +102,30 @@ class Schedule860:
     @property
     def digest(self) -> str:
         return _digest819((self.plan.digest, tuple(asdict(s) for s in self.scans)))
+
+class State861(str, Enum):
+    READY = "READY"
+    MISSING = "MISSING"
+    STALE = "STALE"
+    ERROR = "ERROR"
+
+
+@dataclass(frozen=True)
+class Quality861:
+    scan: Scan860
+    state: State861
+    known_at: datetime
+    source_digest: str | None
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_at)
+        if type(self.scan) is not Scan860 or type(self.state) is not State861:
+            raise ValueError("MST_861_EXACT_QUALITY")
+        self.scan.__post_init__()
+        if self.known_at < self.scan.scheduled_at:
+            raise ValueError("MST_861_CAUSAL_QUALITY")
+        if self.state is State861.READY:
+            if self.source_digest is None or not _hash859(self.source_digest):
+                raise ValueError("MST_861_READY_SNAPSHOT_REQUIRED")
+        elif self.source_digest is not None:
+            raise ValueError("MST_861_NONREADY_NO_USABLE_SOURCE")
