@@ -173,3 +173,24 @@ def comparison1055(rows: tuple[Return1053, ...]) -> Comparison1055:
     mean = sum((r.delta for r in rows),Fraction(0))/len(rows)
     return Comparison1055(primary-1,reference-1,primary-reference,mean,
                           primary/reference if reference else None)
+
+
+@dataclass(frozen=True)
+class Support1056:
+    wins: int
+    losses: int
+    ties: int
+
+    @property
+    def count(self) -> int:
+        return self.wins+self.losses+self.ties
+
+    @property
+    def outperformance_fraction(self) -> Fraction:
+        return Fraction(self.wins,self.count)
+
+
+def support1056(rows: tuple[Return1053, ...]) -> Support1056:
+    _continuity1054(rows)
+    return Support1056(sum(r.delta>0 for r in rows),sum(r.delta<0 for r in rows),
+                       sum(r.delta==0 for r in rows))
