@@ -179,3 +179,44 @@ def _eligible883(inventory: Terminals882,order: OrderIntent660,quote: Liquidity6
         return False
     p = inventory.queue.pool
     return _eligible664(order,p.evidence.terms,p.evidence.session,quote,p.cutoff)
+
+@dataclass(frozen=True)
+class Allocation884:
+    observation_id: str
+    capacity: int
+    fills: tuple[SimulatedFill665,...]
+    unallocated: int
+    remaining: Remaining883
+
+
+def _allocate884(inventory: Terminals882,quote: Liquidity663,remaining: Remaining883) -> Allocation884:
+    p = inventory.queue.pool
+    available = quote.available_shares
+    amounts = dict(remaining)
+    fills: list[SimulatedFill665] = []
+    for c in inventory.queue.contenders:
+        o = c.order
+        if available < p.evidence.terms.lot:
+            break
+        if amounts[o.order_id] and _eligible883(inventory,o,quote):
+            fill = _fill884(p,o,quote,available,amounts[o.order_id])
+            fills.append(fill)
+            amounts[o.order_id] -= fill.shares
+            available -= fill.shares
+    return Allocation884(quote.observation_id,quote.available_shares,tuple(fills),available,
+                         tuple((key,amounts[key]) for key,_ in remaining))
+
+
+def _fill884(pool: Pool880,order: OrderIntent660,quote: Liquidity663,
+             available: int,remaining: int) -> SimulatedFill665:
+    reduced = replace(quote,available_shares=available)
+    fill = simulate_fill665(order,pool.evidence.terms,pool.evidence.session,(reduced,),
+                            pool.cutoff,remaining=remaining,complete_inventory=True)
+    if fill is None:
+        raise ValueError("MST_884_ELIGIBLE_FILL_REQUIRED")
+    return fill
+
+
+def allocate884(inventory: Terminals882,quote: Liquidity663,remaining: Remaining883) -> Allocation884:
+    eligible883(inventory,quote,remaining)
+    return _allocate884(inventory,quote,remaining)
