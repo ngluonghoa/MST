@@ -1,0 +1,30 @@
+"""Matched synthetic observed equity benchmark; no market drawdown authority."""
+from dataclasses import dataclass, asdict
+from datetime import datetime
+from fractions import Fraction
+
+from .replay import require_utc
+from .synthetic_chain_benchmark1049 import Study1050, matched1052, Return1053, Comparison1055, comparison1055
+from .synthetic_multi_cycles1029 import CycleMarks1037, ChainMarked1037, marked1037
+from .synthetic_constrained_mark949 import Sample954, Equity953, Drawdown956, _revision_inventory955
+from .synthetic_portfolio_actions689 import Mark695
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class PairedMarks1059:
+    primary: tuple[CycleMarks1037, ...]
+    reference: tuple[CycleMarks1037, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.primary) is not tuple or type(self.reference) is not tuple:
+            raise ValueError("MST_1059_TYPED_MARK_INVENTORY")
+        if not 1 <= len(self.primary) == len(self.reference) <= 64:
+            raise ValueError("MST_1059_MATCHED_CYCLE_COUNT")
+        for a,b in zip(self.primary,self.reference):
+            if type(a) is not CycleMarks1037 or type(b) is not CycleMarks1037:
+                raise ValueError("MST_1059_EXACT_CYCLE_MARKS")
+            if type(a.max_age_seconds) is not int or type(b.max_age_seconds) is not int:
+                raise ValueError("MST_1059_TYPED_FRESHNESS")
+            if a.max_age_seconds != b.max_age_seconds or a.max_age_seconds < 0:
+                raise ValueError("MST_1059_COMMON_FRESHNESS_POLICY")
