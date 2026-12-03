@@ -23,3 +23,25 @@ def outcomes1009(plan: MultiCash979) -> tuple[BookOutcomes1009,...]:
         lots,rows = _inputs939(book.replay)
         result.append(BookOutcomes1009(pool.instrument,pool.evidence.session.venue,lots,rows))
     return tuple(result)
+
+from .synthetic_multi_cash979 import reconcile987
+
+
+@dataclass(frozen=True)
+class Realized1010:
+    shares: int
+    acquisition_cost: Fraction
+    proceeds: Fraction
+    net_pnl: Fraction
+
+
+def realized1010(plan: MultiCash979) -> Realized1010:
+    rows = tuple(a for b in outcomes1009(plan) for a in b.allocations)
+    equity = reconcile987(plan)
+    cost = sum((a.cost for a in rows),Fraction(0))
+    proceeds = sum((a.proceeds for a in rows),Fraction(0))
+    shares = sum(a.shares for a in rows)
+    if (proceeds-cost != equity.realized_pnl or
+            shares+equity.shares != sum(b.acquired_shares for b in plan.buys.states[-1].balances)):
+        raise ValueError("MST_1010_EXACT_REALIZED_RECONCILIATION")
+    return Realized1010(shares,cost,proceeds,proceeds-cost)
