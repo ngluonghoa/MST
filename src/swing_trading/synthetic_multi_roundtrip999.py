@@ -104,3 +104,19 @@ def boundary1005(plan: MultiCash979, buy_samples: tuple[Sample954,...],
     buy = curve1004(plan.buys,buy_samples,max_age_seconds)
     sell = curve994(plan,sell_samples,max_age_seconds)
     return _boundary965(buy[-1],sell[0],buy_samples[-1],sell_samples[0])
+
+def _roundtrip1006(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+                   sell_samples: tuple[Sample954,...], max_age_seconds: int
+                   ) -> tuple[tuple[BuyPoint963,...],tuple[Equity953,...]]:
+    buy = curve1004(plan.buys,buy_samples,max_age_seconds)
+    sell = curve994(plan,sell_samples,max_age_seconds)
+    _boundary965(buy[-1],sell[0],buy_samples[-1],sell_samples[0])
+    config = plan.buys.plan.config
+    initial = Equity953(config.frozen_utc,config.initial_cash,Fraction(0),Fraction(0),Fraction(0),Fraction(0))
+    _revision_inventory955(buy_samples+sell_samples[1:])
+    return buy,(initial,)+tuple(_project965(p) for p in buy[:-1])+sell
+
+
+def roundtrip1006(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+                  sell_samples: tuple[Sample954,...], max_age_seconds: int) -> tuple[Equity953,...]:
+    return _roundtrip1006(plan,buy_samples,sell_samples,max_age_seconds)[1]
