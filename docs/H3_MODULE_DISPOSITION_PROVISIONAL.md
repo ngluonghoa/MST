@@ -226,7 +226,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 0 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 0 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_regime1089 | domain_and_reference | 25 | 9 | 12 | 0 | KEEP | none |
+| synthetic_benchmark_regime1089 | domain_and_reference | 52 | 9 | 15 | 0 | KEEP | none |
 | synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 4 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 1 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
@@ -247,7 +247,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 5 | KEEP | none |
 | synthetic_multi_mark989 | domain_and_reference | 136 | 9 | 13 | 1 | KEEP | none |
 | synthetic_multi_metrics1009 | domain_and_reference | 140 | 3 | 14 | 3 | KEEP | none |
-| synthetic_multi_regime1019 | domain_and_reference | 237 | 8 | 15 | 1 | KEEP | none |
+| synthetic_multi_regime1019 | domain_and_reference | 237 | 8 | 15 | 2 | KEEP | none |
 | synthetic_multi_roundtrip999 | domain_and_reference | 177 | 9 | 17 | 2 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 3 | KEEP | none |
