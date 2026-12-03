@@ -51,3 +51,38 @@ def validate_scope890(calendar: Calendar889) -> None:
     ids = tuple(q.observation_id for p in calendar.pools for q in p.evidence.observations)
     if len(set(ids)) != len(ids):
         raise ValueError("MST_890_GLOBAL_QUOTE_ID")
+
+@dataclass(frozen=True)
+class Orders891:
+    calendar: Calendar889
+    contenders: tuple[Contender879,...]
+
+    def __post_init__(self) -> None:
+        validate_scope890(self.calendar)
+        if type(self.contenders) is not tuple or not 1 <= len(self.contenders) <= 256:
+            raise ValueError("MST_891_BOUNDED_CONTENDERS")
+        for c in self.contenders:
+            self._validate(c)
+        self._keys()
+
+    def _validate(self,c: Contender879) -> None:
+        if type(c) is not Contender879:
+            raise ValueError("MST_891_EXACT_CONTENDER")
+        c.__post_init__()
+        o = c.order
+        p = self.calendar.pools[0]
+        if (o.instrument_id,o.venue,o.action,o.plan.strategy)!=(p.instrument,p.evidence.session.venue,p.side,p.strategy):
+            raise ValueError("MST_891_EXACT_SCOPE")
+        if o.submitted_utc > self.calendar.cutoff or o.expires_utc <= p.evidence.session.opened_utc:
+            raise ValueError("MST_891_ORDER_HORIZON")
+        if o.shares % p.evidence.terms.lot:
+            raise ValueError("MST_891_WHOLE_LOTS")
+
+    def _keys(self) -> None:
+        keys = tuple(c.key for c in self.contenders)
+        if keys != tuple(sorted(set(keys))):
+            raise ValueError("MST_891_CANONICAL_PRIORITY")
+        if len({c.order.order_id for c in self.contenders})!=len(keys):
+            raise ValueError("MST_891_DUPLICATE_ORDER")
+        if len({c.order.alert_id for c in self.contenders})!=len(keys):
+            raise ValueError("MST_891_DUPLICATE_ALERT")
