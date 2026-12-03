@@ -134,3 +134,32 @@ def points1063(paths: Paths1062) -> tuple[Point1063,...]:
     if tuple(p.primary for p in points)!=a.rows or tuple(p.reference for p in points)!=b.rows:
         raise ValueError("MST_1063_EXACT_FLATTENED_PATH")
     return points
+
+
+@dataclass(frozen=True)
+class Relative1064:
+    cycle_index: int
+    ordinal: int
+    at: datetime
+    primary_return: Fraction
+    reference_return: Fraction
+    active_return: Fraction
+    relative_wealth: Fraction | None
+
+
+def _relative1064(points: tuple[Point1063,...]) -> tuple[Relative1064,...]:
+    if not points:
+        raise ValueError("MST_1064_NONEMPTY_PATH")
+    initial = points[0].primary.equity
+    if initial<=0 or initial!=points[0].reference.equity:
+        raise ValueError("MST_1064_COMMON_POSITIVE_INITIAL_CAPITAL")
+    result = []
+    for p in points:
+        a,b = p.primary.equity,p.reference.equity
+        result.append(Relative1064(p.cycle_index,p.ordinal,p.primary.at,a/initial-1,b/initial-1,
+                                   (a-b)/initial,a/b if b else None))
+    return tuple(result)
+
+
+def relative1064(paths: Paths1062) -> tuple[Relative1064,...]:
+    return _relative1064(points1063(paths))
