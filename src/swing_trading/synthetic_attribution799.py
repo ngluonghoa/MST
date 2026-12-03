@@ -202,3 +202,29 @@ def concentration_breaches806(evidence: RoundTripMarks781, limit: Fraction) -> t
         raise ValueError("MST_806_EXPLICIT_EXACT_CONCENTRATION_LIMIT")
     return tuple(Concentration805(i,v,row.ordinal,w) for row in allocations801(evidence)
                  for i,v,w in row.instruments if w>limit)
+
+from datetime import timedelta
+from .synthetic_roundtrip779 import transition_keys780
+
+
+@dataclass(frozen=True)
+class MarkLag807:
+    ordinal: int
+    instrument_id: str
+    venue: str
+    revision: str
+    event_age_seconds: Fraction
+    knowledge_latency_seconds: Fraction
+
+
+def _seconds807(value: timedelta) -> Fraction:
+    return Fraction(value.days*86400+value.seconds)+Fraction(value.microseconds,1000000)
+
+
+def mark_lags807(evidence: RoundTripMarks781) -> tuple[MarkLag807,...]:
+    mark_revisions782(evidence)
+    keys = transition_keys780(evidence.trip)
+    return tuple(MarkLag807(k.ordinal,m.instrument_id,m.venue,m.revision,
+                            _seconds807(k.at-m.event_utc),_seconds807(m.known_utc-m.event_utc))
+                 for k,obs in zip(keys,evidence.observations)
+                 for m in sorted(obs.marks,key=lambda x:(x.instrument_id,x.venue)))
