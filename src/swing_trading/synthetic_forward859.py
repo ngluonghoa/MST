@@ -164,3 +164,38 @@ class Observation862:
     @property
     def digest(self) -> str:
         return _digest819(asdict(self))
+
+@dataclass(frozen=True)
+class Pair863:
+    schedule: Schedule860
+    candidate: Observation862
+    shadow: Observation862
+
+    def __post_init__(self) -> None:
+        if type(self.schedule) is not Schedule860:
+            raise ValueError("MST_863_EXACT_SCHEDULE")
+        self.schedule.__post_init__()
+        p = self.schedule.plan
+        self._leg(self.candidate, Role862.CANDIDATE, p.holdout.frozen.selected_digest)
+        self._leg(self.shadow, Role862.SHADOW, p.baseline_digest)
+        if self.candidate.quality != self.shadow.quality:
+            raise ValueError("MST_863_SHARED_QUALITY")
+
+    def _leg(self, observation: Observation862, role: Role862, digest: str) -> None:
+        if type(observation) is not Observation862:
+            raise ValueError("MST_863_EXACT_LEG")
+        observation.__post_init__()
+        if observation.role is not role or observation.model_digest != digest:
+            raise ValueError("MST_863_FROZEN_MODEL_ROLE")
+        if observation.quality.scan not in self.schedule.scans:
+            raise ValueError("MST_863_SCHEDULED_SCAN_REQUIRED")
+        if observation.completed_at >= self.schedule.plan.stop:
+            raise ValueError("MST_863_COMPLETION_IN_FORWARD")
+
+    @property
+    def scan_id(self) -> str:
+        return self.candidate.quality.scan.scan_id
+
+    @property
+    def digest(self) -> str:
+        return _digest819((self.schedule.digest, self.candidate.digest, self.shadow.digest))
