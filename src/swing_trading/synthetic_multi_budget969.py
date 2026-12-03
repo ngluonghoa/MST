@@ -150,3 +150,37 @@ class MultiTrace976:
 
 def trace976(plan: MultiBudget969) -> MultiTrace976:
     return MultiTrace976(plan, states972(plan))
+
+from .synthetic_shared_budget899 import BudgetTrace906, metrics907
+
+
+@dataclass(frozen=True)
+class MultiMetrics977:
+    cash: Fraction
+    reserved: Fraction
+    available: Fraction
+    risk: Fraction
+    peak_reserved: Fraction
+    peak_risk: Fraction
+    minimum_available: Fraction
+    peak_active: int
+    acquired: int
+
+
+def metrics977(trace: MultiTrace976) -> MultiMetrics977:
+    if type(trace) is not MultiTrace976:
+        raise ValueError("MST_977_EXACT_TRACE")
+    trace.__post_init__()
+    plan = trace.plan
+    local = tuple(metrics907(BudgetTrace906(b, states906(b))) for b in plan.books)
+    cash = tuple(_cash973(plan, row) for row in trace.states)
+    risk = tuple(_risk974(plan, row) for row in trace.states)
+    active = tuple(len(_active975(plan, row)) for row in trace.states)
+    c, r = cash[-1]
+    spent = sum((plan.config.initial_cash - m.cash for m in local), Fraction(0))
+    acquired = sum(b.acquired_shares for b in trace.states[-1].balances)
+    if (c, r, risk[-1], acquired) != (plan.config.initial_cash - spent,
+            sum(m.reserved for m in local), sum(m.risk for m in local), sum(m.acquired for m in local)):
+        raise ValueError("MST_977_FINAL_LIFECYCLE_CONSERVATION")
+    return MultiMetrics977(c, r, c - r, risk[-1], max(x[1] for x in cash), max(risk),
+                           min(a - b for a, b in cash), max(active), acquired)
