@@ -106,3 +106,14 @@ def _cash973(plan: MultiBudget969, row: MultiState972) -> tuple[Fraction, Fracti
 
 def cash_path973(plan: MultiBudget969) -> tuple[tuple[Fraction, Fraction], ...]:
     return tuple(_cash973(plan, row) for row in states972(plan))
+
+def _risk974(plan: MultiBudget969, row: MultiState972) -> Fraction:
+    risk = sum((r.risk_per_share * (b.reserved_shares + b.acquired_shares)
+                for r, b in zip(_risks973(plan), row.balances)), Fraction(0))
+    if risk > plan.config.risk_limit:
+        raise ValueError("MST_974_SHARED_RISK_LIMIT")
+    return risk
+
+
+def risk_path974(plan: MultiBudget969) -> tuple[Fraction, ...]:
+    return tuple(_risk974(plan, row) for row in states972(plan))
