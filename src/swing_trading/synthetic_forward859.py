@@ -314,3 +314,65 @@ def operational866(inventory: Inventory865) -> Operational866:
     delivered = len(audit.keys)
     return Operational866(len(candidate), counts, ca, sa, ca+sa, delivered, ca+sa-delivered,
                           audit.retry_count, _latency866(candidate), _latency866(shadow))
+
+@dataclass(frozen=True)
+class Outcome867:
+    observation_digest: str
+    net_r: Fraction
+    known_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.known_at)
+        if not _hash859(self.observation_digest) or type(self.net_r) is not Fraction:
+            raise ValueError("MST_867_EXACT_OUTCOME")
+
+
+@dataclass(frozen=True)
+class Paired867:
+    jointly_alerted: int
+    matched_settled: int
+    missing_pairs: int
+    candidate_mean: Fraction | None
+    shadow_mean: Fraction | None
+    mean_delta: Fraction | None
+
+
+def _outcomes867(inventory: Inventory865, outcomes: tuple[Outcome867, ...]) -> dict[str, Fraction]:
+    if type(outcomes) is not tuple or len(outcomes) > 8192:
+        raise ValueError("MST_867_BOUNDED_OUTCOMES")
+    allowed = {o.digest: o for p in inventory.pairs for o in (p.candidate, p.shadow)
+               if o.decision is Decision862.ALERT}
+    result: dict[str, Fraction] = {}
+    for outcome in outcomes:
+        _outcome867(outcome, allowed, inventory.as_of, result)
+    return result
+
+
+def _outcome867(outcome: Outcome867, allowed: dict[str, Observation862], as_of: datetime,
+                result: dict[str, Fraction]) -> None:
+    if type(outcome) is not Outcome867:
+        raise ValueError("MST_867_TYPED_OUTCOME")
+    outcome.__post_init__()
+    key = outcome.observation_digest
+    if key not in allowed or key in result:
+        raise ValueError("MST_867_UNIQUE_ALERT_OUTCOME")
+    if not allowed[key].completed_at <= outcome.known_at <= as_of:
+        raise ValueError("MST_867_CAUSAL_OUTCOME")
+    result[key] = outcome.net_r
+
+
+def performance867(inventory: Inventory865, outcomes: tuple[Outcome867, ...]) -> Paired867:
+    if type(inventory) is not Inventory865:
+        raise ValueError("MST_867_EXACT_INVENTORY")
+    inventory.__post_init__()
+    values = _outcomes867(inventory, outcomes)
+    jointly = tuple(p for p in inventory.pairs if p.candidate.decision is Decision862.ALERT
+                    and p.shadow.decision is Decision862.ALERT)
+    matched = tuple((values[p.candidate.digest], values[p.shadow.digest]) for p in jointly
+                    if p.candidate.digest in values and p.shadow.digest in values)
+    n = len(matched)
+    if not n:
+        return Paired867(len(jointly), 0, len(jointly), None, None, None)
+    a = sum((x for x, _ in matched), Fraction(0))/n
+    b = sum((y for _, y in matched), Fraction(0))/n
+    return Paired867(len(jointly), n, len(jointly)-n, a, b, a-b)
