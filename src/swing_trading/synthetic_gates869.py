@@ -124,3 +124,44 @@ class Observation872:
         return _digest849((self.fixture_digest, self.manifest_digest, self.code_sha,
                            sha256(self.actual_bytes).hexdigest(), sha256(self.audit_bytes).hexdigest(),
                            self.observed_at))
+
+@dataclass(frozen=True)
+class Registry873:
+    plan: FixturePlan871
+    observations: tuple[Observation872, ...]
+    as_of: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.as_of)
+        if type(self.plan) is not FixturePlan871:
+            raise ValueError("MST_873_EXACT_PLAN")
+        self.plan.__post_init__()
+        if self.as_of < self.plan.manifest.run.created_at:
+            raise ValueError("MST_873_RUN_NOT_STARTED")
+        self._observations()
+
+    def _observations(self) -> None:
+        if type(self.observations) is not tuple or len(self.observations) > len(self.plan.fixtures):
+            raise ValueError("MST_873_BOUNDED_OBSERVATIONS")
+        allowed = {f.digest for f in self.plan.fixtures}
+        seen: set[str] = set()
+        for o in self.observations:
+            self._verify(o, allowed, seen)
+        if sum(len(o.actual_bytes)+len(o.audit_bytes) for o in self.observations) > 16777216:
+            raise ValueError("MST_873_BOUNDED_OBSERVED_BYTES")
+
+    def _verify(self, o: Observation872, allowed: set[str], seen: set[str]) -> None:
+        if type(o) is not Observation872:
+            raise ValueError("MST_873_TYPED_OBSERVATION")
+        o.__post_init__()
+        if o.fixture_digest not in allowed or o.fixture_digest in seen:
+            raise ValueError("MST_873_EXACT_UNIQUE_FIXTURE")
+        if o.manifest_digest != self.plan.manifest.digest or o.code_sha != self.plan.manifest.run.code_sha:
+            raise ValueError("MST_873_EXACT_CODE_MANIFEST")
+        if not self.plan.manifest.run.created_at <= o.observed_at <= self.as_of:
+            raise ValueError("MST_873_CAUSAL_OBSERVATION")
+        seen.add(o.fixture_digest)
+
+    @property
+    def digest(self) -> str:
+        return _digest849((self.plan.digest, tuple(sorted(o.digest for o in self.observations)), self.as_of))
