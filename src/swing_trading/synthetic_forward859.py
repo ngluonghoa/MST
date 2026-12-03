@@ -277,3 +277,40 @@ class Inventory865:
                 raise ValueError("MST_865_FOREIGN_DELIVERY")
             if d.delivered_at > self.as_of:
                 raise ValueError("MST_865_FUTURE_DELIVERY")
+
+@dataclass(frozen=True)
+class Operational866:
+    requested: int
+    quality_counts: tuple[tuple[str, int], ...]
+    candidate_alerts: int
+    shadow_alerts: int
+    expected_deliveries: int
+    delivered: int
+    missing_deliveries: int
+    retries: int
+    candidate_mean_ready_latency_us: Fraction | None
+    shadow_mean_ready_latency_us: Fraction | None
+
+
+def _latency866(observations: tuple[Observation862, ...]) -> Fraction | None:
+    elapsed = tuple(o.completed_at-o.quality.scan.scheduled_at for o in observations
+                    if o.quality.state is State861.READY)
+    if not elapsed:
+        return None
+    micros = sum((d.days*86400+d.seconds)*1000000+d.microseconds for d in elapsed)
+    return Fraction(micros, len(elapsed))
+
+
+def operational866(inventory: Inventory865) -> Operational866:
+    if type(inventory) is not Inventory865:
+        raise ValueError("MST_866_EXACT_INVENTORY")
+    inventory.__post_init__()
+    candidate = tuple(p.candidate for p in inventory.pairs)
+    shadow = tuple(p.shadow for p in inventory.pairs)
+    counts = tuple((s.value, sum(o.quality.state is s for o in candidate)) for s in State861)
+    ca = sum(o.decision is Decision862.ALERT for o in candidate)
+    sa = sum(o.decision is Decision862.ALERT for o in shadow)
+    audit = dedup864(inventory.deliveries)
+    delivered = len(audit.keys)
+    return Operational866(len(candidate), counts, ca, sa, ca+sa, delivered, ca+sa-delivered,
+                          audit.retry_count, _latency866(candidate), _latency866(shadow))
