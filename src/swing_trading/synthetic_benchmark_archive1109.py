@@ -78,3 +78,29 @@ def protocol1113(archive: ArchiveInput1110) -> tuple[str,int]:
     if p.seed!=archive.review.policy.seed:
         raise ValueError("MST_1113_EXACT_BOOTSTRAP_SEED")
     return baseline,p.seed
+
+
+from .synthetic_benchmark_bundle1099 import Review1107, review1107
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class BoundReview1114:
+    manifest_digest: str
+    fixture_digest: str
+    review: Review1107
+    digest: str
+    scope: str = "SYNTHETIC_BENCHMARK_ARCHIVE_ONLY"
+    historical_backtest_run: bool = False
+    out_of_sample_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def bound1114(archive: ArchiveInput1110) -> BoundReview1114:
+    protocol1113(archive)
+    m = archive.manifest_input
+    r = review1107(archive.review)
+    if r.input_digest!=m.manifest.dataset.dataset_digest:
+        raise ValueError("MST_1114_EXACT_FIXTURE_DIGEST")
+    digest = _digest849((m.manifest.digest,m.digest,r.digest))
+    return BoundReview1114(m.manifest.digest,m.manifest.dataset.dataset_digest,r,digest)
