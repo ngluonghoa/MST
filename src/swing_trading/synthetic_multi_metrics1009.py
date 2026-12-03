@@ -74,3 +74,15 @@ def holding1014(plan: MultiCash979) -> HoldingDuration704:
     books = outcomes1009(plan)
     return _holding943(tuple(l for b in books for l in b.lots),
                        tuple(a for b in books for a in b.allocations))
+
+from .synthetic_portfolio_metrics699 import Turnover705
+from .synthetic_constrained_metrics939 import turnover944
+
+
+def turnover1015(plan: MultiCash979) -> Turnover705:
+    validate980(plan)
+    rows = tuple(turnover944(b.replay) for b in plan.books)
+    buy = sum((r.gross_buy_notional for r in rows),Fraction(0))
+    sell = sum((r.gross_sell_notional for r in rows),Fraction(0))
+    capital = plan.buys.plan.config.initial_cash
+    return Turnover705(buy,sell,capital,(buy+sell)/capital)
