@@ -212,3 +212,36 @@ def metrics957(evidence: CashEvidence930, samples: tuple[Sample954, ...],
                max_age_seconds: int) -> MarkMetrics957:
     return _metrics957(curve954(evidence, samples, max_age_seconds),
                        evidence.replay.plan.buys.budget.config.initial_cash)
+
+from dataclasses import asdict
+from .synthetic_constrained_metrics939 import Report948, report948
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class MarkReport958:
+    execution: Report948
+    rows: tuple[Equity953, ...]
+    drawdown: Drawdown956
+    metrics: MarkMetrics957
+    mark_revisions: tuple[Mark695, ...]
+    digest: str
+    scope: str = "SYNTHETIC_POST_BUY_OBSERVED_MARKS_ONLY"
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+    market_drawdown_verified: bool = False
+
+
+def report958(evidence: CashEvidence930, samples: tuple[Sample954, ...],
+              max_age_seconds: int, *, assume_iid: bool) -> MarkReport958:
+    rows = curve954(evidence, samples, max_age_seconds)
+    execution = report948(evidence, assume_iid=assume_iid)
+    final, cost = rows[-1], execution.equity
+    if (final.cash, final.receivable, final.residual_cost, final.realized_pnl) != (
+            cost.cash, cost.receivable, cost.residual_cost, cost.realized_pnl):
+        raise ValueError("MST_958_EXECUTION_MARK_RECONCILIATION")
+    digest = _digest849({"evidence": asdict(evidence), "samples": tuple(asdict(s) for s in samples),
+                         "max_age_seconds": max_age_seconds, "assume_iid": assume_iid})
+    return MarkReport958(execution, rows, _drawdown956(rows),
+                         _metrics957(rows, evidence.replay.plan.buys.budget.config.initial_cash),
+                         _revision_inventory955(samples), digest)
