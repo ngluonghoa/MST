@@ -112,3 +112,53 @@ def membership833(universe: Universe831, as_of: datetime) -> tuple[Membership833
     if len(set(listed_symbols))!=len(listed_symbols):
         raise ValueError("MST_833_AMBIGUOUS_LIVE_SYMBOL")
     return tuple(Membership833(i,lookup.get(i)) for i in sorted(universe.instruments))
+
+class Coverage834(str, Enum):
+    COMPLETE = "COMPLETE"
+    INCOMPLETE = "INCOMPLETE"
+    NOT_REQUESTED = "NOT_REQUESTED"
+
+
+@dataclass(frozen=True)
+class CoverageWitness834:
+    instrument: Instrument829
+    cutoff: datetime
+    known_at: datetime
+    state: Coverage834
+    snapshot_id: str
+
+    def __post_init__(self) -> None:
+        require_utc(self.cutoff)
+        require_utc(self.known_at)
+        if type(self.instrument) is not Instrument829 or type(self.state) is not Coverage834:
+            raise ValueError("MST_834_EXACT_COVERAGE_WITNESS")
+        self.instrument.__post_init__()
+        if not _id829(self.snapshot_id) or self.known_at>self.cutoff:
+            raise ValueError("MST_834_CAUSAL_SNAPSHOT")
+
+
+@dataclass(frozen=True)
+class Eligible834:
+    membership: Membership833
+    coverage: CoverageWitness834 | None
+
+    @property
+    def eligible(self) -> bool:
+        return (self.membership.listing_eligible and self.coverage is not None
+                and self.coverage.state is Coverage834.COMPLETE)
+
+
+def coverage834(universe: Universe831, as_of: datetime,
+                witnesses: tuple[CoverageWitness834,...]) -> tuple[Eligible834,...]:
+    rows = membership833(universe,as_of)
+    if type(witnesses) is not tuple or len(witnesses)>len(rows):
+        raise ValueError("MST_834_EXACT_COVERAGE_INVENTORY")
+    lookup: dict[Instrument829,CoverageWitness834] = {}
+    for w in witnesses:
+        if type(w) is not CoverageWitness834:
+            raise ValueError("MST_834_EXACT_WITNESS")
+        w.__post_init__()
+        if w.instrument not in universe.instruments or w.instrument in lookup or w.cutoff!=as_of:
+            raise ValueError("MST_834_COVERAGE_SCOPE")
+        lookup[w.instrument] = w
+    return tuple(Eligible834(r,lookup.get(r.instrument)) for r in rows)
