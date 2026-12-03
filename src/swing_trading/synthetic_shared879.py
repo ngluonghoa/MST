@@ -252,3 +252,27 @@ def replay885(inventory: Terminals882) -> Replay885:
     if type(inventory) is not Terminals882:
         raise ValueError("MST_885_TYPED_INVENTORY")
     return Replay885(inventory,_allocations885(inventory))
+
+@dataclass(frozen=True)
+class OrderReconciliation886:
+    order_id: str
+    state: OrderState666
+    fill_count: int
+
+
+def reconcile886(replay: Replay885) -> tuple[OrderReconciliation886,...]:
+    if type(replay) is not Replay885:
+        raise ValueError("MST_886_EXACT_REPLAY")
+    replay.__post_init__()
+    e = replay.inventory
+    groups: dict[str,list[SimulatedFill665]] = {}
+    for a in replay.allocations:
+        for f in a.fills:
+            groups.setdefault(f.order_id,[]).append(f)
+    result: list[OrderReconciliation886] = []
+    for c in e.queue.contenders:
+        o = c.order
+        fills = tuple(groups.get(o.order_id,[]))
+        state = reconcile_order666(o,fills,e.queue.pool.cutoff,terminal=e.terminal_for(o.order_id))
+        result.append(OrderReconciliation886(o.order_id,state,len(fills)))
+    return tuple(result)
