@@ -44,3 +44,24 @@ def balance960(trace: BudgetTrace906, at: datetime) -> BuyBalance960:
     return BuyBalance960(at, cash, reserved, cash - reserved, state.risk(b.risks),
                          sum(x.acquired_shares for x in state.balances),
                          sum((x.spent for x in state.balances), Fraction(0)))
+
+from .synthetic_shared_sale909 import lots909
+from .synthetic_constrained_mark949 import Holding950
+
+
+def buy_holdings961(trace: BudgetTrace906, at: datetime) -> tuple[Holding950, ...]:
+    balance = balance960(trace, at)
+    quantities: dict[tuple[str, str], int] = {}
+    costs: dict[tuple[str, str], Fraction] = {}
+    for lot in lots909(trace):
+        f = lot.acquisition
+        if f.known_utc > at:
+            continue
+        key = (f.instrument_id, f.venue)
+        quantities[key] = quantities.get(key, 0) + f.shares
+        costs[key] = costs.get(key, Fraction(0)) + lot.cost
+    rows = tuple(Holding950(*k, quantities[k], costs[k]) for k in sorted(quantities))
+    if (sum(r.shares for r in rows), sum((r.cost for r in rows), Fraction(0))) != (
+            balance.acquired, balance.acquisition_cost):
+        raise ValueError("MST_961_EXACT_ACQUIRED_INVENTORY")
+    return rows
