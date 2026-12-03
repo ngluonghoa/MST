@@ -240,3 +240,43 @@ def _outcomes836(s: Slice836) -> None:
             raise ValueError("MST_836_CAUSAL_REPORT_OUTCOME")
         seen.add(o.instrument)
         ids.add(o.sample_id)
+
+@dataclass(frozen=True)
+class RegimeMetrics837:
+    regime: Regime835
+    requested: int
+    eligible: int
+    observed: int
+    missing_outcomes: int
+    mean_net_r: Fraction | None
+
+
+def _slices837(slices: tuple[Slice836,...]) -> tuple[Slice836,...]:
+    if type(slices) is not tuple or not 1<=len(slices)<=1024:
+        raise ValueError("MST_837_BOUNDED_SLICES")
+    if any(type(s) is not Slice836 for s in slices):
+        raise ValueError("MST_837_EXACT_SLICES")
+    for s in slices:
+        s.__post_init__()
+    if len({s.cutoff for s in slices})!=len(slices):
+        raise ValueError("MST_837_UNIQUE_CUTOFFS")
+    ids = tuple(o.sample_id for s in slices for o in s.outcomes)
+    if len(set(ids))!=len(ids):
+        raise ValueError("MST_837_GLOBAL_SAMPLE_IDENTITY")
+    if len({s.regime.policy_version for s in slices})!=1:
+        raise ValueError("MST_837_SAME_REGIME_POLICY")
+    return tuple(sorted(slices,key=lambda s:s.cutoff))
+
+
+def _regime837(slices: tuple[Slice836,...], regime: Regime835) -> RegimeMetrics837:
+    group = tuple(s for s in slices if s.regime.regime is regime)
+    requested = sum(len(s.universe.instruments) for s in group)
+    eligible = sum(r.eligible for s in group for r in coverage834(s.universe,s.cutoff,s.witnesses))
+    values = tuple(o.net_r for s in group for o in s.outcomes)
+    return RegimeMetrics837(regime,requested,eligible,len(values),eligible-len(values),
+                            sum(values,Fraction(0))/len(values) if values else None)
+
+
+def regime_metrics837(slices: tuple[Slice836,...]) -> tuple[RegimeMetrics837,...]:
+    ordered = _slices837(slices)
+    return tuple(_regime837(ordered,r) for r in Regime835)
