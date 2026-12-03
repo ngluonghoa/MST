@@ -137,3 +137,33 @@ def holding1094(reports: Reports1090) -> tuple[HoldingDelta1094,...]:
     return tuple(HoldingDelta1094(x.regime,x.duration,y.duration,
         _delta1072(x.duration.weighted_mean_seconds,y.duration.weighted_mean_seconds),
         x.duration.realized_shares-y.duration.realized_shares) for x,y in zip(a,b))
+
+
+@dataclass(frozen=True)
+class RegimeCycleDelta1095:
+    index: int
+    regime: Regime1019
+    primary_pnl: Fraction
+    reference_pnl: Fraction
+    return_delta: Fraction
+
+
+def _cycle_keys1095(count: int) -> tuple[tuple[int,Regime1019],...]:
+    if type(count) is not int or count<=0:
+        raise ValueError("MST_1095_POSITIVE_CYCLE_COUNT")
+    return tuple((i,r) for i in range(count) for r in Regime1019)
+
+
+def contributions1095(reports: Reports1090, capital: Fraction, count: int) -> tuple[RegimeCycleDelta1095,...]:
+    totals = pnl1092(reports,capital)
+    a,b = reports.primary.contributions,reports.reference.contributions
+    expected = _cycle_keys1095(count)
+    if tuple((x.cycle_index,x.coverage.regime) for x in a)!=expected or tuple((x.cycle_index,x.coverage.regime) for x in b)!=expected:
+        raise ValueError("MST_1095_EXACT_CYCLE_REGIME_KEYS")
+    rows = tuple(RegimeCycleDelta1095(x.cycle_index,x.coverage.regime,x.realized_pnl,y.realized_pnl,
+        (x.realized_pnl-y.realized_pnl)/capital) for x,y in zip(a,b))
+    for total in totals:
+        subset = tuple(x for x in rows if x.regime is total.regime)
+        if sum(x.primary_pnl for x in subset)!=total.primary_pnl or sum(x.reference_pnl for x in subset)!=total.reference_pnl:
+            raise ValueError("MST_1095_EXACT_REGIME_PNL_CONSERVATION")
+    return rows
