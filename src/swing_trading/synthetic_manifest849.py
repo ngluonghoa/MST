@@ -34,3 +34,25 @@ class Run849:
             raise ValueError("MST_849_EXACT_RUN_ID")
         if not _hex849(self.code_sha,40):
             raise ValueError("MST_849_EXACT_CODE_SHA")
+
+@dataclass(frozen=True)
+class Versions850:
+    detector: str
+    rule: str
+    variant: str
+    parameters: str
+    features: str
+    calendar: str
+    label: str
+    fill: str
+    slippage: str
+    fee: str
+    tax: str
+    settlement: str
+    revision_policy: str
+
+    def __post_init__(self) -> None:
+        if not all(_id849(v) for v in asdict(self).values()):
+            raise ValueError("MST_850_EXPLICIT_COMPONENT_VERSIONS")
+        if self.revision_policy!="AS_KNOWN_AT_DECISION":
+            raise ValueError("MST_850_CAUSAL_REVISION_POLICY")
