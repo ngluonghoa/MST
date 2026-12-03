@@ -146,3 +146,21 @@ def boundary965(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
     buy = buy_curve964(evidence.replay.plan.buys, buy_samples, max_age_seconds)
     sell = curve954(evidence, sell_samples, max_age_seconds)
     return _boundary965(buy[-1], sell[0], buy_samples[-1], sell_samples[0])
+
+def _roundtrip966(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
+                  sell_samples: tuple[Sample954, ...], max_age_seconds: int
+                  ) -> tuple[tuple[BuyPoint963, ...], tuple[Equity953, ...]]:
+    trace = evidence.replay.plan.buys
+    buy = buy_curve964(trace, buy_samples, max_age_seconds)
+    sell = curve954(evidence, sell_samples, max_age_seconds)
+    _boundary965(buy[-1], sell[0], buy_samples[-1], sell_samples[0])
+    if buy[0].balance.acquired != 0 or buy[0].equity != trace.budget.config.initial_cash:
+        raise ValueError("MST_966_INITIAL_UNINVESTED_EQUITY")
+    _revision_inventory955(buy_samples + sell_samples[1:])
+    return buy, tuple(_project965(p) for p in buy[:-1]) + sell
+
+
+def roundtrip_curve966(evidence: CashEvidence930, buy_samples: tuple[Sample954, ...],
+                       sell_samples: tuple[Sample954, ...],
+                       max_age_seconds: int) -> tuple[Equity953, ...]:
+    return _roundtrip966(evidence, buy_samples, sell_samples, max_age_seconds)[1]
