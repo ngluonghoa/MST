@@ -164,3 +164,24 @@ def _coverage1025(c: Cohort1024) -> Coverage1025:
 
 def coverage1025(study: Study1021) -> tuple[Coverage1025,...]:
     return tuple(_coverage1025(c) for c in cohorts1024(study))
+
+from .synthetic_portfolio_metrics699 import OutcomeDistribution702, OutcomeQuality703
+from .synthetic_constrained_metrics939 import _distribution941, _quality942
+
+
+@dataclass(frozen=True)
+class Outcome1026:
+    regime: Regime1019
+    realized_pnl: Fraction
+    distribution: OutcomeDistribution702
+    quality: OutcomeQuality703
+
+
+def _outcome1026(c: Cohort1024) -> Outcome1026:
+    closed = _closed940(c.lots,c.allocations)
+    return Outcome1026(c.regime,sum((a.net_pnl for a in c.allocations),Fraction(0)),
+                       _distribution941(closed),_quality942(closed))
+
+
+def outcomes1026(study: Study1021) -> tuple[Outcome1026,...]:
+    return tuple(_outcome1026(c) for c in cohorts1024(study))
