@@ -241,3 +241,44 @@ def walk_samples816(walk: WalkPlan815, samples: tuple[Footprint811,...],
         raise ValueError("MST_816_WALK_NOT_COMPLETELY_OBSERVED")
     inventory = _inventory813(samples)
     return tuple(_walk_samples816(pair,inventory) for pair in walk.pairs)
+
+@dataclass(frozen=True)
+class Selection817:
+    plan: TemporalPlan810
+    samples: tuple[Footprint811,...]
+    candidate_ids: tuple[str,...]
+    selected_id: str
+    scoring_ids: tuple[str,...]
+    frozen_at: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.frozen_at)
+        if type(self.plan) is not TemporalPlan810:
+            raise ValueError("MST_817_EXACT_TEMPORAL_PLAN")
+        self.plan.__post_init__()
+        if not self.plan.validation.stop <= self.frozen_at <= self.plan.holdout.start:
+            raise ValueError("MST_817_SELECTION_BEFORE_HOLDOUT")
+        _family817(self)
+        _scoring817(self)
+
+
+def _family817(selection: Selection817) -> None:
+    ids = selection.candidate_ids
+    if type(ids) is not tuple or not 1<=len(ids)<=4096:
+        raise ValueError("MST_817_BOUNDED_CANDIDATES")
+    if any(type(x) is not str or not x.strip() for x in ids):
+        raise ValueError("MST_817_EXACT_CANDIDATE_IDS")
+    if len(set(ids))!=len(ids) or selection.selected_id not in ids:
+        raise ValueError("MST_817_FROZEN_CANDIDATE_FAMILY")
+
+
+def _scoring817(selection: Selection817) -> None:
+    if any(s.decision_at >= selection.plan.holdout.start for s in _inventory813(selection.samples)):
+        raise ValueError("MST_817_NO_HOLDOUT_FOOTPRINT_IN_SELECTION")
+    rows = partition813(selection.plan,selection.samples,selection.frozen_at)
+    expected = tuple(r.sample_id for r in rows if r.fold is Fold809.VALIDATION
+                     and r.disposition is Disposition812.ELIGIBLE)
+    if not expected or not counts814(selection.plan,selection.samples,selection.frozen_at).pre_holdout_ready:
+        raise ValueError("MST_817_COMPLETE_PREHOLDOUT_EVIDENCE")
+    if type(selection.scoring_ids) is not tuple or selection.scoring_ids!=expected:
+        raise ValueError("MST_817_EXACT_VALIDATION_SAMPLE_IDS")
