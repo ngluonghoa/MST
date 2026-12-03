@@ -121,3 +121,23 @@ def tagged1023(study: Study1021) -> tuple[TaggedLot1023,...]:
     study.__post_init__()
     return tuple(TaggedLot1023(lot,_at1022(study,lot.acquisition.known_utc))
                  for book in outcomes1009(study.plan) for lot in book.lots)
+
+from .synthetic_constrained_metrics939 import AllocationOutcome939
+
+
+@dataclass(frozen=True)
+class Cohort1024:
+    regime: Regime1019
+    lots: tuple[Lot909,...]
+    allocations: tuple[AllocationOutcome939,...]
+
+
+def cohorts1024(study: Study1021) -> tuple[Cohort1024,...]:
+    tags = tagged1023(study)
+    outcomes = tuple(a for b in outcomes1009(study.plan) for a in b.allocations)
+    keys = {t.lot.key:t.tag.regime for t in tags}
+    if len(keys)!=len(tags) or any(a.lot_key not in keys for a in outcomes):
+        raise ValueError("MST_1024_EXACT_LOT_PARTITION")
+    return tuple(Cohort1024(regime,tuple(t.lot for t in tags if t.tag.regime is regime),
+                           tuple(a for a in outcomes if keys[a.lot_key] is regime))
+                 for regime in Regime1019)
