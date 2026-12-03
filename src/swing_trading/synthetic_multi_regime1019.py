@@ -185,3 +185,26 @@ def _outcome1026(c: Cohort1024) -> Outcome1026:
 
 def outcomes1026(study: Study1021) -> tuple[Outcome1026,...]:
     return tuple(_outcome1026(c) for c in cohorts1024(study))
+
+from .synthetic_portfolio_metrics699 import HoldingDuration704, nominal_wilson708
+from .synthetic_constrained_metrics939 import _holding943
+
+
+@dataclass(frozen=True)
+class CohortMetrics1027:
+    coverage: Coverage1025
+    outcomes: Outcome1026
+    holding: HoldingDuration704
+    nominal_win_interval: tuple[float,float] | None
+    iid_assumed_not_verified: bool
+
+
+def _metrics1027(c: Cohort1024, *, assume_iid: bool) -> CohortMetrics1027:
+    outcomes = _outcome1026(c)
+    d = outcomes.distribution
+    return CohortMetrics1027(_coverage1025(c),outcomes,_holding943(c.lots,c.allocations),
+        nominal_wilson708(d.wins,d.count,assume_iid=assume_iid),assume_iid)
+
+
+def metrics1027(study: Study1021, *, assume_iid: bool) -> tuple[CohortMetrics1027,...]:
+    return tuple(_metrics1027(c,assume_iid=assume_iid) for c in cohorts1024(study))
