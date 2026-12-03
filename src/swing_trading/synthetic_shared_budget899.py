@@ -153,3 +153,31 @@ def reserve_prefix903(budget: Budget899) -> State902:
         state = State902(event.at,rows)
         _limits903(budget,state)
     return state
+
+def _fill904(balance: Balance902,risk: BuyRisk670,event: Event901) -> Balance902:
+    if not 0<event.shares<=balance.reserved_shares or event.shares%risk.terms.lot:
+        raise ValueError("MST_904_RESERVED_LOTS")
+    if not 0<event.cost<=risk.cash_per_share*event.shares:
+        raise ValueError("MST_904_RESERVED_COST")
+    return Balance902(balance.order_id,balance.reserved_shares-event.shares,
+                      balance.acquired_shares+event.shares,balance.spent+event.cost)
+
+
+def _event_balance904(balance: Balance902,risk: BuyRisk670,event: Event901) -> Balance902:
+    if event.kind is Kind901.RESERVE:
+        return _reserve903(balance,risk,event)
+    if event.kind is Kind901.FILL:
+        return _fill904(balance,risk,event)
+    raise ValueError("MST_904_RELEASE_NOT_APPLIED")
+
+
+def _prefix904(budget: Budget899) -> State902:
+    state = initial902(budget)
+    for event in events901(budget):
+        if event.kind is Kind901.RELEASE:
+            break
+        rows = tuple(_event_balance904(b,r,event) if b.order_id==event.order_id else b
+                     for b,r in zip(state.balances,budget.risks))
+        state = State902(event.at,rows)
+        _limits903(budget,state)
+    return state
