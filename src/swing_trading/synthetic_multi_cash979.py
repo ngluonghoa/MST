@@ -25,3 +25,16 @@ class MultiCash979:
             trace = book.replay.plan.buys
             if trace.budget != budget or trace.states != states906(budget) or book.cutoff != self.cutoff:
                 raise ValueError("MST_979_EXACT_BUY_BINDING_CUTOFF")
+
+def validate980(plan: MultiCash979) -> None:
+    if type(plan) is not MultiCash979:
+        raise ValueError("MST_980_EXACT_PLAN")
+    plan.__post_init__()
+    studies = tuple(s for book in plan.books for s in
+                    (book.replay.plan.buys.budget.replay.study, book.replay.plan.sells))
+    orders = tuple(c.order.order_id for s in studies for c in s.orders.contenders)
+    alerts = tuple(c.order.alert_id for s in studies for c in s.orders.contenders)
+    quotes = tuple(q.observation_id for s in studies for p in s.orders.calendar.pools
+                   for q in p.evidence.observations)
+    if any(len(x) != len(set(x)) for x in (orders, alerts, quotes)):
+        raise ValueError("MST_980_REUSED_GLOBAL_ID")
