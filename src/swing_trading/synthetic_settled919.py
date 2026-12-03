@@ -272,3 +272,40 @@ def residual927(replay: Replay925) -> tuple[Residual916,...]:
             raise ValueError("MST_927_LOT_CONSERVATION")
         result.append(Residual916(lot.key,shares,n,shares-n,lot.cost,c,lot.cost-c))
     return tuple(result)
+
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class Report928:
+    digest: str
+    requested: int
+    filled: int
+    remaining: int
+    remaining_holdings: int
+    residual_cost: Fraction
+    realized_pnl: Fraction
+    unsettled_proceeds: Fraction
+    usable_cash: Fraction
+
+    @property
+    def decision(self) -> str:
+        return "NO_TRADE"
+
+    @property
+    def real_settlement_verified(self) -> bool:
+        return False
+
+
+def report928(replay: Replay925) -> Report928:
+    orders = orders926(replay)
+    rows = residual927(replay)
+    filled = sum(r.state.filled for r in orders)
+    remaining = sum(r.state.remaining for r in orders)
+    if filled!=sum(q.filled for q in replay.quotes) or filled!=sum(r.sold for r in rows):
+        raise ValueError("MST_928_GLOBAL_CONSERVATION")
+    proceeds = sum((s.proceeds for q in replay.quotes for s in q.sales),Fraction(0))
+    cost = sum((r.realized_cost for r in rows),Fraction(0))
+    return Report928(_digest849(asdict(replay)),filled+remaining,filled,remaining,
+        sum(r.remaining for r in rows),sum((r.residual_cost for r in rows),Fraction(0)),
+        proceeds-cost,proceeds,metrics907(replay.plan.buys).cash)
