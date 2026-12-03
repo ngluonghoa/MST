@@ -116,3 +116,24 @@ def quality1093(reports: Reports1090) -> tuple[RegimeQuality1093,...]:
         _delta1072(x.quality.expectancy_net_r,y.quality.expectancy_net_r),
         _delta1072(x.quality.profit_factor,y.quality.profit_factor),
         _delta1072(x.distribution.win_rate,y.distribution.win_rate)) for x,y in zip(a,b))
+
+
+from .synthetic_portfolio_metrics699 import HoldingDuration704
+
+
+@dataclass(frozen=True)
+class HoldingDelta1094:
+    regime: Regime1019
+    primary: HoldingDuration704
+    reference: HoldingDuration704
+    weighted_mean_seconds_delta: Fraction | None
+    realized_share_delta: int
+
+
+def holding1094(reports: Reports1090) -> tuple[HoldingDelta1094,...]:
+    a,b = reports.primary.holding,reports.reference.holding
+    if tuple(x.regime for x in a)!=tuple(Regime1019) or tuple(x.regime for x in b)!=tuple(Regime1019):
+        raise ValueError("MST_1094_EXACT_HOLDING_LABELS")
+    return tuple(HoldingDelta1094(x.regime,x.duration,y.duration,
+        _delta1072(x.duration.weighted_mean_seconds,y.duration.weighted_mean_seconds),
+        x.duration.realized_shares-y.duration.realized_shares) for x,y in zip(a,b))
