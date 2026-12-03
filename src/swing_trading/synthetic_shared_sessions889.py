@@ -207,3 +207,34 @@ def lifecycle896(replay: Replay895) -> tuple[Lifecycle896,...]:
         state = reconcile_order666(o,fills,s.orders.calendar.cutoff,terminal=terminals.get(o.order_id))
         result.append(Lifecycle896(o.order_id,state,fills))
     return tuple(result)
+
+@dataclass(frozen=True)
+class SessionMetrics897:
+    index: int
+    supplied: int
+    used: int
+    unused: int
+    gross: Fraction
+    commission: Fraction
+    tax: Fraction
+    slippage: Fraction
+    cash_delta: Fraction
+
+
+def _metrics897(trace: SessionTrace894,pool: Pool880) -> SessionMetrics897:
+    supplied = sum(a.capacity for a in trace.allocations)
+    unused = sum(a.unallocated for a in trace.allocations)
+    fills = tuple(f for a in trace.allocations for f in a.fills)
+    used = sum(f.shares for f in fills)
+    if supplied!=used+unused:
+        raise ValueError("MST_897_CAPACITY_CONSERVATION")
+    cash = tuple(fill_cash667(f,pool.evidence.terms,pool.cutoff) for f in fills)
+    return SessionMetrics897(trace.index,supplied,used,unused,
+        sum((c.gross for c in cash),Fraction(0)),sum((c.commission for c in cash),Fraction(0)),
+        sum((c.tax for c in cash),Fraction(0)),sum((c.slippage for c in cash),Fraction(0)),
+        sum((c.cash_delta for c in cash),Fraction(0)))
+
+
+def metrics897(replay: Replay895) -> tuple[SessionMetrics897,...]:
+    lifecycle896(replay)
+    return tuple(_metrics897(t,p) for t,p in zip(replay.traces,replay.study.orders.calendar.pools))
