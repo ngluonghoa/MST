@@ -147,3 +147,17 @@ def cost_curve986(plan: MultiCash979) -> tuple[MultiEquity985, ...]:
     events = events981(plan)
     times = {plan.buys.plan.cutoff,plan.cutoff,*(r.event.at for r in events)}
     return tuple(equity985(plan,t) for t in sorted(times))
+
+from .synthetic_constrained_cash929 import reconcile937
+
+
+def reconcile987(plan: MultiCash979) -> MultiEquity985:
+    row = equity985(plan,plan.cutoff)
+    local = tuple(reconcile937(b) for b in plan.books)
+    config = plan.buys.plan.config
+    cash = sum((r.cash for r in local),Fraction(0)) - (len(local)-1)*config.initial_cash
+    expected = (cash,sum(r.receivable for r in local),sum(r.remaining_shares for r in local),
+                sum(r.residual_cost for r in local),sum(r.realized_pnl for r in local))
+    if (row.cash,row.receivable,row.shares,row.basis,row.realized_pnl) != expected:
+        raise ValueError("MST_987_EXACT_FINAL_RECONCILIATION")
+    return row
