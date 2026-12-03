@@ -43,7 +43,11 @@ from .synthetic_portfolio_actions689 import Mark695
 
 def marks951(evidence: CashEvidence930, at: datetime, marks: tuple[Mark695, ...],
              max_age_seconds: int) -> dict[tuple[str, str], Mark695]:
-    holdings = inventory950(evidence, at)
+    return _exact_marks951(inventory950(evidence, at), at, marks, max_age_seconds)
+
+
+def _exact_marks951(holdings: tuple[Holding950, ...], at: datetime, marks: tuple[Mark695, ...],
+                    max_age_seconds: int) -> dict[tuple[str, str], Mark695]:
     if type(marks) is not tuple or len(marks) > 4096:
         raise ValueError("MST_951_BOUNDED_MARKS")
     if type(max_age_seconds) is not int or not 0 <= max_age_seconds <= 31622400:
