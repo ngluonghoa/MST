@@ -105,3 +105,37 @@ class Queue881:
             raise ValueError("MST_881_DUPLICATE_ORDER")
         if len({c.order.alert_id for c in self.contenders}) != len(keys):
             raise ValueError("MST_881_DUPLICATE_ALERT")
+
+@dataclass(frozen=True)
+class Terminals882:
+    queue: Queue881
+    terminals: tuple[Terminal666, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.queue) is not Queue881:
+            raise ValueError("MST_882_EXACT_QUEUE")
+        self.queue.__post_init__()
+        if type(self.terminals) is not tuple or len(self.terminals) > len(self.queue.contenders):
+            raise ValueError("MST_882_BOUNDED_TERMINALS")
+        orders = {c.order.order_id:c.order for c in self.queue.contenders}
+        ids: list[str] = []
+        for t in self.terminals:
+            self._terminal(t,orders)
+            ids.append(t.order_id)
+        if ids != sorted(set(ids)):
+            raise ValueError("MST_882_CANONICAL_TERMINAL_IDS")
+
+    def _terminal(self,t: Terminal666,orders: dict[str,OrderIntent660]) -> None:
+        if type(t) is not Terminal666:
+            raise ValueError("MST_882_EXACT_TERMINAL")
+        t.__post_init__()
+        if t.order_id not in orders:
+            raise ValueError("MST_882_FOREIGN_TERMINAL")
+        o = orders[t.order_id]
+        if t.event_utc != t.known_utc:
+            raise ValueError("MST_882_DELAYED_TERMINAL_UNSUPPORTED")
+        if not o.submitted_utc <= t.event_utc < o.expires_utc or t.known_utc > self.queue.pool.cutoff:
+            raise ValueError("MST_882_CAUSAL_TERMINAL")
+
+    def terminal_for(self,order_id: str) -> Terminal666 | None:
+        return next((t for t in self.terminals if t.order_id == order_id),None)
