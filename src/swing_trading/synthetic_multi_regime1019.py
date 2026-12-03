@@ -82,3 +82,25 @@ class Study1021:
             raise ValueError("MST_1021_PROTOCOL_BINDING")
         if row.start > self.plan.buys.plan.cutoff or row.end <= self.plan.buys.plan.config.frozen_utc:
             raise ValueError("MST_1021_ORPHAN_INTERVAL")
+
+@dataclass(frozen=True)
+class RegimeAt1022:
+    regime: Regime1019
+    evidence_id: str | None
+
+
+def _at1022(study: Study1021, at: datetime) -> RegimeAt1022:
+    require_utc(at)
+    if not study.plan.buys.plan.config.frozen_utc <= at <= study.plan.buys.plan.cutoff:
+        raise ValueError("MST_1022_OUTSIDE_ACQUISITION_WINDOW")
+    row = next((r for r in study.observations if r.start<=at<r.end and r.known_utc<=at),None)
+    if row is None:
+        return RegimeAt1022(Regime1019.UNKNOWN,None)
+    return RegimeAt1022(row.regime,row.evidence_id)
+
+
+def at1022(study: Study1021, at: datetime) -> RegimeAt1022:
+    if type(study) is not Study1021:
+        raise ValueError("MST_1022_EXACT_STUDY")
+    study.__post_init__()
+    return _at1022(study,at)
