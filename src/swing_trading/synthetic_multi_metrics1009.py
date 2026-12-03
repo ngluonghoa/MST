@@ -97,3 +97,9 @@ def rates1016(plan: MultiCash979) -> OrderMetrics946:
                  for r in lifecycle896(b.replay.plan.buys.budget.replay))
     sells = tuple(q for b in plan.books for q in _sell_quantities945(b.replay))
     return OrderMetrics946(_rates945(buys),_rates945(sells),_rates945(buys+sells))
+
+from .synthetic_constrained_metrics939 import Nominal947, _nominal947
+
+
+def uncertainty1017(plan: MultiCash979, *, assume_iid: bool) -> Nominal947:
+    return _nominal947(distribution1012(plan),rates1016(plan),assume_iid=assume_iid)
