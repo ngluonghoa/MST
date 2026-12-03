@@ -45,3 +45,9 @@ def realized1010(plan: MultiCash979) -> Realized1010:
             shares+equity.shares != sum(b.acquired_shares for b in plan.buys.states[-1].balances)):
         raise ValueError("MST_1010_EXACT_REALIZED_RECONCILIATION")
     return Realized1010(shares,cost,proceeds,proceeds-cost)
+
+from .synthetic_constrained_metrics939 import ClosedLot940, _closed940
+
+
+def closed1011(plan: MultiCash979) -> tuple[ClosedLot940,...]:
+    return tuple(lot for b in outcomes1009(plan) for lot in _closed940(b.lots,b.allocations))
