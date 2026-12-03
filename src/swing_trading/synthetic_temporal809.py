@@ -53,3 +53,28 @@ class TemporalPlan810:
     @property
     def windows(self) -> tuple[Window809,Window809,Window809]:
         return self.development,self.validation,self.holdout
+
+@dataclass(frozen=True)
+class Footprint811:
+    sample_id: str
+    decision_at: datetime
+    feature_known_at: datetime
+    label_end: datetime
+    label_known_at: datetime
+    holding_end: datetime
+
+    def __post_init__(self) -> None:
+        for at in (self.decision_at,self.feature_known_at,self.label_end,self.label_known_at,self.holding_end):
+            require_utc(at)
+        if type(self.sample_id) is not str or not self.sample_id.strip():
+            raise ValueError("MST_811_EXACT_SAMPLE_ID")
+        if self.feature_known_at > self.decision_at:
+            raise ValueError("MST_811_FEATURE_LOOKAHEAD")
+        if not self.decision_at < self.label_end <= self.label_known_at:
+            raise ValueError("MST_811_CAUSAL_LABEL_HORIZON")
+        if self.holding_end < self.decision_at:
+            raise ValueError("MST_811_CAUSAL_HOLDING_HORIZON")
+
+    @property
+    def exposure_end(self) -> datetime:
+        return max(self.label_end,self.label_known_at,self.holding_end)
