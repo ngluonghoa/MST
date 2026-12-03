@@ -161,3 +161,24 @@ def reconcile987(plan: MultiCash979) -> MultiEquity985:
     if (row.cash,row.receivable,row.shares,row.basis,row.realized_pnl) != expected:
         raise ValueError("MST_987_EXACT_FINAL_RECONCILIATION")
     return row
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class MultiCashReport988:
+    digest: str
+    final: MultiEquity985
+    curve: tuple[MultiEquity985, ...]
+    decision: str = "NO_TRADE"
+    real_settlement_verified: bool = False
+    historical_performance_verified: bool = False
+
+
+def report988(plan: MultiCash979) -> MultiCashReport988:
+    final = reconcile987(plan)
+    curve = cost_curve986(plan)
+    if curve[-1] != final:
+        raise ValueError("MST_988_EXACT_FINAL_CURVE")
+    return MultiCashReport988(_digest849(asdict(plan)),final,curve)
