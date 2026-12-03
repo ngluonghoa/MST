@@ -154,3 +154,32 @@ def revisions955(evidence: CashEvidence930, samples: tuple[Sample954, ...],
                  max_age_seconds: int) -> tuple[Mark695, ...]:
     curve954(evidence, samples, max_age_seconds)
     return _revision_inventory955(samples)
+
+@dataclass(frozen=True)
+class Drawdown956:
+    maximum: Fraction
+    peak_at: datetime
+    trough_at: datetime
+    peak_equity: Fraction
+    trough_equity: Fraction
+
+
+def _drawdown956(rows: tuple[Equity953, ...]) -> Drawdown956:
+    high = rows[0]
+    if high.equity <= 0 or any(r.equity < 0 for r in rows):
+        raise ValueError("MST_956_POSITIVE_INITIAL_NONNEGATIVE_PATH")
+    worst_peak, worst_trough = high, high
+    maximum = Fraction(0)
+    for row in rows:
+        if row.equity > high.equity:
+            high = row
+        loss = (high.equity - row.equity) / high.equity
+        if loss > maximum:
+            maximum, worst_peak, worst_trough = loss, high, row
+    return Drawdown956(maximum, worst_peak.at, worst_trough.at,
+                       worst_peak.equity, worst_trough.equity)
+
+
+def drawdown956(evidence: CashEvidence930, samples: tuple[Sample954, ...],
+                 max_age_seconds: int) -> Drawdown956:
+    return _drawdown956(curve954(evidence, samples, max_age_seconds))
