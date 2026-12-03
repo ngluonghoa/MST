@@ -145,3 +145,33 @@ def _metrics1007(plan: MultiCash979, rows: tuple[Equity953,...]) -> MultiRoundtr
 def metrics1007(plan: MultiCash979, buy_samples: tuple[Sample954,...],
                  sell_samples: tuple[Sample954,...], max_age_seconds: int) -> MultiRoundtripMetrics1007:
     return _metrics1007(plan,roundtrip1006(plan,buy_samples,sell_samples,max_age_seconds))
+
+from dataclasses import asdict
+from .synthetic_multi_mark989 import MultiMarkReport998, report998
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class MultiRoundtripReport1008:
+    digest: str
+    liquidation: MultiMarkReport998
+    buy_points: tuple[BuyPoint963,...]
+    rows: tuple[Equity953,...]
+    metrics: MultiRoundtripMetrics1007
+    revisions: tuple[Mark695,...]
+    scope: str = "SYNTHETIC_MULTI_BOOK_FULL_ROUNDTRIP_OBSERVED_MARKS_ONLY"
+    decision: str = "NO_TRADE"
+    historical_performance_verified: bool = False
+    market_drawdown_verified: bool = False
+
+
+def report1008(plan: MultiCash979, buy_samples: tuple[Sample954,...],
+               sell_samples: tuple[Sample954,...], max_age_seconds: int) -> MultiRoundtripReport1008:
+    buy,rows = _roundtrip1006(plan,buy_samples,sell_samples,max_age_seconds)
+    liquidation = report998(plan,sell_samples,max_age_seconds)
+    if rows[len(buy):] != liquidation.rows:
+        raise ValueError("MST_1008_EXACT_LIQUIDATION_SUFFIX")
+    digest = _digest849({"liquidation_digest":liquidation.digest,
+        "buy_samples":tuple(asdict(s) for s in buy_samples),"max_age_seconds":max_age_seconds})
+    return MultiRoundtripReport1008(digest,liquidation,buy,rows,_metrics1007(plan,rows),
+                                    _revision_inventory955(buy_samples+sell_samples[1:]))
