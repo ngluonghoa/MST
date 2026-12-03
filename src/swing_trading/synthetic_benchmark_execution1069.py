@@ -54,3 +54,27 @@ def paired1070(study: Study1050) -> tuple[Pair1070, ...]:
         right = left if a is b else cycle1069(b)
         pairs.append(Pair1070(i,left,right))
     return tuple(pairs)
+
+
+from .synthetic_constrained_metrics939 import _distribution941
+from .synthetic_portfolio_metrics699 import OutcomeDistribution702
+
+
+def _ordered1071(pairs: tuple[Pair1070,...]) -> None:
+    if type(pairs) is not tuple or not 1 <= len(pairs) <= 64:
+        raise ValueError("MST_1071_BOUNDED_PAIRS")
+    if any(type(p) is not Pair1070 or p.index != i for i,p in enumerate(pairs)):
+        raise ValueError("MST_1071_EXACT_CYCLE_ORDER")
+
+
+@dataclass(frozen=True)
+class Outcomes1071:
+    primary: OutcomeDistribution702
+    reference: OutcomeDistribution702
+
+
+def outcomes1071(pairs: tuple[Pair1070,...]) -> Outcomes1071:
+    _ordered1071(pairs)
+    a = tuple(l for p in pairs for l in p.primary.lots)
+    b = tuple(l for p in pairs for l in p.reference.lots)
+    return Outcomes1071(_distribution941(a),_distribution941(b))
