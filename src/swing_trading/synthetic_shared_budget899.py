@@ -202,3 +202,30 @@ def _step905(budget: Budget899,state: State902,event: Event901) -> State902:
     new = State902(event.at,tuple(rows))
     _limits903(budget,new)
     return new
+
+def states906(budget: Budget899) -> tuple[State902,...]:
+    events = events901(budget)
+    if len(events)>8192:
+        raise ValueError("MST_906_BOUNDED_EVENTS")
+    state = initial902(budget)
+    states = [state]
+    for event in events:
+        state = _step905(budget,state,event)
+        states.append(state)
+    return tuple(states)
+
+
+@dataclass(frozen=True)
+class BudgetTrace906:
+    budget: Budget899
+    states: tuple[State902,...]
+
+    def __post_init__(self) -> None:
+        if type(self.budget) is not Budget899:
+            raise ValueError("MST_906_EXACT_BUDGET")
+        if type(self.states) is not tuple or self.states!=states906(self.budget):
+            raise ValueError("MST_906_EXACT_STATES")
+
+
+def trace906(budget: Budget899) -> BudgetTrace906:
+    return BudgetTrace906(budget,states906(budget))
