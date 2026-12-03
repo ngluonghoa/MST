@@ -68,3 +68,35 @@ class Fixture870:
     def digest(self) -> str:
         return _digest849((self.key, sha256(self.input_bytes).hexdigest(),
                            sha256(self.expected_bytes).hexdigest()))
+
+@dataclass(frozen=True)
+class FixturePlan871:
+    manifest: Manifest854
+    declared_at: datetime
+    fixtures: tuple[Fixture870, ...]
+
+    def __post_init__(self) -> None:
+        require_utc(self.declared_at)
+        if type(self.manifest) is not Manifest854:
+            raise ValueError("MST_871_EXACT_MANIFEST")
+        self.manifest.__post_init__()
+        if self.declared_at > self.manifest.run.created_at:
+            raise ValueError("MST_871_PLAN_BEFORE_RUN")
+        self._inventory()
+
+    def _inventory(self) -> None:
+        if type(self.fixtures) is not tuple or not 1 <= len(self.fixtures) <= 4096:
+            raise ValueError("MST_871_BOUNDED_FIXTURES")
+        for f in self.fixtures:
+            if type(f) is not Fixture870:
+                raise ValueError("MST_871_TYPED_FIXTURE")
+            f.__post_init__()
+        keys = tuple(f.key for f in self.fixtures)
+        if keys != tuple(sorted(set(keys))):
+            raise ValueError("MST_871_CANONICAL_FIXTURE_KEYS")
+        if sum(len(f.input_bytes)+len(f.expected_bytes) for f in self.fixtures) > 16777216:
+            raise ValueError("MST_871_BOUNDED_TOTAL_BYTES")
+
+    @property
+    def digest(self) -> str:
+        return _digest849((self.manifest.digest, self.declared_at, tuple(f.digest for f in self.fixtures)))
