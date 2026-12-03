@@ -149,3 +149,36 @@ def _sensitivity1047(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Sensit
 
 def sensitivity1047(study: ChainRegime1039) -> tuple[Sensitivity1047, ...]:
     return _sensitivity1047(_matrix1042(study))
+
+@dataclass(frozen=True)
+class Report1048:
+    digest: str
+    evidence: tuple[Observation1020, ...]
+    support: tuple[Support1043, ...]
+    outcomes: tuple[Outcome1026, ...]
+    holding: tuple[Holding1045, ...]
+    contributions: tuple[Contribution1046, ...]
+    sensitivity: tuple[Sensitivity1047, ...]
+    scope: str = "SYNTHETIC_SETTLED_CYCLE_ENTRY_REGIME"
+    sensitivity_is_confidence_interval: bool = False
+    historical_performance_verified: bool = False
+    market_regime_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1048(study: ChainRegime1039) -> Report1048:
+    matrix = _matrix1042(study)
+    pooled = _pool1042(matrix)
+    support = _support1043(matrix)
+    outcomes = tuple(_outcome1026(c) for c in pooled)
+    holding = _holding1045(pooled)
+    contributions = _contributions1046(matrix)
+    cash, actual, rates = cash1033(study.chain), outcomes1034(study.chain), rates1036(study.chain)
+    sums = (sum(r.distribution.wins for r in outcomes), sum(r.distribution.losses for r in outcomes), sum(r.distribution.flats for r in outcomes))
+    expected = (actual.distribution.wins, actual.distribution.losses, actual.distribution.flats)
+    if sums != expected or sum(r.realized_pnl for r in outcomes) != cash.final_cash-cash.initial_cash:
+        raise ValueError("MST_1048_EXACT_OUTCOME_CONSERVATION")
+    if sum(r.duration.realized_shares for r in holding) != rates.sell.executed_shares or any(r.duration.remaining_shares for r in holding):
+        raise ValueError("MST_1048_EXACT_SETTLED_SHARE_CONSERVATION")
+    return Report1048(_digest849({"study": asdict(study)}), evidence1040(study), support,
+                      outcomes, holding, contributions, _sensitivity1047(matrix))
