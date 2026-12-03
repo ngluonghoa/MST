@@ -181,3 +181,29 @@ class Replay895:
 
 def replay895(study: Study892) -> Replay895:
     return Replay895(study,traces894(study))
+
+@dataclass(frozen=True)
+class Lifecycle896:
+    order_id: str
+    state: OrderState666
+    fills: tuple[SimulatedFill665,...]
+
+
+def lifecycle896(replay: Replay895) -> tuple[Lifecycle896,...]:
+    if type(replay) is not Replay895:
+        raise ValueError("MST_896_EXACT_REPLAY")
+    replay.__post_init__()
+    s = replay.study
+    grouped: dict[str,list[SimulatedFill665]] = {}
+    for trace in replay.traces:
+        for a in trace.allocations:
+            for f in a.fills:
+                grouped.setdefault(f.order_id,[]).append(f)
+    terminals = {t.order_id:t for t in s.terminals}
+    result = []
+    for c in s.orders.contenders:
+        o = c.order
+        fills = tuple(grouped.get(o.order_id,[]))
+        state = reconcile_order666(o,fills,s.orders.calendar.cutoff,terminal=terminals.get(o.order_id))
+        result.append(Lifecycle896(o.order_id,state,fills))
+    return tuple(result)
