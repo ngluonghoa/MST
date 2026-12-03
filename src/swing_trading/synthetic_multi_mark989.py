@@ -10,3 +10,16 @@ def cutoffs989(plan: MultiCash979) -> tuple[datetime, ...]:
     rows = events981(plan)
     return tuple(sorted({plan.buys.plan.cutoff,plan.cutoff,*(r.event.at for r in rows),
         *(b.replay.plan.sells.orders.calendar.cutoff for b in plan.books)}))
+
+from .synthetic_constrained_mark949 import Holding950, inventory950
+from .synthetic_multi_cash979 import validate980, _asof983
+
+
+def inventory990(plan: MultiCash979, at: datetime) -> tuple[Holding950, ...]:
+    validate980(plan)
+    _asof983(plan,at)
+    rows = tuple(h for book in plan.books for h in inventory950(book,at))
+    keys = tuple((h.instrument_id,h.venue) for h in rows)
+    if keys != tuple(sorted(set(keys))):
+        raise ValueError("MST_990_UNIQUE_BOOK_INVENTORY")
+    return rows
