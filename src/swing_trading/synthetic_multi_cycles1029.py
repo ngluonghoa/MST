@@ -162,3 +162,34 @@ def rates1036(chain: Chain1032) -> OrderMetrics946:
                  for r in lifecycle896(b.replay.plan.buys.budget.replay))
     sells = tuple(q for b in books for q in _sell_quantities945(b.replay))
     return OrderMetrics946(_rates945(buys),_rates945(sells),_rates945(buys+sells))
+
+from .synthetic_constrained_mark949 import Sample954, Equity953, Drawdown956, _revision_inventory955, _drawdown956
+from .synthetic_multi_roundtrip999 import MultiRoundtripReport1008, report1008
+
+
+@dataclass(frozen=True)
+class CycleMarks1037:
+    buy: tuple[Sample954,...]
+    sell: tuple[Sample954,...]
+    max_age_seconds: int
+
+
+@dataclass(frozen=True)
+class ChainMarked1037:
+    rows: tuple[Equity953,...]
+    drawdown: Drawdown956
+    reports: tuple[MultiRoundtripReport1008,...]
+
+
+def marked1037(chain: Chain1032, samples: tuple[CycleMarks1037,...]) -> ChainMarked1037:
+    cash1033(chain)
+    if type(samples) is not tuple or len(samples)!=len(chain.cycles) or any(type(s) is not CycleMarks1037 for s in samples):
+        raise ValueError("MST_1037_EXACT_SAMPLE_INVENTORY")
+    reports = tuple(report1008(c.plan,s.buy,s.sell,s.max_age_seconds) for c,s in zip(chain.cycles,samples))
+    _revision_inventory955(tuple(p for s in samples for p in s.buy+s.sell))
+    rows = tuple(r for report in reports for r in report.rows)
+    if any(a.at>b.at for a,b in zip(rows,rows[1:])):
+        raise ValueError("MST_1037_EXACT_CYCLE_CLOCK")
+    if rows[0].equity!=chain.initial_cash or rows[-1].equity!=chain.final_cash:
+        raise ValueError("MST_1037_EXACT_CHAIN_EQUITY")
+    return ChainMarked1037(rows,_drawdown956(rows),reports)
