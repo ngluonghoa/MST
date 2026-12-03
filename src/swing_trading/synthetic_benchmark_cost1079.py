@@ -61,3 +61,41 @@ def sells1081(replay: Replay925) -> tuple[FillCost1079,...]:
             raise ValueError("MST_1081_EXACT_SALE_PROCEEDS")
         rows.append(row)
     return tuple(rows)
+
+
+@dataclass(frozen=True)
+class CostTotals1082:
+    buy_gross: Fraction
+    sell_gross: Fraction
+    buy_commission: Fraction
+    sell_commission: Fraction
+    sell_tax: Fraction
+    buy_slippage: Fraction
+    sell_slippage: Fraction
+    gross_pnl: Fraction
+    total_cost: Fraction
+    net_pnl: Fraction
+
+
+def totals1082(rows: tuple[FillCost1079,...]) -> CostTotals1082:
+    if any(type(r) is not FillCost1079 for r in rows):
+        raise ValueError("MST_1082_EXACT_FILL_COST")
+    buy = tuple(r for r in rows if r.fill.action is VNAction.BUY)
+    sell = tuple(r for r in rows if r.fill.action is VNAction.EXIT_LONG_SELL)
+    if len(buy)+len(sell)!=len(rows) or sum(r.fill.shares for r in buy)!=sum(r.fill.shares for r in sell):
+        raise ValueError("MST_1082_FLAT_BOOK_INVENTORY")
+    bg = sum((r.gross for r in buy),Fraction(0))
+    sg = sum((r.gross for r in sell),Fraction(0))
+    bc = sum((r.commission for r in buy),Fraction(0))
+    sc = sum((r.commission for r in sell),Fraction(0))
+    tax = sum((r.tax for r in sell),Fraction(0))
+    bs = sum((r.slippage for r in buy),Fraction(0))
+    ss = sum((r.slippage for r in sell),Fraction(0))
+    cost = bc+sc+tax+bs+ss
+    if sg-bg-cost!=sum((r.cash_delta for r in rows),Fraction(0)):
+        raise ValueError("MST_1082_EXACT_NET_PNL")
+    return CostTotals1082(bg,sg,bc,sc,tax,bs,ss,sg-bg,cost,sg-bg-cost)
+
+
+def book1082(replay: Replay925) -> CostTotals1082:
+    return totals1082(buys1080(replay)+sells1081(replay))
