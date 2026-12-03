@@ -55,3 +55,22 @@ def tagged1041(study: ChainRegime1039) -> tuple[CycleTagged1041, ...]:
     if len({r.tagged.lot.key for r in rows}) != len(rows):
         raise ValueError("MST_1041_UNIQUE_CHAIN_LOTS")
     return rows
+
+
+def _matrix1042(study: ChainRegime1039) -> tuple[tuple[Cohort1024, ...], ...]:
+    evidence1040(study)
+    matrix = tuple(cohorts1024(s) for s in study.studies)
+    keys = tuple(lot.key for row in matrix for cohort in row for lot in cohort.lots)
+    if len(set(keys)) != len(keys):
+        raise ValueError("MST_1042_EXACT_CHAIN_PARTITION")
+    return matrix
+
+
+def _pool1042(matrix: tuple[tuple[Cohort1024, ...], ...]) -> tuple[Cohort1024, ...]:
+    return tuple(Cohort1024(regime, tuple(l for row in matrix for l in row[i].lots),
+                            tuple(a for row in matrix for a in row[i].allocations))
+                 for i, regime in enumerate(Regime1019))
+
+
+def cohorts1042(study: ChainRegime1039) -> tuple[Cohort1024, ...]:
+    return _pool1042(_matrix1042(study))
