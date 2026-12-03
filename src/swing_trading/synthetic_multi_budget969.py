@@ -44,3 +44,22 @@ def validate_ids970(plan: MultiBudget969) -> None:
                    for p in b.replay.study.orders.calendar.pools for q in p.evidence.observations)
     if any(len(x) != len(set(x)) for x in (orders, alerts, quotes)):
         raise ValueError("MST_970_REUSED_GLOBAL_ID")
+
+from .synthetic_shared_budget899 import Event901, Kind901, events901
+
+
+@dataclass(frozen=True)
+class MultiEvent971:
+    book: int
+    ordinal: int
+    event: Event901
+
+
+def events971(plan: MultiBudget969) -> tuple[MultiEvent971, ...]:
+    validate_ids970(plan)
+    rows = tuple(MultiEvent971(i, j, e) for i, b in enumerate(plan.books)
+                 for j, e in enumerate(events901(b)))
+    if len(rows) > 8192:
+        raise ValueError("MST_971_BOUNDED_EVENTS")
+    rank = {Kind901.RESERVE: 0, Kind901.RELEASE: 1, Kind901.FILL: 2}
+    return tuple(sorted(rows, key=lambda x: (x.event.at, rank[x.event.kind], x.book, x.ordinal)))
