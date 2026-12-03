@@ -235,10 +235,11 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 3 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 10 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 11 | KEEP | HIGH_FAN_IN |
+| synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 0 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 3 | KEEP | none |
-| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 18 | KEEP | HIGH_FAN_IN |
+| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 19 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 7 | KEEP | none |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 5 | KEEP | none |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
@@ -246,7 +247,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_selection819 | domain_and_reference | 279 | 10 | 15 | 1 | KEEP | none |
 | synthetic_settled919 | domain_and_reference | 311 | 7 | 17 | 2 | KEEP | none |
 | synthetic_shared879 | domain_and_reference | 343 | 10 | 17 | 2 | KEEP | none |
-| synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 4 | KEEP | none |
+| synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 5 | KEEP | none |
 | synthetic_shared_sale909 | domain_and_reference | 344 | 13 | 19 | 5 | KEEP | none |
 | synthetic_shared_sessions889 | domain_and_reference | 275 | 8 | 18 | 4 | KEEP | none |
 | synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 2 | KEEP | none |

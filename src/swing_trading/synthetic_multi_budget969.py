@@ -184,3 +184,22 @@ def metrics977(trace: MultiTrace976) -> MultiMetrics977:
         raise ValueError("MST_977_FINAL_LIFECYCLE_CONSERVATION")
     return MultiMetrics977(c, r, c - r, risk[-1], max(x[1] for x in cash), max(risk),
                            min(a - b for a, b in cash), max(active), acquired)
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class MultiReport978:
+    digest: str
+    metrics: MultiMetrics977
+    scope: str = "SYNTHETIC_MULTI_INSTRUMENT_SHARED_BUY_BUDGET"
+    decision: str = "NO_TRADE"
+    real_account_verified: bool = False
+    actual_exchange_priority_verified: bool = False
+    settlement_verified: bool = False
+
+
+def report978(trace: MultiTrace976) -> MultiReport978:
+    metrics = metrics977(trace)
+    return MultiReport978(_digest849(asdict(trace)), metrics)
