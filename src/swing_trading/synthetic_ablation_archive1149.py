@@ -184,3 +184,30 @@ class AblationArchive1155:
         self.inputs.__post_init__()
         if self.inputs.dataset_bytes!=fixture_bytes1155(self.ablation,self.policy):
             raise ValueError("MST_1155_EXACT_FIXTURE_BYTES")
+
+def scope1156(archive: AblationArchive1155) -> None:
+    if type(archive) is not AblationArchive1155:
+        raise ValueError("MST_1156_TYPED_ARCHIVE")
+    archive.__post_init__()
+    m = archive.inputs.manifest
+    w = archive.ablation.workload
+    if m.dataset.provider_id!="MST_SYNTHETIC_ABC" or m.protocol.seed!=archive.policy.seed:
+        raise ValueError("MST_1156_EXACT_SYNTHETIC_PROVIDER_SEED")
+    if m.protocol.benchmarks!=tuple(sorted(k.value for k in Mode840)):
+        raise ValueError("MST_1156_EXACT_ABC_COMPARATORS")
+    if m.versions.label!=w.label_policy or not {"source-policy:"+w.source_policy,"cost-policy:"+w.cost_policy}<=set(m.protocol.limitations):
+        raise ValueError("MST_1156_SHARED_POLICIES")
+    _cases1156(archive)
+
+
+def _cases1156(archive: AblationArchive1155) -> None:
+    m = archive.inputs.manifest
+    w = archive.ablation.workload
+    universe = set(m.study.universe)-{i for i,_ in m.study.exclusions}
+    for c in w.cases:
+        if c.instrument not in universe:
+            raise ValueError("MST_1156_ELIGIBLE_INSTRUMENT")
+        if not m.study.start<=c.decision_at<c.label_end<=c.label_known_at<=w.report_at<=m.study.stop:
+            raise ValueError("MST_1156_EXACT_STUDY_CLOCK")
+        if c.label_end-c.decision_at!=timedelta(seconds=m.protocol.label_horizon_seconds):
+            raise ValueError("MST_1156_EXACT_LABEL_HORIZON")
