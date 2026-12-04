@@ -209,3 +209,44 @@ def _sell_capacity1124(row: QuoteRecord1123) -> None:
     filled = sum(f.shares for f in row.fills)
     if not 0<=filled<=min(row.settled_before,row.eligible_remaining):
         raise ValueError("MST_1124_SETTLED_ELIGIBLE_CAPACITY")
+
+from .synthetic_constrained_metrics939 import _rates945
+
+
+@dataclass(frozen=True)
+class Detail1125:
+    fills: tuple[FillRecord1119,...]
+    allocations: tuple[AllocationRecord1120,...]
+    orders: tuple[OrderRecord1121,...]
+    quotes: tuple[QuoteRecord1123,...]
+    nonfills: tuple[NonFill1122,...]
+
+
+def _quotes1125(study: Study1050) -> tuple[QuoteRecord1123,...]:
+    return tuple(row for arm,chain in (("primary",study.primary),("reference",study.reference))
+                 for i,cycle in enumerate(chain.cycles) for b in cycle.plan.books
+                 for row in buy_quotes1123(arm,i,b.replay.plan.buys.budget.replay)+sell_quotes1124(arm,i,b.replay))
+
+
+def _reconcile1125(detail: Detail1125, review: Review1107) -> None:
+    costs = Counter((r.arm,r.cycle,r.cost.fill) for r in detail.fills)
+    orders = Counter((r.arm,r.cycle,f) for r in detail.orders for f in r.fills)
+    quotes = Counter((r.arm,r.cycle,f) for r in detail.quotes for f in r.fills)
+    if costs!=orders or costs!=quotes:
+        raise ValueError("MST_1125_EXACT_FILL_INVENTORIES")
+    execution = review.views.execution.execution
+    for arm,expected in (("primary",execution.primary),("reference",execution.reference)):
+        buy = tuple((r.state.filled,r.state.remaining) for r in detail.orders if r.arm==arm and r.order.action is VNAction.BUY)
+        sell = tuple((r.state.filled,r.state.remaining) for r in detail.orders if r.arm==arm and r.order.action is VNAction.EXIT_LONG_SELL)
+        if (_rates945(buy),_rates945(sell),_rates945(buy+sell))!=(expected.buy,expected.sell,expected.combined):
+            raise ValueError("MST_1125_EXACT_EXECUTION_TOTALS")
+    if detail.nonfills!=nonfills1122(detail.orders):
+        raise ValueError("MST_1125_EXACT_NONFILL_INVENTORY")
+
+
+def details1125(study: Study1050, review: Review1107) -> Detail1125:
+    fills = fills1119(review)
+    orders = orders1121(study)
+    detail = Detail1125(fills,allocations1120(study,fills),orders,_quotes1125(study),nonfills1122(orders))
+    _reconcile1125(detail,review)
+    return detail
