@@ -170,3 +170,16 @@ def phase_rows1135(supplied: PhaseInventory651) -> tuple[dict[str,object],...]:
                      "candidate_conversion":_encoded1134(candidate[h.setup]),
                      "early_conversion":_encoded1134(early[h.setup]),"first_actionable_utc":None})
     return tuple(rows)
+
+def coverage_rows1136(fixture: DetectorFixture1131) -> tuple[dict[str,object],...]:
+    fixture.__post_init__()
+    rows: list[dict[str,object]] = []
+    for w in fixture.study.coverage:
+        deficiencies = tuple(name for name,complete in
+                            (("DETECTOR_INCOMPLETE",w.detector_complete),("LABELS_INCOMPLETE",w.labels_complete))
+                            if not complete)
+        rows.append({"symbol_day_id":w.symbol_day_id,"start_utc":w.start_utc.isoformat(),
+                     "end_utc":w.end_utc.isoformat(),"detector_complete":w.detector_complete,
+                     "labels_complete":w.labels_complete,"deficiencies":deficiencies,
+                     "provider_error_verified":False,"evidence_sha256":_sha1134(w)})
+    return tuple(rows)
