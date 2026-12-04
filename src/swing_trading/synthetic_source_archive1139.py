@@ -222,3 +222,14 @@ def output1147(archive: SourceArchive1145, completed_at: datetime) -> Output857:
     artifacts += (audit,)
     counts = tuple((kind,sum(a.kind is kind for a in artifacts)) for kind in Kind856)
     return Output857(archive.inputs,artifacts,counts,completed_at)
+
+def verify1148(archive: SourceArchive1145, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1148_TYPED_SOURCE_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.inputs:
+        raise ValueError("MST_1148_EXACT_SOURCE_INPUT")
+    rebuilt = output1147(archive,supplied.completed_at)
+    if rebuilt.artifacts!=supplied.artifacts or rebuilt.digest!=supplied.digest:
+        raise ValueError("MST_1148_REBUILT_SOURCE_FAULT_ARCHIVE")
+    return rebuilt
