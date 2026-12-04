@@ -55,6 +55,13 @@ class HostedAuditTests(unittest.TestCase):
                        lambda g, i: ({"native_activation": {}}, [], {}),
                        lambda g, s, r: {"main_sha": A}, lambda x: x)
 
+    def test_main_drift_before_verifier_snapshot_rejected(self):
+        heads = iter([B, A])
+        with self.assertRaisesRegex(ValueError, "HOSTED_MAIN_CHANGED"):
+            full_audit(lambda p: {"commit": {"sha": next(heads)}}, 214,
+                       lambda g, i: ({"native_activation": {}}, [], {}),
+                       lambda g, s, r: {"main_sha": A}, lambda x: x)
+
 
 class HostedWorkflowRouteTests(unittest.TestCase):
     def test_exact_owner_command_and_read_only_routes(self):

@@ -408,6 +408,33 @@ class TestBatchNative(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 verify(data.__getitem__, state, records)
 
+    def test_native_pending_inventory_rejects_malformed_pr_shapes(self):
+        state, data, records = self.native_fixture()
+        path = "/pulls?state=open&per_page=100&page=1"
+        bad_rows = (None, [], 1, "not a PR",
+                    dict(self.open_pr(8), head=None),
+                    dict(self.open_pr(8), base=[]),
+                    dict(self.open_pr(8), head={"sha": True}),
+                    dict(self.open_pr(8), draft=1))
+        for bad in bad_rows:
+            data[path] = [bad]
+            with self.subTest(bad=bad), self.assertRaisesRegex(
+                    ValueError, "CEP002_OPEN_PR_IDENTITY"):
+                verify(data.__getitem__, state, records)
+
+    def test_native_review_requires_exact_ledger_sha_and_boolean_match(self):
+        state, data, records = self.native_fixture()
+        snapshot = verify(data.__getitem__, state, records)
+        self.assertEqual(native_review(snapshot)["pre_end"], "REVIEW_REQUIRED")
+        for field, bad in (("last_verified_ledger_main", None),
+                           ("last_verified_ledger_main", "x" * 40),
+                           ("last_verified_ledger_main", True),
+                           ("main_matches_ledger", 1),
+                           ("main_matches_ledger", None)):
+            with self.subTest(field=field, bad=bad), self.assertRaisesRegex(
+                    ValueError, "CEP002_NATIVE_REVIEW_SNAPSHOT"):
+                native_review(dict(snapshot, **{field: bad}))
+
     def test_native_review_does_not_promote_unverified_snapshot(self):
         for b in ({"pre_end": "NOT_MET"}, {"pre_end": "REVIEW_REQUIRED"}):
             with self.assertRaisesRegex(ValueError, "CEP002_NATIVE_REVIEW_SNAPSHOT"):

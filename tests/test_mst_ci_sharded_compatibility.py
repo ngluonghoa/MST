@@ -62,6 +62,19 @@ class ShardedCompatibilityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CEP002_EXACT_MAIN_PUBLISHER_STATUS"):
             main_status(data.__getitem__, sha, rid)
 
+    def test_sharded_attempt_type_is_exact_for_pr_and_main(self):
+        for event in ("push", "pull_request"):
+            for bad in (True, 1.0, "1", None, 0, -1, 2):
+                sha, rid, data = self.setup_sharded(event)
+                data[f"/actions/runs/{rid}"]["run_attempt"] = 1
+                jobs = data[f"/actions/runs/{rid}/jobs?filter=latest&per_page=100"]["jobs"]
+                for job in jobs:
+                    job["run_attempt"] = 1
+                jobs[0]["run_attempt"] = bad
+                with self.subTest(event=event, bad=bad), self.assertRaisesRegex(
+                        ValueError, "CEP002_MIXED_RUN_ATTEMPT"):
+                    native_job_status(data.__getitem__, sha, rid, "SHARDED", event)
+
     def test_pr_native_job_set_and_expected_skip(self):
         sha, rid, data = self.setup_sharded("pull_request")
         native_job_status(data.__getitem__, sha, rid, "SHARDED", "pull_request")
