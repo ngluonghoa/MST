@@ -139,3 +139,17 @@ def counts1143(rows: tuple[ProbeResult1140,...]) -> ProbeCounts1143:
     if counts.attempts!=counts.downstream+counts.unclassified+counts.parser_rejected+counts.empty:
         raise ValueError("MST_1143_EXACT_ATTEMPT_RECONCILIATION")
     return counts
+
+@dataclass(frozen=True)
+class EndpointCounts1144:
+    endpoint: ProbeEndpoint
+    counts: ProbeCounts1143
+
+
+def endpoint_counts1144(rows: tuple[ProbeResult1140,...]) -> tuple[EndpointCounts1144,...]:
+    grouped = tuple(EndpointCounts1144(e,counts1143(tuple(r for r in rows if r.fixture.endpoint is e)))
+                    for e in ProbeEndpoint if any(r.fixture.endpoint is e for r in rows))
+    total = counts1143(rows)
+    if sum(g.counts.attempts for g in grouped)!=total.attempts:
+        raise ValueError("MST_1144_EXACT_ENDPOINT_DENOMINATOR")
+    return grouped
