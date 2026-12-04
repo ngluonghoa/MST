@@ -97,3 +97,26 @@ class ProbePlan1141:
 def inventory1141(plan: ProbePlan1141) -> tuple[ProbeResult1140,...]:
     plan.__post_init__()
     return tuple(replay1140(p) for p in plan.attempts)
+
+@dataclass(frozen=True)
+class SourceError1142:
+    probe_id: str
+    endpoint: ProbeEndpoint
+    checked_at: datetime
+    response_digest: str
+    failure_class: str
+    provider_error_authenticated: bool = False
+
+
+def errors1142(rows: tuple[ProbeResult1140,...]) -> tuple[SourceError1142,...]:
+    out: list[SourceError1142] = []
+    for r in rows:
+        if replay1140(r.fixture)!=r:
+            raise ValueError("MST_1142_REBUILT_PROBE_OUTCOME")
+        if r.observation is not None and r.observation.state is ProbeState.RETURNED_EMPTY:
+            continue
+        reason = r.parser_failure if r.observation is None else r.observation.state.value
+        if reason is None:
+            raise ValueError("MST_1142_EXPLICIT_FAILURE_CLASS")
+        out.append(SourceError1142(r.fixture.probe_id,r.fixture.endpoint,r.fixture.checked_at,r.response_digest,reason))
+    return tuple(out)
