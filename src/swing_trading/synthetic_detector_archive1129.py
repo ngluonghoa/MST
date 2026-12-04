@@ -211,3 +211,14 @@ def output1137(archive: DetectorArchive1132, completed_at: datetime) -> Output85
                 "historical_backtest_run":False,"out_of_sample_verified":False})
     counts = tuple((kind,int(kind in (Kind856.EVENT,Kind856.AUDIT))) for kind in Kind856)
     return Output857(archive.inputs,(event,audit),counts,completed_at)
+
+def verify1138(archive: DetectorArchive1132, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1138_TYPED_DETECTOR_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.inputs:
+        raise ValueError("MST_1138_EXACT_DETECTOR_INPUT")
+    rebuilt = output1137(archive,supplied.completed_at)
+    if rebuilt.digest!=supplied.digest or rebuilt!=supplied:
+        raise ValueError("MST_1138_REBUILT_DETECTOR_ARCHIVE")
+    return rebuilt
