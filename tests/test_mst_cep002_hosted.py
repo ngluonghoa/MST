@@ -34,6 +34,61 @@ class HostedAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HOSTED_COMMIT_HEAD"):
             BulkCommitRead(get)("/pulls/1")
 
+    def test_bulk_inventory_missing_duplicate_and_conflict_rejected(self):
+        for rows in ([row(A)], [row(A), row(A)], [row(B), row(A)]):
+            def get(path):
+                return rows if "/commits?" in path else {
+                    "merged": True, "commits": 2, "head": {"sha": B}}
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "HOSTED_COMMIT"):
+                BulkCommitRead(get)("/pulls/1")
+        def get(path):
+            if path == "/commits/" + A:
+                return row(A)
+            if path == "/pulls/1":
+                return {"merged": True, "commits": 2, "head": {"sha": B}}
+            altered = row(A)
+            altered["commit"]["message"] = "conflicting immutable evidence"
+            return [altered, row(B)]
+        reader = BulkCommitRead(get)
+        reader("/commits/" + A)
+        with self.assertRaisesRegex(ValueError, "HOSTED_COMMIT_CONFLICT"):
+            reader("/pulls/1")
+        self.assertEqual(reader("/commits/" + A), row(A))
+
+    def test_all_mutable_evidence_paths_are_read_live(self):
+        calls = []
+        def get(path):
+            calls.append(path)
+            return {"revision": len(calls)}
+        reader = BulkCommitRead(get)
+        paths = ("/branches/main", "/issues/214", "/issues/214/comments",
+                 "/actions/runs/1", "/actions/runs/1/jobs?filter=latest&per_page=100",
+                 "/commits/" + A + "/status", "/commits/" + A + "/check-runs")
+        for path in paths:
+            self.assertNotEqual(reader(path), reader(path))
+        self.assertEqual(reader.calls, 2 * len(paths))
+        self.assertEqual(reader.hits, 0)
+
+    def test_full_audit_uses_exact_snapshot_and_existing_verifier(self):
+        state, records = {"native_activation": {}}, [{"checkpoint": 508}]
+        events = []
+        def snapshot(get, issue):
+            self.assertEqual(issue, 214)
+            events.append("snapshot")
+            return state, list(records), {}
+        def verify(get, supplied_state, supplied_records):
+            self.assertEqual((supplied_state, supplied_records), (state, records))
+            events.append("verify")
+            return {"main_sha": A, "bcg": "PASS"}
+        def review(evidence):
+            events.append("review")
+            return evidence
+        report = full_audit(lambda p: {"commit": {"sha": A}}, 214, snapshot, verify, review)
+        self.assertEqual(events, ["snapshot", "verify", "review", "snapshot"])
+        self.assertEqual(len(report["ledger_fingerprint"]), 64)
+        self.assertFalse(report["acceptance_authority"])
+        self.assertFalse(report["incremental_baseline_authorized"])
+
     def test_full_live_no_authority(self):
         def get(path):
             self.assertEqual(path, "/branches/main")
@@ -50,6 +105,13 @@ class HostedAuditTests(unittest.TestCase):
             full_audit(lambda p: {"commit": {"sha": A}}, 214, lambda g, i: next(states),
                        lambda g, s, r: {"main_sha": A}, lambda x: x)
         heads = iter([A, B])
+        with self.assertRaisesRegex(ValueError, "HOSTED_MAIN_CHANGED"):
+            full_audit(lambda p: {"commit": {"sha": next(heads)}}, 214,
+                       lambda g, i: ({"native_activation": {}}, [], {}),
+                       lambda g, s, r: {"main_sha": A}, lambda x: x)
+
+    def test_main_drift_before_verifier_snapshot_rejected(self):
+        heads = iter([B, A])
         with self.assertRaisesRegex(ValueError, "HOSTED_MAIN_CHANGED"):
             full_audit(lambda p: {"commit": {"sha": next(heads)}}, 214,
                        lambda g, i: ({"native_activation": {}}, [], {}),

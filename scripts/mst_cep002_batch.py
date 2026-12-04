@@ -141,14 +141,17 @@ def native_pending_prs(get):
         rows = get(f"/pulls?state=open&per_page=100&page={page}")
         require(isinstance(rows, list) and len(rows) <= 100, "CEP002_OPEN_PR_PAGE")
         for pr in rows:
+            require(isinstance(pr, dict), "CEP002_OPEN_PR_IDENTITY")
             number = pr.get("number")
+            head, base = pr.get("head"), pr.get("base")
             require(positive(number) and number not in seen
                     and type(pr.get("draft")) is bool
-                    and sha(pr.get("head", {}).get("sha"))
-                    and sha(pr.get("base", {}).get("sha")), "CEP002_OPEN_PR_IDENTITY")
+                    and isinstance(head, dict) and isinstance(base, dict)
+                    and sha(head.get("sha")) and sha(base.get("sha")),
+                    "CEP002_OPEN_PR_IDENTITY")
             seen.add(number)
-            row = {"pr": number, "head": pr["head"]["sha"],
-                   "base": pr["base"]["sha"], "draft": pr["draft"]}
+            row = {"pr": number, "head": head["sha"],
+                   "base": base["sha"], "draft": pr["draft"]}
             (parked if number in PARKED_DRAFTS and pr["draft"] else active).append(row)
         if len(rows) < 100:
             return sorted(active, key=lambda p: p["pr"]), sorted(parked, key=lambda p: p["pr"])
@@ -159,7 +162,9 @@ def native_review(batch):
     """A verified snapshot is ready for consistency review, not permission to stop."""
     require(batch.get("pre_end") == "REVIEW_REQUIRED"
             and "active_open_prs" in batch and "parked_drafts" in batch
-            and "main_matches_ledger" in batch, "CEP002_NATIVE_REVIEW_SNAPSHOT")
+            and type(batch.get("main_matches_ledger")) is bool
+            and sha(batch.get("last_verified_ledger_main")),
+            "CEP002_NATIVE_REVIEW_SNAPSHOT")
     result = dict(batch)
     result.update(execution_mode="BATCH_NATIVE", turn_gate="MEASUREMENT_ONLY",
                   turn_target=None, may_close_automatically=False,
@@ -390,7 +395,8 @@ def native_job_status(get, commit, run_id, schema, event):
     jobs = payload["jobs"]
     if schema == "SHARDED":
         attempt = get(f"/actions/runs/{run_id}")["run_attempt"]
-        require(positive(attempt) and all(j.get("run_attempt") == attempt for j in jobs),
+        require(positive(attempt) and all(type(j.get("run_attempt")) is int
+                and j["run_attempt"] == attempt for j in jobs),
                 "CEP002_MIXED_RUN_ATTEMPT")
     require(payload["total_count"] == len(jobs) == len(required)
             and {j["name"] for j in jobs} == required, "CEP002_MAIN_JOB_SET")
