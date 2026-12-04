@@ -94,3 +94,49 @@ def _allocation_cash1120(rows: tuple[AllocationRecord1120,...], fills: tuple[Fil
         expected = (f.cost.fill.shares,-f.cost.cash_delta if f.cost.fill.action is VNAction.BUY else f.cost.cash_delta)
         if totals.get(key)!=expected:
             raise ValueError("MST_1120_EXACT_LOT_CASH_AND_SHARES")
+
+from .synthetic_execution659 import (OrderIntent660, OrderState666, Terminal666,
+                                     SimulatedFill665, Lifecycle666, reconcile_order666)
+from .synthetic_shared_sessions889 import Study892, Lifecycle896, lifecycle896
+from .synthetic_settled919 import Order926, orders926
+
+
+@dataclass(frozen=True)
+class OrderRecord1121:
+    arm: str
+    cycle: int
+    cutoff: datetime
+    order: OrderIntent660
+    state: OrderState666
+    terminal: Terminal666 | None
+    fills: tuple[SimulatedFill665,...]
+
+    def __post_init__(self) -> None:
+        _scope1119(self.arm,self.cycle)
+        if reconcile_order666(self.order,self.fills,self.cutoff,terminal=self.terminal)!=self.state:
+            raise ValueError("MST_1121_EXACT_LIFECYCLE")
+        if self.state.state in (Lifecycle666.OPEN,Lifecycle666.PARTIAL):
+            raise ValueError("MST_1121_SETTLED_TERMINAL_ONLY")
+
+
+def _orders1121(arm: str, cycle: int, study: Study892,
+                results: tuple[Lifecycle896,...] | tuple[Order926,...]) -> tuple[OrderRecord1121,...]:
+    orders = {c.order.order_id:c.order for c in study.orders.contenders}
+    terminals = {t.order_id:t for t in study.terminals}
+    if set(orders)!={r.order_id for r in results} or len(orders)!=len(results):
+        raise ValueError("MST_1121_EXACT_ORDER_INVENTORY")
+    return tuple(OrderRecord1121(arm,cycle,study.orders.calendar.cutoff,orders[r.order_id],
+                                r.state,terminals.get(r.order_id),r.fills) for r in results)
+
+
+def orders1121(study: Study1050) -> tuple[OrderRecord1121,...]:
+    rows: list[OrderRecord1121] = []
+    for arm,chain in (("primary",study.primary),("reference",study.reference)):
+        for i,cycle in enumerate(chain.cycles):
+            for book in cycle.plan.books:
+                buy = book.replay.plan.buys.budget.replay
+                rows.extend(_orders1121(arm,i,buy.study,lifecycle896(buy)))
+                rows.extend(_orders1121(arm,i,book.replay.plan.sells,orders926(book.replay)))
+    if len({(r.arm,r.order.order_id) for r in rows})!=len(rows):
+        raise ValueError("MST_1121_UNIQUE_ORDER")
+    return tuple(rows)
