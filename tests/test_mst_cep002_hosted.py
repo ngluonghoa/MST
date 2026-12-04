@@ -54,3 +54,37 @@ class HostedAuditTests(unittest.TestCase):
             full_audit(lambda p: {"commit": {"sha": next(heads)}}, 214,
                        lambda g, i: ({"native_activation": {}}, [], {}),
                        lambda g, s, r: {"main_sha": A}, lambda x: x)
+
+
+class HostedWorkflowRouteTests(unittest.TestCase):
+    def test_exact_owner_command_and_read_only_routes(self):
+        from pathlib import Path
+        workflow = (Path(__file__).resolve().parents[1] /
+                    ".github/workflows/mst-cep002-hosted.yml").read_text()
+        triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
+        self.assertEqual(triggers, """  workflow_dispatch:
+  issue_comment:
+    types: [created]
+  push:
+    branches:
+      - 'mst/cep002-hosted-v3'
+""".rstrip("\n"))
+        permission_block = workflow.split("\npermissions:\n", 1)[1].split("\njobs:\n", 1)[0]
+        self.assertEqual(permission_block.splitlines(), [
+            "  contents: read", "  issues: read", "  pull-requests: read",
+            "  actions: read", "  checks: read", "  statuses: read"])
+        job_guard = workflow.split("    if: >-\n", 1)[1].split("\n    runs-on:", 1)[0]
+        self.assertEqual(job_guard, """      github.repository == 'ngluonghoa/MST' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/mst/cep002-hosted-v3') ||
+       (github.event_name == 'issue_comment' && github.ref == 'refs/heads/main' &&
+        github.event.action == 'created' && github.event.issue.number == 214 &&
+        !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+        github.actor == 'ngluonghoa' && github.event.comment.user.login == 'ngluonghoa' &&
+        github.event.comment.author_association == 'OWNER' &&
+        github.event.comment.body == 'MST-CEP-002 AUDIT REQUEST'))""")
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("python -m scripts.mst_cep002_batch --issue 214 --hosted-full", workflow)
+        self.assertNotIn("github.event.comment.body }}", workflow)
+        self.assertNotIn("schedule:", workflow)
+        self.assertNotIn("write\n", permission_block)
