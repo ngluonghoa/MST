@@ -99,3 +99,21 @@ def outcomes1103(views: Views1100) -> tuple[int,int]:
         if q.gross_positive_net_pnl-q.gross_negative_net_pnl_magnitude!=net:
             raise ValueError("MST_1103_EXACT_REALIZED_PNL")
     return primary,reference
+
+
+from .vn_backtest_execution_fixture import VNAction
+
+
+def shares1104(views: Views1100) -> tuple[int,int]:
+    e,p,r = views.execution,views.costs.paired,views.regimes
+    primary = sum(x.primary.coverage.realized_shares for x in r.support)
+    reference = sum(x.reference.coverage.realized_shares for x in r.support)
+    for count, orders, arm, duration in ((primary,e.execution.primary,p.primary,e.holding.primary),
+                                        (reference,e.execution.reference,p.reference,e.holding.reference)):
+        buy = sum(x.fill.shares for c in arm.cycles for x in c.rows if x.fill.action is VNAction.BUY)
+        sell = sum(x.fill.shares for c in arm.cycles for x in c.rows if x.fill.action is VNAction.EXIT_LONG_SELL)
+        if count!=buy or count!=sell or count!=orders.buy.executed_shares or count!=orders.sell.executed_shares:
+            raise ValueError("MST_1104_EXACT_SHARE_INVENTORY")
+        if duration.remaining_shares or duration.realized_shares!=count:
+            raise ValueError("MST_1104_EXACT_SETTLED_HOLDING")
+    return primary,reference

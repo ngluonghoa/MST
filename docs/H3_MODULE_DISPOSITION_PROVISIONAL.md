@@ -223,7 +223,7 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_bundle1099 | domain_and_reference | 101 | 11 | 16 | 0 | KEEP | none |
+| synthetic_benchmark_bundle1099 | domain_and_reference | 119 | 11 | 16 | 0 | KEEP | none |
 | synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 1 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 2 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 1 | KEEP | none |
@@ -270,7 +270,7 @@ these require separate consumer, migration and rollback evidence.
 | validation_replay461 | domain_and_reference | 134 | 12 | 19 | 1 | KEEP | none |
 | vcbs_source_contract | source_adapter_and_quality | 175 | 19 | 41 | 0 | KEEP | none |
 | vn_2026_closure_anchors | domain_and_reference | 102 | 8 | 30 | 0 | KEEP | none |
-| vn_backtest_execution_fixture | domain_and_reference | 184 | 18 | 38 | 12 | KEEP | HIGH_FAN_IN |
+| vn_backtest_execution_fixture | domain_and_reference | 184 | 18 | 38 | 13 | KEEP | HIGH_FAN_IN |
 | vn_release_rollback | engineering_governance | 345 | 35 | 97 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | vwap_contract343 | domain_and_reference | 224 | 33 | 72 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | zone_manifest_v03 | domain_and_reference | 269 | 18 | 31 | 10 | KEEP | HIGH_FAN_IN |
