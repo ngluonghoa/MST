@@ -179,7 +179,7 @@ these require separate consumer, migration and rollback evidence.
 | reference_pinned_fd | evidence_and_rights | 163 | 23 | 78 | 1 | IMPROVE | HIGH_BRANCH_SCORE, SILENT_EXCEPT |
 | reference_storage_preflight | evidence_and_rights | 143 | 22 | 82 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | relative_strength421 | domain_and_reference | 155 | 11 | 14 | 3 | KEEP | none |
-| replay | domain_and_reference | 26 | 3 | 5 | 114 | KEEP | HIGH_FAN_IN |
+| replay | domain_and_reference | 26 | 3 | 5 | 115 | KEEP | HIGH_FAN_IN |
 | replay_batch | domain_and_reference | 139 | 13 | 47 | 1 | KEEP | none |
 | rvol_tod_contract | domain_and_reference | 357 | 21 | 75 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | s1_choch442 | domain_and_reference | 119 | 11 | 23 | 7 | KEEP | none |
@@ -223,13 +223,14 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 0 | KEEP | none |
+| synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
+| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 1 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
 | synthetic_concurrent_cycle789 | domain_and_reference | 256 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 2 | KEEP | none |
 | synthetic_constrained_cash929 | domain_and_reference | 208 | 8 | 19 | 4 | KEEP | none |
-| synthetic_constrained_mark949 | domain_and_reference | 251 | 10 | 18 | 5 | KEEP | none |
+| synthetic_constrained_mark949 | domain_and_reference | 251 | 10 | 18 | 6 | KEEP | none |
 | synthetic_constrained_metrics939 | domain_and_reference | 240 | 5 | 17 | 5 | KEEP | none |
 | synthetic_constrained_roundtrip959 | domain_and_reference | 227 | 9 | 17 | 1 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 2 | KEEP | none |
@@ -237,10 +238,10 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 4 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 19 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 20 | KEEP | HIGH_FAN_IN |
 | synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 3 | KEEP | none |
 | synthetic_multi_cash979 | domain_and_reference | 184 | 8 | 20 | 5 | KEEP | none |
-| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 2 | KEEP | none |
+| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 3 | KEEP | none |
 | synthetic_multi_mark989 | domain_and_reference | 136 | 9 | 13 | 1 | KEEP | none |
 | synthetic_multi_metrics1009 | domain_and_reference | 140 | 3 | 14 | 2 | KEEP | none |
 | synthetic_multi_regime1019 | domain_and_reference | 237 | 8 | 15 | 1 | KEEP | none |
@@ -248,7 +249,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 3 | KEEP | none |
 | synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 20 | KEEP | HIGH_FAN_IN |
-| synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 9 | KEEP | none |
+| synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 10 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 9 | KEEP | none |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
 | synthetic_roundtrip779 | domain_and_reference | 223 | 7 | 16 | 2 | KEEP | none |
