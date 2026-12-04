@@ -34,3 +34,23 @@ def cycle1069(cycle: Closed1029) -> CycleEvidence1069:
     if pnl != cycle.settled_cash-cycle.plan.buys.plan.config.initial_cash:
         raise ValueError("MST_1069_EXACT_CASH_PNL")
     return CycleEvidence1069(lots,holding,turnover1015(cycle.plan),orders,pnl)
+
+
+from .synthetic_chain_benchmark1049 import Study1050, matched1052
+
+
+@dataclass(frozen=True)
+class Pair1070:
+    index: int
+    primary: CycleEvidence1069
+    reference: CycleEvidence1069
+
+
+def paired1070(study: Study1050) -> tuple[Pair1070, ...]:
+    matched1052(study)
+    pairs = []
+    for i,(a,b) in enumerate(zip(study.primary.cycles,study.reference.cycles)):
+        left = cycle1069(a)
+        right = left if a is b else cycle1069(b)
+        pairs.append(Pair1070(i,left,right))
+    return tuple(pairs)
