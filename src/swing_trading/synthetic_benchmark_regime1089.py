@@ -1,5 +1,6 @@
 """Synthetic matched benchmark entry-regime comparison; no market classification authority."""
 from dataclasses import dataclass
+from fractions import Fraction
 
 from .synthetic_chain_benchmark1049 import Study1050, matched1052
 from .synthetic_chain_regime1039 import ChainRegime1039
@@ -74,3 +75,21 @@ def support1091(reports: Reports1090) -> tuple[SupportDelta1091,...]:
         x.coverage.closed_lots-y.coverage.closed_lots,x.coverage.realized_shares-y.coverage.realized_shares,
         x.supporting_cycles-y.supporting_cycles,bool(x.coverage.closed_lots and y.coverage.closed_lots))
         for x,y in zip(a,b))
+
+
+@dataclass(frozen=True)
+class RegimePnL1092:
+    regime: Regime1019
+    primary_pnl: Fraction
+    reference_pnl: Fraction
+    return_delta: Fraction
+
+
+def pnl1092(reports: Reports1090, capital: Fraction) -> tuple[RegimePnL1092,...]:
+    if type(capital) is not Fraction or capital<=0:
+        raise ValueError("MST_1092_COMMON_POSITIVE_CAPITAL")
+    a,b = reports.primary.outcomes,reports.reference.outcomes
+    if tuple(x.regime for x in a)!=tuple(Regime1019) or tuple(x.regime for x in b)!=tuple(Regime1019):
+        raise ValueError("MST_1092_EXACT_OUTCOME_LABELS")
+    return tuple(RegimePnL1092(x.regime,x.realized_pnl,y.realized_pnl,
+        (x.realized_pnl-y.realized_pnl)/capital) for x,y in zip(a,b))
