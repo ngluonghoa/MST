@@ -153,3 +153,29 @@ def endpoint_counts1144(rows: tuple[ProbeResult1140,...]) -> tuple[EndpointCount
     if sum(g.counts.attempts for g in grouped)!=total.attempts:
         raise ValueError("MST_1144_EXACT_ENDPOINT_DENOMINATOR")
     return grouped
+
+from .synthetic_manifest849 import Input855
+from .synthetic_portfolio669 import _encode678
+
+
+def fixture_bytes1145(plan: ProbePlan1141) -> bytes:
+    if type(plan) is not ProbePlan1141:
+        raise ValueError("MST_1145_TYPED_PLAN")
+    plan.__post_init__()
+    data = json.dumps(asdict(plan),default=_encode678,sort_keys=True,separators=(",",":")).encode("utf-8")
+    if not 1<=len(data)<=16777216:
+        raise ValueError("MST_1145_BOUNDED_FIXTURE")
+    return data
+
+
+@dataclass(frozen=True)
+class SourceArchive1145:
+    plan: ProbePlan1141
+    inputs: Input855
+
+    def __post_init__(self) -> None:
+        if type(self.inputs) is not Input855:
+            raise ValueError("MST_1145_TYPED_INPUT")
+        self.inputs.__post_init__()
+        if self.inputs.dataset_bytes!=fixture_bytes1145(self.plan):
+            raise ValueError("MST_1145_EXACT_FIXTURE_BYTES")
