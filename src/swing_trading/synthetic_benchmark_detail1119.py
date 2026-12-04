@@ -189,3 +189,23 @@ def buy_quotes1123(arm: str, cycle: int, replay: Replay895) -> tuple[QuoteRecord
     quotes = {q.observation_id:q for p in replay.study.orders.calendar.pools for q in p.evidence.observations}
     return tuple(QuoteRecord1123(arm,cycle,quotes[a.observation_id],a.fills,a.unallocated,a.remaining)
                  for t in replay.traces for a in t.allocations)
+
+from .synthetic_settled919 import Replay925
+
+
+def sell_quotes1124(arm: str, cycle: int, replay: Replay925) -> tuple[QuoteRecord1123,...]:
+    replay.__post_init__()
+    quotes = {q.observation_id:q for p in replay.plan.sells.orders.calendar.pools for q in p.evidence.observations}
+    rows = tuple(QuoteRecord1123(arm,cycle,quotes[q.observation_id],tuple(s.fill for s in q.sales),
+                                q.unallocated,(),q.settled_before,q.eligible_remaining) for q in replay.quotes)
+    for row in rows:
+        _sell_capacity1124(row)
+    return rows
+
+
+def _sell_capacity1124(row: QuoteRecord1123) -> None:
+    if row.quote.action is not VNAction.EXIT_LONG_SELL or row.settled_before is None or row.eligible_remaining is None:
+        raise ValueError("MST_1124_SELL_CAPACITY_EVIDENCE")
+    filled = sum(f.shares for f in row.fills)
+    if not 0<=filled<=min(row.settled_before,row.eligible_remaining):
+        raise ValueError("MST_1124_SETTLED_ELIGIBLE_CAPACITY")
