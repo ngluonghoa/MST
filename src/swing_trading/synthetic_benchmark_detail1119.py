@@ -250,3 +250,42 @@ def details1125(study: Study1050, review: Review1107) -> Detail1125:
     detail = Detail1125(fills,allocations1120(study,fills),orders,_quotes1125(study),nonfills1122(orders))
     _reconcile1125(detail,review)
     return detail
+
+from .synthetic_manifest849 import Artifact856, Kind856, _hex849
+from .synthetic_portfolio669 import _encode678
+
+
+def _artifact1126(kind: Kind856, name: str, payload: object) -> Artifact856:
+    data = json.dumps(payload,default=_encode678,sort_keys=True,separators=(",",":")).encode("utf-8")
+    return Artifact856(kind,name,data)
+
+
+def _group1126(detail: Detail1125, arm: str, cycle: int, bound_digest: str) -> tuple[Artifact856,...]:
+    prefix = f"{arm}-{cycle}"
+    header = {"schema":"mst.synthetic.execution.detail.v1","bound_digest":bound_digest,
+              "arm":arm,"cycle":cycle,"decision":"NO_TRADE"}
+    trades = _artifact1126(Kind856.TRADE,prefix+"-trades",{**header,
+                "fills":[asdict(r) for r in detail.fills if (r.arm,r.cycle)==(arm,cycle)],
+                "allocations":[asdict(r) for r in detail.allocations if (r.arm,r.cycle)==(arm,cycle)]})
+    events = _artifact1126(Kind856.EVENT,prefix+"-execution-events",{**header,
+                "orders":[asdict(r) for r in detail.orders if (r.arm,r.cycle)==(arm,cycle)],
+                "quotes":[asdict(r) for r in detail.quotes if (r.arm,r.cycle)==(arm,cycle)],
+                "event_scope":"SYNTHETIC_EXECUTION_NOT_DETECTOR_EVENTS"})
+    residual = [asdict(r) for r in detail.nonfills if (r.arm,r.cycle)==(arm,cycle)]
+    if residual:
+        return trades,events,_artifact1126(Kind856.NON_FILL,prefix+"-nonfills",{**header,"rows":residual})
+    return trades,events
+
+
+def artifacts1126(detail: Detail1125, bound_digest: str) -> tuple[Artifact856,...]:
+    if not _hex849(bound_digest,64):
+        raise ValueError("MST_1126_BOUND_DIGEST")
+    groups = sorted({(r.arm,r.cycle) for r in detail.orders})
+    audit = _artifact1126(Kind856.AUDIT,"execution-detail-scope",{
+        "schema":"mst.synthetic.execution.detail.audit.v1","bound_digest":bound_digest,
+        "fills":len(detail.fills),"allocations":len(detail.allocations),"orders":len(detail.orders),
+        "quotes":len(detail.quotes),"nonfills":len(detail.nonfills),"decision":"NO_TRADE",
+        "source_error_scope":"NOT_MODELED_IN_SETTLED_FIXTURE",
+        "source_error_free_verified":False,"historical_backtest_run":False,
+        "detector_event_archive_verified":False})
+    return (audit,)+tuple(a for arm,cycle in groups for a in _group1126(detail,arm,cycle,bound_digest))
