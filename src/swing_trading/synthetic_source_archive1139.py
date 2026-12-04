@@ -73,3 +73,27 @@ def replay1140(probe: ProbeFixture1139) -> ProbeResult1140:
     if observed.state is not expected.get(probe.fault) or observed.observed_rows!=0:
         raise ValueError("MST_1140_CLASSIFIER_OUTCOME_DRIFT")
     return ProbeResult1140(probe,digest,observed,None)
+
+@dataclass(frozen=True)
+class ProbePlan1141:
+    attempts: tuple[ProbeFixture1139,...]
+    start: datetime
+    stop: datetime
+
+    def __post_init__(self) -> None:
+        require_utc(self.start)
+        require_utc(self.stop)
+        if self.start>=self.stop or type(self.attempts) is not tuple or not 1<=len(self.attempts)<=4096:
+            raise ValueError("MST_1141_BOUNDED_ATTEMPT_PLAN")
+        for p in self.attempts:
+            if type(p) is not ProbeFixture1139 or not self.start<=p.checked_at<self.stop:
+                raise ValueError("MST_1141_ATTEMPT_SCOPE")
+            p.__post_init__()
+        keys = tuple((p.checked_at,p.probe_id) for p in self.attempts)
+        if keys!=tuple(sorted(keys)) or len({p.probe_id for p in self.attempts})!=len(keys):
+            raise ValueError("MST_1141_CANONICAL_UNIQUE_ATTEMPTS")
+
+
+def inventory1141(plan: ProbePlan1141) -> tuple[ProbeResult1140,...]:
+    plan.__post_init__()
+    return tuple(replay1140(p) for p in plan.attempts)
