@@ -289,3 +289,14 @@ def artifacts1126(detail: Detail1125, bound_digest: str) -> tuple[Artifact856,..
         "source_error_free_verified":False,"historical_backtest_run":False,
         "detector_event_archive_verified":False})
     return (audit,)+tuple(a for arm,cycle in groups for a in _group1126(detail,arm,cycle,bound_digest))
+
+from .synthetic_benchmark_archive1109 import ArchiveInput1110, bound1114, audit1116
+from .synthetic_manifest849 import Output857
+
+
+def output1127(archive: ArchiveInput1110, completed_at: datetime) -> Output857:
+    bound = bound1114(archive)
+    detail = details1125(archive.review.study,bound.review)
+    artifacts = (audit1116(bound),)+artifacts1126(detail,bound.digest)
+    counts = tuple((kind,sum(a.kind is kind for a in artifacts)) for kind in Kind856)
+    return Output857(archive.manifest_input,artifacts,counts,completed_at)
