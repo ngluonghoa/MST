@@ -1,0 +1,56 @@
+name: MST CEP-002 hosted full read-only audit (NO acceptance)
+on:
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+  push:
+    branches:
+      - 'mst/cep002-hosted-v3'
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+jobs:
+  hosted-full-audit:
+    if: >-
+      github.repository == 'ngluonghoa/MST' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/mst/cep002-hosted-v3') ||
+       (github.event_name == 'issue_comment' && github.ref == 'refs/heads/main' &&
+        github.event.action == 'created' && github.event.issue.number == 214 &&
+        !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+        github.actor == 'ngluonghoa' && github.event.comment.user.login == 'ngluonghoa' &&
+        github.event.comment.author_association == 'OWNER' &&
+        github.event.comment.body == 'MST-CEP-002 AUDIT REQUEST'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify checkout and Controller regression
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m unittest discover -s tests -p 'test_mst_cep002*.py' -v
+      - name: Execute actual read-only CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          echo "MST_HOSTED_CHECKOUT=$(git rev-parse HEAD)"
+          echo "MST_HOSTED_TREE=$(git rev-parse 'HEAD^{tree}')"
+          python -m scripts.mst_cep002_batch --issue 214 --hosted-full | tee mst-hosted-audit.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: mst-cep002-full-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: mst-hosted-audit.json
+          if-no-files-found: warn
+          retention-days: 30
