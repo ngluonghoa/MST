@@ -300,3 +300,14 @@ def output1127(archive: ArchiveInput1110, completed_at: datetime) -> Output857:
     artifacts = (audit1116(bound),)+artifacts1126(detail,bound.digest)
     counts = tuple((kind,sum(a.kind is kind for a in artifacts)) for kind in Kind856)
     return Output857(archive.manifest_input,artifacts,counts,completed_at)
+
+def verify1128(archive: ArchiveInput1110, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1128_TYPED_DETAILED_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.manifest_input:
+        raise ValueError("MST_1128_EXACT_INPUT")
+    expected = output1127(archive,supplied.completed_at)
+    if expected.artifacts!=supplied.artifacts or expected.digest!=supplied.digest:
+        raise ValueError("MST_1128_EXACT_DETAILED_REBUILD")
+    return expected
