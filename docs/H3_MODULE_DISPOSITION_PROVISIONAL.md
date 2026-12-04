@@ -223,7 +223,8 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_bundle1099 | domain_and_reference | 191 | 11 | 17 | 0 | KEEP | none |
+| synthetic_benchmark_archive1109 | domain_and_reference | 17 | 3 | 9 | 0 | KEEP | none |
+| synthetic_benchmark_bundle1099 | domain_and_reference | 191 | 11 | 17 | 1 | KEEP | none |
 | synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 1 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 2 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 1 | KEEP | none |
@@ -252,7 +253,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_multi_roundtrip999 | domain_and_reference | 177 | 9 | 17 | 2 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 3 | KEEP | none |
-| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 20 | KEEP | HIGH_FAN_IN |
+| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 21 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 10 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 11 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
