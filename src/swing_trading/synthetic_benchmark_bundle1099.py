@@ -25,3 +25,28 @@ class ReviewInput1099:
         if type(self.policy) is not BootstrapPolicy716:
             raise ValueError("MST_1099_EXACT_BOOTSTRAP_POLICY")
         self.policy.__post_init__()
+
+
+from .synthetic_chain_benchmark1049 import BenchmarkReport1058, report1058
+from .synthetic_benchmark_marks1059 import MarkedBenchmark1068, report1068
+from .synthetic_benchmark_execution1069 import ExecutionReport1078, report1078
+from .synthetic_benchmark_cost1079 import CostReport1088, report1088
+from .synthetic_benchmark_regime1089 import PairedRegimeReport1098, report1098
+
+
+@dataclass(frozen=True)
+class Views1100:
+    settled: BenchmarkReport1058
+    marked: MarkedBenchmark1068
+    execution: ExecutionReport1078
+    costs: CostReport1088
+    regimes: PairedRegimeReport1098
+
+
+def views1100(inputs: ReviewInput1099) -> Views1100:
+    if type(inputs) is not ReviewInput1099:
+        raise ValueError("MST_1100_EXACT_REVIEW_INPUT")
+    inputs.__post_init__()
+    s,p = inputs.study,inputs.policy
+    return Views1100(report1058(s,p),report1068(s,inputs.marks),report1078(s,p),
+                     report1088(s),report1098(inputs.regimes,p))
