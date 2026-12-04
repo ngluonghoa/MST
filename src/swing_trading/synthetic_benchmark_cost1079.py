@@ -171,3 +171,43 @@ def venues1085(chain: ChainCosts1084) -> tuple[VenueCosts1085,...]:
     if sum((r.totals.total_cost for r in result),Fraction(0))!=chain.totals.total_cost:
         raise ValueError("MST_1085_EXACT_VENUE_COST")
     return result
+
+
+from .synthetic_chain_benchmark1049 import Study1050, matched1052
+
+
+@dataclass(frozen=True)
+class CostDelta1086:
+    gross_pnl_delta: Fraction
+    total_cost_delta: Fraction
+    net_pnl_delta: Fraction
+    gross_return_delta: Fraction
+    cost_return_delta: Fraction
+    net_return_delta: Fraction
+
+
+def delta1086(a: CostTotals1082, b: CostTotals1082, capital: Fraction) -> CostDelta1086:
+    if type(capital) is not Fraction or capital<=0:
+        raise ValueError("MST_1086_COMMON_POSITIVE_CAPITAL")
+    gross = a.gross_pnl-b.gross_pnl
+    cost = a.total_cost-b.total_cost
+    net = a.net_pnl-b.net_pnl
+    if gross-cost!=net:
+        raise ValueError("MST_1086_EXACT_GROSS_NET_EFFECT")
+    return CostDelta1086(gross,cost,net,gross/capital,cost/capital,net/capital)
+
+
+@dataclass(frozen=True)
+class PairedCosts1086:
+    primary: ChainCosts1084
+    reference: ChainCosts1084
+    delta: CostDelta1086
+
+
+def paired1086(study: Study1050) -> PairedCosts1086:
+    matched1052(study)
+    a = chain1084(study.primary)
+    b = a if study.primary is study.reference else chain1084(study.reference)
+    if a.initial_cash!=b.initial_cash:
+        raise ValueError("MST_1086_MATCHED_FUNDING")
+    return PairedCosts1086(a,b,delta1086(a.totals,b.totals,a.initial_cash))
