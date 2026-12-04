@@ -195,3 +195,30 @@ def scope1146(archive: SourceArchive1145) -> None:
     instruments = {Instrument829(a.symbol,a.venue) for a in p.attempts}
     if not instruments<=set(m.study.universe) or instruments&{i for i,_ in m.study.exclusions}:
         raise ValueError("MST_1146_ELIGIBLE_SYNTHETIC_SCOPE")
+
+from .synthetic_manifest849 import Artifact856,Kind856,Output857
+
+
+def _artifact1147(kind: Kind856, name: str, payload: object) -> Artifact856:
+    return Artifact856(kind,name,json.dumps(payload,default=_encode678,sort_keys=True,
+                                            separators=(",",":")).encode("utf-8"))
+
+
+def output1147(archive: SourceArchive1145, completed_at: datetime) -> Output857:
+    scope1146(archive)
+    rows = inventory1141(archive.plan)
+    errors = errors1142(rows)
+    identity = {"input_digest":archive.inputs.digest,"decision":"NO_TRADE",
+                "scope":"SYNTHETIC_SOURCE_FAULT_REPLAY_ONLY","source_rights_verified":False}
+    artifacts = tuple(_artifact1147(Kind856.SOURCE_ERROR,f"source-error-{i}",{**identity,"error":asdict(e)})
+                      for i,e in enumerate(errors))
+    audit = _artifact1147(Kind856.AUDIT,"source-fault-replay-audit",{**identity,
+                "counts":asdict(counts1143(rows)),"endpoints":[asdict(r) for r in endpoint_counts1144(rows)],
+                "attempts":[{"probe_id":r.fixture.probe_id,"response_digest":r.response_digest,
+                             "state":r.observation.state if r.observation is not None else r.parser_failure}
+                            for r in rows],
+                "live_provider_error_authenticated":False,"historical_backtest_run":False,
+                "usable_market_coverage_verified":False})
+    artifacts += (audit,)
+    counts = tuple((kind,sum(a.kind is kind for a in artifacts)) for kind in Kind856)
+    return Output857(archive.inputs,artifacts,counts,completed_at)
