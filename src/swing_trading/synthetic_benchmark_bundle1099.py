@@ -149,3 +149,32 @@ def regime1106(views: Views1100) -> Fraction:
     if effect!=cost1102(views):
         raise ValueError("MST_1106_EXACT_REGIME_RETURN")
     return effect
+
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class Review1107:
+    input_digest: str
+    digest: str
+    baseline_id: str
+    views: Views1100
+    active_return: Fraction
+    closed_lots: tuple[int,int]
+    realized_shares: tuple[int,int]
+    holding_seconds: tuple[Fraction | None,Fraction | None]
+    scope: str = "SYNTHETIC_MATCHED_RECONCILED_REVIEW_ONLY"
+    historical_performance_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def review1107(inputs: ReviewInput1099) -> Review1107:
+    v = views1100(inputs)
+    active = regime1106(v)
+    closed,shares,holding = outcomes1103(v),shares1104(v),holding1105(v)
+    input_digest = _digest849(asdict(inputs))
+    digest = _digest849({"input":input_digest,"views":asdict(v)})
+    return Review1107(input_digest,digest,inputs.study.benchmark.baseline_id,
+                      v,active,closed,shares,holding)
