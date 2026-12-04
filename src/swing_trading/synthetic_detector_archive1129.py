@@ -71,3 +71,30 @@ def fixture_bytes1131(fixture: DetectorFixture1131) -> bytes:
     if not 1<=len(data)<=16777216:
         raise ValueError("MST_1131_BOUNDED_FIXTURE")
     return data
+
+from .synthetic_manifest849 import Input855
+from .synthetic_universe829 import Instrument829
+from .detector_event_validation639 import EventScope639
+
+
+def scope1132(fixture: DetectorFixture1131) -> EventScope639:
+    s = fixture.study
+    return s.scope if isinstance(s,EventCohort642) else s.plan.scope
+
+
+@dataclass(frozen=True)
+class DetectorArchive1132:
+    fixture: DetectorFixture1131
+    inputs: Input855
+
+    def __post_init__(self) -> None:
+        if type(self.inputs) is not Input855:
+            raise ValueError("MST_1132_TYPED_INPUT")
+        self.inputs.__post_init__()
+        if self.inputs.dataset_bytes!=fixture_bytes1131(self.fixture):
+            raise ValueError("MST_1132_EXACT_FIXTURE_BYTES")
+        scope = scope1132(self.fixture)
+        instrument = Instrument829(scope.instrument_id,scope.exchange)
+        m = self.inputs.manifest.study
+        if instrument not in m.universe or instrument in {i for i,_ in m.exclusions}:
+            raise ValueError("MST_1132_ELIGIBLE_INSTRUMENT")
