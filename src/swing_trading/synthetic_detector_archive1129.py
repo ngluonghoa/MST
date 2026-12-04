@@ -146,3 +146,27 @@ def event_rows1134(supplied: EventCohort642) -> tuple[dict[str,object],...]:
                      "visible_at_cutoff":label.known_utc<=c.as_of,"status":status,
                      "matched_event_index":by_label.get(j),"evidence_sha256":_sha1134(label)})
     return tuple(rows)
+
+from .detector_phase_validation649 import (SyntheticPhase649, PhaseObservation649,
+                                           phase_times653, conversions654)
+
+
+def phase_rows1135(supplied: PhaseInventory651) -> tuple[dict[str,object],...]:
+    p = phase1130(supplied)
+    histories = phase_history652(p)
+    candidate = {r.setup:r for r in conversions654(p,SyntheticPhase649.CANDIDATE)}
+    early = {r.setup:r for r in conversions654(p,SyntheticPhase649.EARLY)}
+    rows: list[dict[str,object]] = []
+    for r in p.records:
+        rows.append({"kind":"phase_observation" if isinstance(r,PhaseObservation649) else "phase_invalidation",
+                     "setup_id":r.setup.setup_id,"event_id":r.event_id,
+                     "observed_utc":r.observed_utc.isoformat(),"evidence_sha256":_sha1134(r),
+                     "first_actionable_utc":None,
+                     "phase":r.phase.value if isinstance(r,PhaseObservation649) else None,
+                     "invalidation_reason":None if isinstance(r,PhaseObservation649) else r.reason})
+    for h in histories:
+        rows.append({"kind":"setup_timeline","setup_id":h.setup.setup_id,
+                     "timeline":_encoded1134(phase_times653(h)),
+                     "candidate_conversion":_encoded1134(candidate[h.setup]),
+                     "early_conversion":_encoded1134(early[h.setup]),"first_actionable_utc":None})
+    return tuple(rows)
