@@ -141,14 +141,17 @@ def native_pending_prs(get):
         rows = get(f"/pulls?state=open&per_page=100&page={page}")
         require(isinstance(rows, list) and len(rows) <= 100, "CEP002_OPEN_PR_PAGE")
         for pr in rows:
+            require(isinstance(pr, dict), "CEP002_OPEN_PR_IDENTITY")
             number = pr.get("number")
+            head, base = pr.get("head"), pr.get("base")
             require(positive(number) and number not in seen
                     and type(pr.get("draft")) is bool
-                    and sha(pr.get("head", {}).get("sha"))
-                    and sha(pr.get("base", {}).get("sha")), "CEP002_OPEN_PR_IDENTITY")
+                    and isinstance(head, dict) and isinstance(base, dict)
+                    and sha(head.get("sha")) and sha(base.get("sha")),
+                    "CEP002_OPEN_PR_IDENTITY")
             seen.add(number)
-            row = {"pr": number, "head": pr["head"]["sha"],
-                   "base": pr["base"]["sha"], "draft": pr["draft"]}
+            row = {"pr": number, "head": head["sha"],
+                   "base": base["sha"], "draft": pr["draft"]}
             (parked if number in PARKED_DRAFTS and pr["draft"] else active).append(row)
         if len(rows) < 100:
             return sorted(active, key=lambda p: p["pr"]), sorted(parked, key=lambda p: p["pr"])
@@ -159,7 +162,9 @@ def native_review(batch):
     """A verified snapshot is ready for consistency review, not permission to stop."""
     require(batch.get("pre_end") == "REVIEW_REQUIRED"
             and "active_open_prs" in batch and "parked_drafts" in batch
-            and "main_matches_ledger" in batch, "CEP002_NATIVE_REVIEW_SNAPSHOT")
+            and type(batch.get("main_matches_ledger")) is bool
+            and sha(batch.get("last_verified_ledger_main")),
+            "CEP002_NATIVE_REVIEW_SNAPSHOT")
     result = dict(batch)
     result.update(execution_mode="BATCH_NATIVE", turn_gate="MEASUREMENT_ONLY",
                   turn_target=None, may_close_automatically=False,
@@ -347,18 +352,57 @@ def successful_run(get, run_id, event, head):
         require(run.get("head_branch") == "main", "CEP002_MAIN_BRANCH")
 
 
-def main_status(get, commit, run_id):
-    """Bind the full main-push job set to native GitHub Actions evidence."""
-    # Historical main SHAs retain their accepted three-job evidence format.
-    legacy = commit in LEGACY_MAIN_SHAS
-    required = REQUIRED_JOBS if legacy else REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB}
+# Exact workflow history inventoried from protected main.
+LEGACY_WORKFLOW_BLOBS = frozenset((
+    "d37f6a534915bca6b7a8620832a70226c433da18",
+    "e3716d2f318bea91daacc2e59a0a614e8e8a4bfd",
+))
+SERIAL_WORKFLOW_BLOBS = frozenset((
+    "25100b9505f3963aa8f29a0ad276ac2c13d3d6fe",
+    "fc61e8141522a32bfa4dd3f8a32c06d6686b0b18",
+    "ac227a09e9462403a350e0bf63a0ae2f567fd796",
+    "69609b8c5b4e895adb650f2a2fc3c825e36c528e",
+    "d3facbb2d6baa9e39d2f1dd95c8db63cf5292b13",
+    "138950bd3c7c06d60de6709976f9d7a00373e105",
+))
+SHARDED_WORKFLOW_BLOB = "1470e1fb11ab7bb91cb3f7f3a1726af70e63b870"
+SHARDED_JOBS = REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB} | {
+    f"Regression shard ({version} / {part})"
+    for version in ("3.11", "3.12") for part in ("0", "1", "2", "3")
+} | {f"Reproducible wheel ({version})" for version in ("3.11", "3.12")}
+
+
+def workflow_schema(get, commit):
+    require(sha(commit), "CEP002_WORKFLOW_COMMIT")
+    blob = get("/contents/" + WORKFLOW + "?ref=" + commit).get("sha")
+    if commit in LEGACY_MAIN_SHAS:
+        require(blob in LEGACY_WORKFLOW_BLOBS, "CEP002_LEGACY_WORKFLOW_IDENTITY")
+        return "LEGACY"
+    if blob in SERIAL_WORKFLOW_BLOBS:
+        return "SERIAL"
+    require(blob == SHARDED_WORKFLOW_BLOB, "CEP002_WORKFLOW_IDENTITY")
+    return "SHARDED"
+
+
+def native_job_status(get, commit, run_id, schema, event):
+    """Verify exact native jobs/checks including new same-attempt evidence."""
+    require(event in ("push", "pull_request") and schema in ("LEGACY", "SERIAL", "SHARDED"),
+            "CEP002_NATIVE_SCHEMA_EVENT")
+    required = (REQUIRED_JOBS if schema == "LEGACY" else
+                SHARDED_JOBS if schema == "SHARDED" else
+                REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB})
     payload = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     jobs = payload["jobs"]
+    if schema == "SHARDED":
+        attempt = get(f"/actions/runs/{run_id}")["run_attempt"]
+        require(positive(attempt) and all(type(j.get("run_attempt")) is int
+                and j["run_attempt"] == attempt for j in jobs),
+                "CEP002_MIXED_RUN_ATTEMPT")
     require(payload["total_count"] == len(jobs) == len(required)
             and {j["name"] for j in jobs} == required, "CEP002_MAIN_JOB_SET")
     ids = set()
     for job in jobs:
-        expected = "skipped" if job["name"] == DIAGNOSTIC_JOB else "success"
+        expected = "skipped" if job["name"] == (DIAGNOSTIC_JOB if event == "push" else PUBLISH_JOB) else "success"
         require(positive(job.get("id")) and job["id"] not in ids
                 and job.get("run_id") == run_id and job.get("head_sha") == commit
                 and job.get("status") == "completed" and job.get("conclusion") == expected,
@@ -387,13 +431,20 @@ def main_status(get, commit, run_id):
                 and check.get("conclusion") == job["conclusion"]
                 and check.get("app", {}).get("slug") == "github-actions"
                 and check.get("details_url") == target, "CEP002_NATIVE_MAIN_STATUS")
-    if not legacy:
+    if schema != "LEGACY" and event == "push":
         statuses = get("/commits/" + commit + "/status")["statuses"]
         matches = [s for s in statuses if s.get("context") == STATUS_CONTEXT]
         target = f"https://github.com/{REPO}/actions/runs/{run_id}"
         require(len(matches) == 1 and matches[0].get("state") == "success"
                 and matches[0].get("target_url") == target,
                 "CEP002_EXACT_MAIN_PUBLISHER_STATUS")
+
+
+
+def main_status(get, commit, run_id):
+    schema = workflow_schema(get, commit)
+    native_job_status(get, commit, run_id, schema, "push")
+    return schema
 
 
 def verify(get, state, records):
@@ -467,7 +518,9 @@ def verify(get, state, records):
             require(comparison.get("status") == "ahead"
                     and comparison["merge_base_commit"]["sha"] == previous,
                     "CEP002_CHAIN_ANCESTRY")
-        main_status(get, merge, main_run)
+        if main_status(get, merge, main_run) == "SHARDED":
+            require(workflow_schema(get, head) == "SHARDED", "CEP002_PR_WORKFLOW_IDENTITY")
+            native_job_status(get, head, pr_run, "SHARDED", "pull_request")
         previous = merge
         seen_pr.add(pr_id)
         seen_runs.update((pr_run, main_run))
@@ -516,12 +569,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--issue", required=True, type=int)
     parser.add_argument("--turn-id", help="Latest registered foreground functional turn")
+    parser.add_argument("--hosted-full", action="store_true", help="Read-only full live audit; no acceptance authority")
     args = parser.parse_args()
     try:
-        state, records, turns = ledger_snapshot(api, args.issue)
-        evidence = verify(api, state, records)
-        result = (native_review(evidence) if "native_activation" in state
-                  else turn_review(evidence, turns, args.turn_id))
+        if args.hosted_full:
+            require(args.turn_id is None, "HOSTED_TURN_ID_UNSUPPORTED")
+            from scripts.mst_cep002_hosted import full_audit
+            result = full_audit(api, args.issue, ledger_snapshot, verify, native_review)
+        else:
+            state, records, turns = ledger_snapshot(api, args.issue)
+            evidence = verify(api, state, records)
+            result = (native_review(evidence) if "native_activation" in state
+                      else turn_review(evidence, turns, args.turn_id))
     except (ValueError, KeyError, TypeError, OSError, HTTPException) as exc:
         print(json.dumps({"bcg": "UNVERIFIED", "turn_gate": "UNVERIFIED", "pre_end": "NOT_MET", "error": str(exc)}))
         return 2
