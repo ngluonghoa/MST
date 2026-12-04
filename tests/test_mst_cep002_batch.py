@@ -40,6 +40,7 @@ def fixture(count):
             "check_runs": [dict(j, app={"slug": "github-actions"},
                                 details_url=f"https://github.com/ngluonghoa/MST/actions/runs/{main_run}/job/{j['id']}")
                            for j in jobs]}
+        data[f"/contents/.github/workflows/ci.yml?ref={merge}"] = {"sha": "138950bd3c7c06d60de6709976f9d7a00373e105"}
         data[f"/commits/{merge}/status"] = {"statuses": [{"context": STATUS_CONTEXT,
             "state": "success", "target_url": f"https://github.com/ngluonghoa/MST/actions/runs/{main_run}"}]}
         previous = merge
@@ -126,6 +127,7 @@ class TestCEP002(unittest.TestCase):
                 jobs["total_count"] = 3
                 checks = checks[:3]
                 del data[f"/commits/{merge}/status"]
+                data[f"/contents/.github/workflows/ci.yml?ref={merge}"]["sha"] = "d37f6a534915bca6b7a8620832a70226c433da18"
             data[root+"1"] = {"check_runs": [{"id": i+1} for i in range(99)] + checks[:1]}
             data[root+"2"] = {"check_runs": checks[1:]}
             with self.subTest(legacy=legacy), patch(
@@ -183,6 +185,7 @@ class TestCEP002(unittest.TestCase):
         del data[f"/commits/{merge}/status"]
         with self.assertRaisesRegex(ValueError, "CEP002_MAIN_JOB_SET"):
             verify(data.__getitem__, state, state["records"])
+        data[f"/contents/.github/workflows/ci.yml?ref={merge}"]["sha"] = "d37f6a534915bca6b7a8620832a70226c433da18"
         with patch("scripts.mst_cep002_batch.LEGACY_MAIN_SHAS", frozenset((merge,))):
             self.assertEqual(verify(data.__getitem__, state, state["records"])["completed"], 1)
 
@@ -263,7 +266,8 @@ class TestBatchNative(unittest.TestCase):
         governance = g["merge"]
         data.update({k: v for k, v in gdata.items() if (
             k.startswith(f"/actions/runs/{g['main_run']}")
-            or k.startswith(f"/commits/{governance}"))})
+            or k.startswith(f"/commits/{governance}")
+            or k == f"/contents/.github/workflows/ci.yml?ref={governance}")})
         data[f"/compare/{base}...{governance}"] = {
             "status": "ahead", "merge_base_commit": {"sha": base}}
         state["native_activation"] = {"batch_id": "test", "start_completed": 1,

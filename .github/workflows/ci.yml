@@ -11,7 +11,44 @@ on:
 permissions:
   contents: read
 jobs:
+  regression-shard:
+    name: Regression shard (${{ matrix.python-version }} / ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        part: ["0", "1", "2", "3"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install exact Foundation dependencies
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Run exact inventory under branch coverage
+        env:
+          COVERAGE_FILE: benchmark-out/.coverage
+          COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
+        run: |
+          mkdir -p benchmark-out
+          python -m coverage run -m scripts.mst_ci_shard_benchmark run '${{ matrix.part }}'
+          python -m scripts.mst_ci_shard_benchmark seal
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-${{ matrix.part }}
+          path: benchmark-out/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
   unittest:
+    needs: regression-shard
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -34,20 +71,45 @@ jobs:
           python -m scripts.mst_ci_suites
       - name: Compile Python
         run: python -m compileall -q src tests
-      - name: Run engineering tests
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-*
+          path: benchmark-input
+      - name: Independently verify all regression occurrences and exact same-attempt coverage
+        env:
+          COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
         run: |
-          python -m coverage run --branch --source=src/swing_trading -m unittest discover -s tests -v
-          python -m coverage json -o .ci-coverage.json
-          python -m coverage report
+          python -m scripts.mst_ci_shard_shadow '${{ matrix.python-version }}' benchmark-input
+          python -m coverage report --data-file .coverage-shadow
           python -m scripts.mst_coverage_gate .ci-coverage.json
       - name: Preserve measured line and branch coverage (baseline, no invented threshold)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mst-coverage-${{ matrix.python-version }}
+          name: mst-coverage-${{ github.run_attempt }}-${{ matrix.python-version }}
           path: .ci-coverage.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  wheel-build:
+    name: Reproducible wheel (${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
       - name: Build twice with pinned tooling and exact source timestamp (NO release)
         run: |
           export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
@@ -57,7 +119,7 @@ jobs:
       - name: Upload wheel for same-run cross-Python verification
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: mst-ci-wheel-${{ matrix.python-version }}
+          name: mst-ci-wheel-${{ github.run_attempt }}-${{ matrix.python-version }}
           path: .ci-wheel/*.whl
           include-hidden-files: true
           if-no-files-found: error
@@ -65,7 +127,7 @@ jobs:
 
   engineering-contracts:
     name: Contract, source-boundary and wheel checks
-    needs: unittest
+    needs: wheel-build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -154,12 +216,12 @@ jobs:
       - name: Download Python 3.11 wheel from this run
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: mst-ci-wheel-3.11
+          name: mst-ci-wheel-${{ github.run_attempt }}-3.11
           path: .ci-cross-python/py311
       - name: Download Python 3.12 wheel from this run
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: mst-ci-wheel-3.12
+          name: mst-ci-wheel-${{ github.run_attempt }}-3.12
           path: .ci-cross-python/py312
       - name: Require exact source and cross-Python byte parity (NO release)
         run: python -m scripts.check_cross_python_artifacts .ci-cross-python/py311 .ci-cross-python/py312
