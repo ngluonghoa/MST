@@ -48,3 +48,21 @@ def windows1111(archive: ArchiveInput1110) -> tuple[Window1051,...]:
     if any(not manifest.study.start<=r.start<r.end<manifest.study.stop for r in rows):
         raise ValueError("MST_1111_EXACT_DECLARED_CYCLE_COVERAGE")
     return rows
+
+
+from .synthetic_universe829 import Instrument829
+
+
+def instruments1112(archive: ArchiveInput1110) -> tuple[Instrument829,...]:
+    m = archive.manifest_input.manifest.study
+    seen: set[Instrument829] = set()
+    for chain in (archive.review.study.primary,archive.review.study.reference):
+        for cycle in chain.cycles:
+            for book in cycle.plan.books:
+                p = book.replay.plan
+                for cal in (p.buys.budget.replay.study.orders.calendar,p.sells.orders.calendar):
+                    seen.update(Instrument829(q.instrument,q.evidence.session.venue) for q in cal.pools)
+    allowed = set(m.universe)-{i for i,_ in m.exclusions}
+    if not seen or not seen<=allowed:
+        raise ValueError("MST_1112_EXACT_DECLARED_INSTRUMENT_SCOPE")
+    return tuple(sorted(seen))
