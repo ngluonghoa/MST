@@ -251,3 +251,55 @@ def effects1077(pairs: tuple[Pair1070,...]) -> tuple[CycleEffect1077,...]:
         result.append(CycleEffect1077(p.index,a.closed_count,b.closed_count,
                                      _delta1072(a.expectancy_net_r,b.expectancy_net_r)))
     return tuple(result)
+
+
+from dataclasses import asdict
+from .synthetic_manifest849 import _digest849
+from .synthetic_experiment709 import BootstrapPolicy716, nominal_mean_interval716
+
+
+@dataclass(frozen=True)
+class EffectUncertainty1078:
+    cycle_count: int
+    defined_count: int
+    interval: tuple[Fraction,Fraction] | None
+    independence_verified: bool = False
+
+
+def uncertainty1078(effects: tuple[CycleEffect1077,...], policy: BootstrapPolicy716) -> EffectUncertainty1078:
+    if type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_1078_EXACT_POLICY")
+    policy.__post_init__()
+    values = tuple(e.expectancy_delta for e in effects if e.expectancy_delta is not None)
+    interval = nominal_mean_interval716(values,policy) if len(values)==len(effects) else None
+    return EffectUncertainty1078(len(effects),len(values),interval)
+
+
+@dataclass(frozen=True)
+class ExecutionReport1078:
+    digest: str
+    baseline_id: str
+    outcomes: Outcomes1071
+    quality: Quality1072
+    holding: Holding1073
+    turnover: Turnover1074
+    execution: Execution1075
+    deltas: ExecutionDelta1076
+    effects: tuple[CycleEffect1077,...]
+    uncertainty: EffectUncertainty1078
+    scope: str = "SYNTHETIC_MATCHED_SETTLED_EXECUTION_ONLY"
+    historical_performance_verified: bool = False
+    decision: str = "NO_TRADE"
+
+
+def report1078(study: Study1050, policy: BootstrapPolicy716) -> ExecutionReport1078:
+    pairs = paired1070(study)
+    effects = effects1077(pairs)
+    execution = execution1075(pairs)
+    outcomes,quality = outcomes1071(pairs),quality1072(pairs)
+    if (outcomes.primary.count,outcomes.reference.count)!=(quality.primary.closed_count,quality.reference.closed_count):
+        raise ValueError("MST_1078_EXACT_CLOSED_COUNTS")
+    digest = _digest849({"study":asdict(study),"policy":asdict(policy)})
+    return ExecutionReport1078(digest,study.benchmark.baseline_id,outcomes,quality,holding1073(pairs),
+                               turnover1074(pairs),execution,execution_delta1076(execution),
+                               effects,uncertainty1078(effects,policy))
