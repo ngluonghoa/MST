@@ -47,3 +47,29 @@ def payload1139(probe: ProbeFixture1139) -> dict[str,object]:
         return {"data":{k:[] for k in ("t","o","h","l","c","v")}} if probe.fault is Fault1139.EMPTY else {"data":{}}
     key = "stocks" if probe.endpoint is ProbeEndpoint.SSI_DAILY else "ticks"
     return {"status":"ok","data":{key:[]}} if probe.fault is Fault1139.EMPTY else {"status":"ok","data":{}}
+
+from .synthetic_manifest849 import _digest849
+
+
+@dataclass(frozen=True)
+class ProbeResult1140:
+    fixture: ProbeFixture1139
+    response_digest: str
+    observation: SourceCapabilityObservation | None
+    parser_failure: str | None
+
+
+def replay1140(probe: ProbeFixture1139) -> ProbeResult1140:
+    body = payload1139(probe)
+    digest = _digest849(body)
+    try:
+        observed = summarize_source_capability(probe.endpoint,body,symbol=probe.symbol,checked_at_utc=probe.checked_at)
+    except (TypeError,ValueError):
+        if probe.fault is not Fault1139.MALFORMED:
+            raise
+        return ProbeResult1140(probe,digest,None,"FIXTURE_RESPONSE_REJECTED")
+    expected = {Fault1139.DOWNSTREAM:ProbeState.DOWNSTREAM_UNAVAILABLE,
+                Fault1139.OTHER:ProbeState.UNCLASSIFIED_ERROR,Fault1139.EMPTY:ProbeState.RETURNED_EMPTY}
+    if observed.state is not expected.get(probe.fault) or observed.observed_rows!=0:
+        raise ValueError("MST_1140_CLASSIFIER_OUTCOME_DRIFT")
+    return ProbeResult1140(probe,digest,observed,None)
