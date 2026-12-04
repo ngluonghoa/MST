@@ -211,3 +211,30 @@ def _cases1156(archive: AblationArchive1155) -> None:
             raise ValueError("MST_1156_EXACT_STUDY_CLOCK")
         if c.label_end-c.decision_at!=timedelta(seconds=m.protocol.label_horizon_seconds):
             raise ValueError("MST_1156_EXACT_LABEL_HORIZON")
+
+from .synthetic_manifest849 import Artifact856, Kind856, Output857
+
+
+def _artifact1157(kind: Kind856, name: str, payload: object) -> Artifact856:
+    return Artifact856(kind,name,json.dumps(payload,default=_encode678,sort_keys=True,
+                                            separators=(",",":")).encode("utf-8"))
+
+
+def output1157(archive: AblationArchive1155, completed_at: datetime) -> Output857:
+    scope1156(archive)
+    a = archive.ablation
+    report = ablation_report848(a)
+    identity = {"input_digest":archive.inputs.digest,"decision":"NO_TRADE",
+                "scope":"SYNTHETIC_ABC_OBSERVATION_MATRIX_ONLY"}
+    event = _artifact1157(Kind856.EVENT,"abc-case-evidence",{**identity,
+                "support":[asdict(r) for r in support1149(a)],
+                "trials":[asdict(r) for r in sorted(a.trials,key=lambda t:(t.mode.value,t.case_id))],
+                "paired":[asdict(r) for r in pairs1150(a)],"latency":[asdict(r) for r in latency1152(a)]})
+    audit = _artifact1157(Kind856.AUDIT,"abc-comparison-audit",{**identity,
+                "report":asdict(report),"discordance":[asdict(r) for r in discordance1151(a)],
+                "resource_deltas":[asdict(r) for r in resources1153(a)],
+                "uncertainty":[asdict(r) for r in uncertainty1154(a,archive.policy)],
+                "real_performance_measured":False,"historical_backtest_run":False,
+                "holdout_verified":False,"actual_detector_execution_verified":False})
+    counts = tuple((k,int(k in (Kind856.EVENT,Kind856.AUDIT))) for k in Kind856)
+    return Output857(archive.inputs,(event,audit),counts,completed_at)
