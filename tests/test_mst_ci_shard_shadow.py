@@ -1,8 +1,10 @@
 """Shadow partition verifier: independent discovery and same-attempt evidence."""
 import copy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from scripts import mst_ci_shard_benchmark as bench
-from scripts.mst_ci_shard_shadow import validate
+from scripts.mst_ci_shard_shadow import artifact_folders, validate
 
 
 class ShadowTests(unittest.TestCase):
@@ -54,3 +56,32 @@ class ShadowTests(unittest.TestCase):
         del altered["0"]["outcomes"][key]
         with self.assertRaisesRegex(ValueError, "SHARD_INVENTORY"):
             self.check(altered)
+
+    def test_exact_artifact_folder_and_file_inventory(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            folders = {}
+            for part in bench.PARTS:
+                folder = root / f"mst-shadow-1-2-3.12-{part}"
+                folder.mkdir()
+                (folder / "receipt.json").touch()
+                (folder / ".coverage").touch()
+                folders[part] = folder
+            self.assertEqual(artifact_folders(root, self.identity, "3.12"), folders)
+            stale = root / "mst-shadow-1-1-3.12-0"
+            stale.mkdir()
+            with self.assertRaisesRegex(ValueError, "ARTIFACT_FOLDER_SET"):
+                artifact_folders(root, self.identity, "3.12")
+            stale.rmdir()
+            extra = folders["0"] / "unexpected.json"
+            extra.touch()
+            with self.assertRaisesRegex(ValueError, "ARTIFACT_FILE_SET"):
+                artifact_folders(root, self.identity, "3.12")
+            extra.unlink()
+            data = folders["0"] / ".coverage"
+            data.unlink()
+            with self.assertRaisesRegex(ValueError, "ARTIFACT_FILE_SET"):
+                artifact_folders(root, self.identity, "3.12")
+            data.symlink_to(folders["1"] / ".coverage")
+            with self.assertRaisesRegex(ValueError, "ARTIFACT_FILE_TYPE"):
+                artifact_folders(root, self.identity, "3.12")
