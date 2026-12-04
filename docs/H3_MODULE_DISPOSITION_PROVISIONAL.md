@@ -226,7 +226,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 0 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 1 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_regime1089 | domain_and_reference | 169 | 9 | 15 | 0 | KEEP | none |
+| synthetic_benchmark_regime1089 | domain_and_reference | 188 | 9 | 15 | 0 | KEEP | none |
 | synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 4 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 1 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
