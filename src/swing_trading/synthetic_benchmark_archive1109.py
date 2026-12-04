@@ -149,3 +149,15 @@ def output1117(archive: ArchiveInput1110, completed_at: datetime) -> Output857:
     artifact = audit1116(bound)
     counts = tuple((k,int(k is Kind856.AUDIT)) for k in Kind856)
     return Output857(archive.manifest_input,(artifact,),counts,completed_at)
+
+
+def verify1118(archive: ArchiveInput1110, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1118_EXACT_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.manifest_input:
+        raise ValueError("MST_1118_EXACT_ARCHIVE_INPUT")
+    expected = output1117(archive,supplied.completed_at)
+    if expected!=supplied:
+        raise ValueError("MST_1118_EXACT_REBUILT_OUTPUT")
+    return expected
