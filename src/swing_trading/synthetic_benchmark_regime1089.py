@@ -50,3 +50,27 @@ def reports1090(pair: PairedRegime1089) -> Reports1090:
         if tuple(x.regime for x in r.outcomes)!=expected or tuple(x.regime for x in r.holding)!=expected:
             raise ValueError("MST_1090_EXACT_METRIC_LABELS")
     return Reports1090(a,b)
+
+
+from .synthetic_chain_regime1039 import Support1043
+
+
+@dataclass(frozen=True)
+class SupportDelta1091:
+    regime: Regime1019
+    primary: Support1043
+    reference: Support1043
+    closed_lot_delta: int
+    realized_share_delta: int
+    supporting_cycle_delta: int
+    both_supported: bool
+
+
+def support1091(reports: Reports1090) -> tuple[SupportDelta1091,...]:
+    a,b = reports.primary.support,reports.reference.support
+    if tuple(x.coverage.regime for x in a)!=tuple(Regime1019) or tuple(x.coverage.regime for x in b)!=tuple(Regime1019):
+        raise ValueError("MST_1091_EXACT_REGIME_SUPPORT")
+    return tuple(SupportDelta1091(x.coverage.regime,x,y,
+        x.coverage.closed_lots-y.coverage.closed_lots,x.coverage.realized_shares-y.coverage.realized_shares,
+        x.supporting_cycles-y.supporting_cycles,bool(x.coverage.closed_lots and y.coverage.closed_lots))
+        for x,y in zip(a,b))
