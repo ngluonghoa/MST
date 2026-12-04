@@ -178,3 +178,14 @@ def review1107(inputs: ReviewInput1099) -> Review1107:
     digest = _digest849({"input":input_digest,"views":asdict(v)})
     return Review1107(input_digest,digest,inputs.study.benchmark.baseline_id,
                       v,active,closed,shares,holding)
+
+
+def verify1108(inputs: ReviewInput1099, supplied: Review1107) -> Review1107:
+    if type(supplied) is not Review1107:
+        raise ValueError("MST_1108_EXACT_REVIEW_TYPE")
+    if supplied.input_digest!=_digest849(asdict(inputs)):
+        raise ValueError("MST_1108_EXACT_INPUT_DIGEST")
+    actual = review1107(inputs)
+    if actual!=supplied:
+        raise ValueError("MST_1108_EXACT_REBUILT_REVIEW")
+    return actual
