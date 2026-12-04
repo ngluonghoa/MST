@@ -118,3 +118,23 @@ def inventory1115(bound: BoundReview1114) -> tuple[tuple[str,str],...]:
     if any(not _hex849(digest,64) for _,digest in pairs):
         raise ValueError("MST_1115_EXACT_COMPONENT_DIGEST")
     return pairs
+
+
+from .synthetic_manifest849 import Artifact856, Kind856
+
+
+def audit1116(bound: BoundReview1114) -> Artifact856:
+    components = inventory1115(bound)
+    r = bound.review
+    if bound.decision!="NO_TRADE" or bound.historical_backtest_run is not False or bound.out_of_sample_verified is not False:
+        raise ValueError("MST_1116_NO_EXTERNAL_AUTHORITY")
+    payload = {"schema":"mst.synthetic.benchmark.review.v1",
+               "manifest_digest":bound.manifest_digest,"fixture_digest":bound.fixture_digest,
+               "bound_digest":bound.digest,"review_digest":r.digest,"baseline_id":r.baseline_id,
+               "component_digests":components,"active_return":r.active_return,
+               "closed_lots":r.closed_lots,"realized_shares":r.realized_shares,
+               "holding_seconds":r.holding_seconds,"decision":"NO_TRADE",
+               "historical_backtest_run":False,"out_of_sample_verified":False,
+               "scope":"SYNTHETIC_AGGREGATE_AUDIT_ONLY"}
+    data = json.dumps(payload,default=_encode678,sort_keys=True,separators=(",",":")).encode("utf-8")
+    return Artifact856(Kind856.AUDIT,"matched-benchmark-review",data)
