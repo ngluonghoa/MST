@@ -140,3 +140,22 @@ def orders1121(study: Study1050) -> tuple[OrderRecord1121,...]:
     if len({(r.arm,r.order.order_id) for r in rows})!=len(rows):
         raise ValueError("MST_1121_UNIQUE_ORDER")
     return tuple(rows)
+
+@dataclass(frozen=True)
+class NonFill1122:
+    arm: str
+    cycle: int
+    order_id: str
+    requested: int
+    filled: int
+    remaining: int
+    disposition: Lifecycle666
+    reason: str | None
+    reason_scope: str
+
+
+def nonfills1122(orders: tuple[OrderRecord1121,...]) -> tuple[NonFill1122,...]:
+    return tuple(NonFill1122(r.arm,r.cycle,r.order.order_id,r.order.shares,r.state.filled,
+                            r.state.remaining,r.state.state,r.terminal.reason if r.terminal else None,
+                            "EXPLICIT_TERMINAL" if r.terminal else "EXPIRED_CAUSE_NOT_ATTRIBUTED")
+                 for r in orders if r.state.remaining)
