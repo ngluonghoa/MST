@@ -54,3 +54,43 @@ def fills1119(review: Review1107) -> tuple[FillRecord1119,...]:
     if len({r.key for r in rows}) != len(rows):
         raise ValueError("MST_1119_UNIQUE_FILL")
     return tuple(sorted(rows,key=lambda r:r.key))
+
+from .synthetic_chain_benchmark1049 import Study1050
+from .synthetic_constrained_metrics939 import AllocationOutcome939
+from .synthetic_multi_metrics1009 import outcomes1009
+
+
+@dataclass(frozen=True)
+class AllocationRecord1120:
+    arm: str
+    cycle: int
+    instrument: str
+    venue: str
+    allocation: AllocationOutcome939
+
+
+def allocations1120(study: Study1050, fills: tuple[FillRecord1119,...]) -> tuple[AllocationRecord1120,...]:
+    rows = tuple(AllocationRecord1120(arm,i,b.instrument,b.venue,a)
+                 for arm,chain in (("primary",study.primary),("reference",study.reference))
+                 for i,cycle in enumerate(chain.cycles) for b in outcomes1009(cycle.plan)
+                 for a in b.allocations)
+    _allocation_cash1120(rows,fills)
+    return rows
+
+
+def _allocation_cash1120(rows: tuple[AllocationRecord1120,...], fills: tuple[FillRecord1119,...]) -> None:
+    by_key = {r.key:r for r in fills}
+    totals: dict[Key1119,tuple[int,Fraction]] = {}
+    for r in rows:
+        a = r.allocation
+        for pair,side,cash in ((a.lot_key,VNAction.BUY,a.cost),(a.sale_key,VNAction.EXIT_LONG_SELL,a.proceeds)):
+            key = (r.arm,r.cycle,*pair)
+            f = by_key.get(key)
+            if f is None or f.cost.fill.action is not side or (f.cost.fill.instrument_id,f.cost.fill.venue)!=(r.instrument,r.venue):
+                raise ValueError("MST_1120_EXACT_ALLOCATION_FILL")
+            shares,amount = totals.get(key,(0,Fraction(0)))
+            totals[key] = shares+a.shares,amount+cash
+    for key,f in by_key.items():
+        expected = (f.cost.fill.shares,-f.cost.cash_delta if f.cost.fill.action is VNAction.BUY else f.cost.cash_delta)
+        if totals.get(key)!=expected:
+            raise ValueError("MST_1120_EXACT_LOT_CASH_AND_SHARES")
