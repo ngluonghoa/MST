@@ -179,3 +179,19 @@ class SourceArchive1145:
         self.inputs.__post_init__()
         if self.inputs.dataset_bytes!=fixture_bytes1145(self.plan):
             raise ValueError("MST_1145_EXACT_FIXTURE_BYTES")
+
+from .synthetic_universe829 import Instrument829
+
+
+def scope1146(archive: SourceArchive1145) -> None:
+    if type(archive) is not SourceArchive1145:
+        raise ValueError("MST_1146_TYPED_ARCHIVE")
+    archive.__post_init__()
+    p,m = archive.plan,archive.inputs.manifest
+    if m.dataset.provider_id!="MST_SYNTHETIC_SOURCE_FAULTS":
+        raise ValueError("MST_1146_FIXTURE_PROVIDER_ONLY")
+    if not m.study.start<=p.start<p.stop<=m.study.stop or m.run.created_at>p.start:
+        raise ValueError("MST_1146_EXACT_STUDY_CLOCK")
+    instruments = {Instrument829(a.symbol,a.venue) for a in p.attempts}
+    if not instruments<=set(m.study.universe) or instruments&{i for i,_ in m.study.exclusions}:
+        raise ValueError("MST_1146_ELIGIBLE_SYNTHETIC_SCOPE")
