@@ -116,3 +116,33 @@ def protocol1133(archive: DetectorArchive1132) -> None:
     variant = f"{k.variant.zone_id}/{k.variant.strategy.value}/{k.variant.variant_id}"
     if (m.run.code_sha,m.versions.parameters,m.versions.variant,m.versions.label,m.protocol.label_horizon_seconds)!=(f.code_sha,f.profile_sha,variant,label,horizon):
         raise ValueError("MST_1133_EXACT_MANIFEST_PROTOCOL")
+
+from .detector_event_validation639 import match643
+
+
+def _encoded1134(value: object) -> object:
+    return cast(Callable[[object],object],_typed)(value)
+
+
+def _sha1134(value: object) -> str:
+    return sha256(json.dumps(_encoded1134(value),ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def event_rows1134(supplied: EventCohort642) -> tuple[dict[str,object],...]:
+    c = cohort1129(supplied)
+    match = match643(c)
+    by_event,by_label = dict(match.pairs),{j:i for i,j in match.pairs}
+    rows: list[dict[str,object]] = []
+    for i,e in enumerate(c.events):
+        w = e.private_witness
+        status = "MATCHED" if i in by_event else "UNRESOLVED" if i in match.unresolved_events else "FALSE_ALERT"
+        rows.append({"kind":"detector_event","index":i,"event_id":w.event_id,
+                     "observed_utc":e.observed_utc.isoformat(),"evidence_sha256":_sha1134(e),
+                     "first_actionable_utc":None,"status":status,"matched_label_index":by_event.get(i)})
+    for j,label in enumerate(c.labels):
+        status = "MATCHED" if j in by_label else "UNRESOLVED" if j in match.unresolved_labels else "MISSED"
+        rows.append({"kind":"synthetic_label","index":j,"label_id":label.label_id,
+                     "target_utc":label.target_utc.isoformat(),"known_utc":label.known_utc.isoformat(),
+                     "visible_at_cutoff":label.known_utc<=c.as_of,"status":status,
+                     "matched_event_index":by_label.get(j),"evidence_sha256":_sha1134(label)})
+    return tuple(rows)
