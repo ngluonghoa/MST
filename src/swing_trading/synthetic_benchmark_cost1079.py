@@ -99,3 +99,31 @@ def totals1082(rows: tuple[FillCost1079,...]) -> CostTotals1082:
 
 def book1082(replay: Replay925) -> CostTotals1082:
     return totals1082(buys1080(replay)+sells1081(replay))
+
+
+from .synthetic_multi_cycles1029 import Closed1029
+
+
+@dataclass(frozen=True)
+class CycleCosts1083:
+    rows: tuple[FillCost1079,...]
+    totals: CostTotals1082
+
+
+def cycle1083(cycle: Closed1029) -> CycleCosts1083:
+    if type(cycle) is not Closed1029:
+        raise ValueError("MST_1083_EXACT_SETTLED_CYCLE")
+    cycle.__post_init__()
+    rows = []
+    for book in cycle.plan.books:
+        fills = buys1080(book.replay)+sells1081(book.replay)
+        totals1082(fills)
+        rows.extend(fills)
+    combined = tuple(rows)
+    keys = tuple((r.fill.order_id,r.fill.observation_id) for r in combined)
+    if len(keys)!=len(set(keys)):
+        raise ValueError("MST_1083_EXACT_GLOBAL_FILL_IDENTITY")
+    totals = totals1082(combined)
+    if totals.net_pnl!=cycle.settled_cash-cycle.plan.buys.plan.config.initial_cash:
+        raise ValueError("MST_1083_EXACT_SETTLED_CASH")
+    return CycleCosts1083(combined,totals)
