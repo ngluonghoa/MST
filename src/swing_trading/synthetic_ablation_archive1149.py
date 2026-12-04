@@ -153,3 +153,34 @@ def uncertainty1154(a: Ablation843, policy: BootstrapPolicy716) -> tuple[Uncerta
         interval = nominal_mean_interval716(values,policy) if values else None
         result.append(Uncertainty1154(p.baseline,p.comparison,len(values),mean,interval))
     return tuple(result)
+
+from .synthetic_manifest849 import Input855
+from .synthetic_portfolio669 import _encode678
+
+
+def fixture_bytes1155(a: Ablation843, policy: BootstrapPolicy716) -> bytes:
+    support1149(a)
+    if type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_1155_TYPED_POLICY")
+    policy.__post_init__()
+    workload = asdict(a.workload)
+    workload["cases"] = tuple(asdict(c) for c in sorted(a.workload.cases,key=lambda c:c.case_id))
+    trials = tuple(asdict(t) for t in sorted(a.trials,key=lambda t:(t.mode.value,t.case_id)))
+    data = json.dumps((workload,trials,asdict(policy)),default=_encode678,sort_keys=True,separators=(",",":")).encode("utf-8")
+    if not 1<=len(data)<=16777216:
+        raise ValueError("MST_1155_BOUNDED_FIXTURE_BYTES")
+    return data
+
+
+@dataclass(frozen=True)
+class AblationArchive1155:
+    ablation: Ablation843
+    policy: BootstrapPolicy716
+    inputs: Input855
+
+    def __post_init__(self) -> None:
+        if type(self.inputs) is not Input855:
+            raise ValueError("MST_1155_TYPED_INPUT")
+        self.inputs.__post_init__()
+        if self.inputs.dataset_bytes!=fixture_bytes1155(self.ablation,self.policy):
+            raise ValueError("MST_1155_EXACT_FIXTURE_BYTES")
