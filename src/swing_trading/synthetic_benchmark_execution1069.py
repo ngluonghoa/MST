@@ -1,0 +1,36 @@
+"""Matched synthetic execution evidence; no live or market performance authority."""
+from dataclasses import dataclass
+from fractions import Fraction
+
+from .synthetic_multi_cycles1029 import Closed1029
+from .synthetic_multi_metrics1009 import outcomes1009, turnover1015, rates1016
+from .synthetic_constrained_metrics939 import ClosedLot940, OrderMetrics946, _closed940, _holding943
+from .synthetic_portfolio_metrics699 import HoldingDuration704, Turnover705
+
+
+@dataclass(frozen=True)
+class CycleEvidence1069:
+    lots: tuple[ClosedLot940, ...]
+    holding: HoldingDuration704
+    turnover: Turnover705
+    orders: OrderMetrics946
+    net_pnl: Fraction
+
+
+def cycle1069(cycle: Closed1029) -> CycleEvidence1069:
+    if type(cycle) is not Closed1029:
+        raise ValueError("MST_1069_EXACT_CYCLE")
+    cycle.__post_init__()
+    books = outcomes1009(cycle.plan)
+    lots = tuple(l for b in books for l in _closed940(b.lots,b.allocations))
+    holding = _holding943(tuple(l for b in books for l in b.lots),
+                          tuple(a for b in books for a in b.allocations))
+    orders = rates1016(cycle.plan)
+    pnl = sum((l.net_pnl for l in lots),Fraction(0))
+    if holding.remaining_shares or holding.realized_shares != sum(l.shares for l in lots):
+        raise ValueError("MST_1069_EXACT_CLOSED_SHARES")
+    if holding.realized_shares != orders.sell.executed_shares:
+        raise ValueError("MST_1069_EXACT_SOLD_SHARES")
+    if pnl != cycle.settled_cash-cycle.plan.buys.plan.config.initial_cash:
+        raise ValueError("MST_1069_EXACT_CASH_PNL")
+    return CycleEvidence1069(lots,holding,turnover1015(cycle.plan),orders,pnl)
