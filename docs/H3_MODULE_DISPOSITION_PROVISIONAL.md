@@ -223,13 +223,13 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_archive1109 | domain_and_reference | 34 | 3 | 9 | 0 | KEEP | none |
+| synthetic_benchmark_archive1109 | domain_and_reference | 50 | 5 | 11 | 0 | KEEP | none |
 | synthetic_benchmark_bundle1099 | domain_and_reference | 191 | 11 | 17 | 1 | KEEP | none |
 | synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 1 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 2 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 1 | KEEP | none |
 | synthetic_benchmark_regime1089 | domain_and_reference | 250 | 9 | 15 | 1 | KEEP | none |
-| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 5 | KEEP | none |
+| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 6 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 1 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
 | synthetic_concurrent_cycle789 | domain_and_reference | 256 | 8 | 16 | 0 | KEEP | none |
