@@ -106,3 +106,21 @@ def latency1152(a: Ablation843) -> tuple[LatencyRow1152,...]:
                 if left is not None and right is not None:
                     rows.append(LatencyRow1152(s.case.case_id,b,c,_seconds845(left,right)))
     return tuple(rows)
+
+@dataclass(frozen=True)
+class ResourceDelta1153:
+    baseline: Mode840
+    comparison: Mode840
+    attempts: int
+    request_delta: int
+    elapsed_ms_delta: int
+    scan_delta: int
+    incomplete_delta: int
+
+
+def resources1153(a: Ablation843) -> tuple[ResourceDelta1153,...]:
+    report = ablation_report848(a)
+    rows = report.resources
+    return tuple(ResourceDelta1153(b.mode,c.mode,b.attempts,c.requests-b.requests,
+                                  c.elapsed_ms-b.elapsed_ms,c.scans-b.scans,c.incomplete-b.incomplete)
+                 for i,b in enumerate(rows) for c in rows[i+1:])
