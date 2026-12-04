@@ -203,3 +203,33 @@ def execution1075(pairs: tuple[Pair1070,...]) -> Execution1075:
     _ordered1071(pairs)
     return Execution1075(_orders1075(tuple(p.primary.orders for p in pairs)),
                          _orders1075(tuple(p.reference.orders for p in pairs)))
+
+
+@dataclass(frozen=True)
+class RateDelta1076:
+    any_fill_delta: Fraction | None
+    full_fill_delta: Fraction | None
+    share_fill_delta: Fraction | None
+    zero_fill_order_delta: int
+
+
+def _rate_delta1076(a: FillRates707, b: FillRates707) -> RateDelta1076:
+    return RateDelta1076(_delta1072(a.any_fill_rate,b.any_fill_rate),
+                         _delta1072(a.full_fill_rate,b.full_fill_rate),
+                         _delta1072(a.share_fill_rate,b.share_fill_rate),
+                         a.zero_fill_orders-b.zero_fill_orders)
+
+
+@dataclass(frozen=True)
+class ExecutionDelta1076:
+    buy: RateDelta1076
+    sell: RateDelta1076
+    combined: RateDelta1076
+
+
+def execution_delta1076(metrics: Execution1075) -> ExecutionDelta1076:
+    if type(metrics) is not Execution1075:
+        raise ValueError("MST_1076_EXACT_EXECUTION")
+    a,b = metrics.primary,metrics.reference
+    return ExecutionDelta1076(_rate_delta1076(a.buy,b.buy),_rate_delta1076(a.sell,b.sell),
+                              _rate_delta1076(a.combined,b.combined))
