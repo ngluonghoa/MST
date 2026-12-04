@@ -55,7 +55,7 @@ def verify(version, root):
     identity = bench.identity()
     bench.require(identity["python"] == version, "PYTHON_IDENTITY")
     inventory, groups = bench.discover()
-    weights = json.loads(bench.WEIGHTS.read_text())["module_milliseconds"]
+    weights = bench.weights_for(version)
     receipts, paths = {}, {}
     folders = artifact_folders(root, identity, version)
     for part, folder in folders.items():

@@ -115,3 +115,37 @@ class TestShardBenchmark(unittest.TestCase):
                 with patch.object(bench.subprocess, "check_output", return_value=head):
                     with self.assertRaisesRegex(ValueError, "CHECKOUT_SHA_MISMATCH"):
                         bench.identity()
+
+
+class TestAdaptiveTimingPlan(unittest.TestCase):
+    def test_version_profile_and_legacy_fallback(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "timings.json"
+            path.write_text(json.dumps({"module_milliseconds": {"a": 10},
+                                        "module_milliseconds_by_python": {
+                                            "3.11": {"a": 20}, "3.12": {"a": 30}}}))
+            self.assertEqual(bench.weights_for("3.11", path), {"a": 20})
+            self.assertEqual(bench.weights_for("3.12", path), {"a": 30})
+            self.assertEqual(bench.weights_for("unknown", path), {"a": 10})
+
+    def test_invalid_weight_types_fail_closed(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "timings.json"
+            for bad in (True, 0, -1, 1.5, "12", None):
+                path.write_text(json.dumps({"module_milliseconds": {"a": bad}}))
+                with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "INVALID_TIMING_WEIGHTS"):
+                    bench.weights_for("3.11", path)
+
+    def test_adaptive_planning_preserves_full_module_partition(self):
+        groups = {str(i): [f"{i}.test"] for i in range(12)}
+        weights = {str(i): (i + 1) * 1000 for i in range(12)}
+        for n in (4, 6, 8):
+            parts = tuple(str(i) for i in range(n))
+            bins, loads = bench.plan(groups, weights, parts)
+            self.assertEqual(tuple(bins), parts)
+            self.assertEqual(sorted(m for v in bins.values() for m in v), sorted(groups))
+            self.assertEqual(sum(loads), sum(weights.values()))
+            self.assertEqual(bench.plan(dict(reversed(list(groups.items()))), weights, parts),
+                             (bins, loads))
+        with self.assertRaisesRegex(ValueError, "INVALID_PLANNING_PARTS"):
+            bench.plan(groups, weights, ("0", "1"))
