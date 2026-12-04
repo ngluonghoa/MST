@@ -130,3 +130,22 @@ def holding1105(views: Views1100) -> tuple[Fraction | None,Fraction | None]:
     if (a,b)!=(expected.primary,expected.reference):
         raise ValueError("MST_1105_EXACT_WEIGHTED_HOLDING")
     return a.weighted_mean_seconds,b.weighted_mean_seconds
+
+
+def regime1106(views: Views1100) -> Fraction:
+    rows = views.settled.rows
+    p = views.costs.paired
+    a = sum((r.primary_pnl for r in views.regimes.pnl),Fraction(0))
+    b = sum((r.reference_pnl for r in views.regimes.pnl),Fraction(0))
+    if (a,b)!=(p.primary.totals.net_pnl,p.reference.totals.net_pnl):
+        raise ValueError("MST_1106_EXACT_REGIME_PNL")
+    for row in rows:
+        subset = tuple(r for r in views.regimes.contributions if r.index==row.cycle_index)
+        actual = (sum((r.primary_pnl for r in subset),Fraction(0)),
+                  sum((r.reference_pnl for r in subset),Fraction(0)))
+        if actual!=(row.primary_close-row.primary_open,row.reference_close-row.reference_open):
+            raise ValueError("MST_1106_EXACT_CYCLE_REGIME_CASH")
+    effect = sum((r.return_delta for r in views.regimes.pnl),Fraction(0))
+    if effect!=cost1102(views):
+        raise ValueError("MST_1106_EXACT_REGIME_RETURN")
+    return effect
