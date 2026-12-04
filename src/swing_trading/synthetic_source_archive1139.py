@@ -1,0 +1,49 @@
+"""Synthetic source-probe fault archive; no live adapter, source rights or market authority."""
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from enum import Enum
+from hashlib import sha256
+import json
+
+from .replay import require_utc
+from .source_capability_evidence import ProbeEndpoint, ProbeState, SourceCapabilityObservation, summarize_source_capability
+from .synthetic_manifest849 import _id849
+
+
+class Fault1139(str,Enum):
+    DOWNSTREAM = "DOWNSTREAM_UNAVAILABLE"
+    OTHER = "UNCLASSIFIED_ERROR"
+    EMPTY = "RETURNED_EMPTY"
+    MALFORMED = "MALFORMED_FIXTURE_RESPONSE"
+
+
+@dataclass(frozen=True)
+class ProbeFixture1139:
+    probe_id: str
+    symbol: str
+    venue: str
+    endpoint: ProbeEndpoint
+    checked_at: datetime
+    fault: Fault1139
+    synthetic_only: bool = True
+
+    def __post_init__(self) -> None:
+        require_utc(self.checked_at)
+        if not _id849(self.probe_id) or self.symbol!="MSTFIXTURE" or self.venue not in ("HOSE","HNX","UPCOM"):
+            raise ValueError("MST_1139_SYNTHETIC_PROBE_SCOPE")
+        if type(self.endpoint) is not ProbeEndpoint or type(self.fault) is not Fault1139 or self.synthetic_only is not True:
+            raise ValueError("MST_1139_EXACT_FIXTURE_KIND")
+        if self.endpoint is ProbeEndpoint.DNSE_DAY and self.fault in (Fault1139.DOWNSTREAM,Fault1139.OTHER):
+            raise ValueError("MST_1139_UNSUPPORTED_ENDPOINT_FAULT")
+
+
+def payload1139(probe: ProbeFixture1139) -> dict[str,object]:
+    probe.__post_init__()
+    if probe.fault is Fault1139.DOWNSTREAM:
+        return {"status":"error","data":None,"error":{"code":"DOWNSTREAM_UNAVAILABLE"}}
+    if probe.fault is Fault1139.OTHER:
+        return {"status":"error","error":{"code":"SYNTHETIC_UNKNOWN_FAILURE"}}
+    if probe.endpoint is ProbeEndpoint.DNSE_DAY:
+        return {"data":{k:[] for k in ("t","o","h","l","c","v")}} if probe.fault is Fault1139.EMPTY else {"data":{}}
+    key = "stocks" if probe.endpoint is ProbeEndpoint.SSI_DAILY else "ticks"
+    return {"status":"ok","data":{key:[]}} if probe.fault is Fault1139.EMPTY else {"status":"ok","data":{}}
