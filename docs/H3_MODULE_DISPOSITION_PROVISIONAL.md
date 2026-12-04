@@ -179,7 +179,7 @@ these require separate consumer, migration and rollback evidence.
 | reference_pinned_fd | evidence_and_rights | 163 | 23 | 78 | 1 | IMPROVE | HIGH_BRANCH_SCORE, SILENT_EXCEPT |
 | reference_storage_preflight | evidence_and_rights | 143 | 22 | 82 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | relative_strength421 | domain_and_reference | 155 | 11 | 14 | 3 | KEEP | none |
-| replay | domain_and_reference | 26 | 3 | 5 | 115 | KEEP | HIGH_FAN_IN |
+| replay | domain_and_reference | 26 | 3 | 5 | 116 | KEEP | HIGH_FAN_IN |
 | replay_batch | domain_and_reference | 139 | 13 | 47 | 1 | KEEP | none |
 | rvol_tod_contract | domain_and_reference | 357 | 21 | 75 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | s1_choch442 | domain_and_reference | 119 | 11 | 23 | 7 | KEEP | none |
@@ -212,7 +212,7 @@ these require separate consumer, migration and rollback evidence.
 | s8_rf_volume496 | domain_and_reference | 87 | 14 | 17 | 2 | KEEP | none |
 | segmented_cache | cache_and_persistence | 295 | 27 | 58 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | session_calendar | domain_and_reference | 128 | 14 | 21 | 3 | KEEP | none |
-| source_capability_evidence | domain_and_reference | 231 | 32 | 76 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
+| source_capability_evidence | domain_and_reference | 231 | 32 | 76 | 2 | IMPROVE | HIGH_BRANCH_SCORE |
 | source_quality | domain_and_reference | 296 | 39 | 58 | 85 | IMPROVE | HIGH_BRANCH_SCORE, HIGH_FAN_IN |
 | ssi_historical_availability | source_adapter_and_quality | 95 | 12 | 45 | 0 | KEEP | none |
 | ssi_intraday_label_diagnostics | source_adapter_and_quality | 181 | 17 | 87 | 0 | KEEP | none |
@@ -245,7 +245,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 7 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 27 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 28 | KEEP | HIGH_FAN_IN |
 | synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 3 | KEEP | none |
 | synthetic_multi_cash979 | domain_and_reference | 184 | 8 | 20 | 5 | KEEP | none |
 | synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 6 | KEEP | none |
@@ -255,7 +255,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_multi_roundtrip999 | domain_and_reference | 177 | 9 | 17 | 2 | KEEP | none |
 | synthetic_multisell739 | domain_and_reference | 268 | 9 | 21 | 1 | KEEP | none |
 | synthetic_multisession729 | domain_and_reference | 257 | 11 | 23 | 3 | KEEP | none |
-| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 22 | KEEP | HIGH_FAN_IN |
+| synthetic_portfolio669 | domain_and_reference | 332 | 13 | 25 | 23 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_actions689 | domain_and_reference | 355 | 14 | 23 | 10 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_metrics699 | domain_and_reference | 324 | 9 | 21 | 11 | KEEP | HIGH_FAN_IN |
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
@@ -266,9 +266,10 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 8 | KEEP | none |
 | synthetic_shared_sale909 | domain_and_reference | 344 | 13 | 19 | 9 | KEEP | none |
 | synthetic_shared_sessions889 | domain_and_reference | 275 | 8 | 18 | 8 | KEEP | none |
+| synthetic_source_archive1139 | domain_and_reference | 235 | 9 | 18 | 0 | KEEP | none |
 | synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 2 | KEEP | none |
 | synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 3 | KEEP | none |
-| synthetic_universe829 | domain_and_reference | 310 | 11 | 16 | 4 | KEEP | none |
+| synthetic_universe829 | domain_and_reference | 310 | 11 | 16 | 5 | KEEP | none |
 | unified_mode459 | domain_and_reference | 126 | 14 | 28 | 6 | KEEP | none |
 | validation_replay461 | domain_and_reference | 134 | 12 | 19 | 1 | KEEP | none |
 | vcbs_source_contract | source_adapter_and_quality | 175 | 19 | 41 | 0 | KEEP | none |
