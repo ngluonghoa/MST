@@ -183,3 +183,31 @@ def coverage_rows1136(fixture: DetectorFixture1131) -> tuple[dict[str,object],..
                      "labels_complete":w.labels_complete,"deficiencies":deficiencies,
                      "provider_error_verified":False,"evidence_sha256":_sha1134(w)})
     return tuple(rows)
+
+from .detector_event_validation639 import report648
+from .detector_phase_validation649 import phase_report658
+from .synthetic_manifest849 import Artifact856, Kind856, Output857
+
+
+def _artifact1137(kind: Kind856, name: str, payload: object) -> Artifact856:
+    return Artifact856(kind,name,json.dumps(payload,ensure_ascii=True,sort_keys=True,
+                                            separators=(",",":"),allow_nan=False).encode("utf-8"))
+
+
+def output1137(archive: DetectorArchive1132, completed_at: datetime) -> Output857:
+    protocol1133(archive)
+    f = archive.fixture
+    s = f.study
+    if isinstance(s,EventCohort642):
+        rows,metrics = event_rows1134(s),report648(s)
+    else:
+        rows,metrics = phase_rows1135(s),phase_report658(s)
+    identity = {"input_digest":archive.inputs.digest,"fixture_sha256":archive.inputs.manifest.dataset.dataset_digest,
+                "decision":"NO_TRADE","scope":"SYNTHETIC_DETECTOR_DIAGNOSTICS_ONLY"}
+    event = _artifact1137(Kind856.EVENT,"detector-evidence",{**identity,"rows":rows})
+    audit = _artifact1137(Kind856.AUDIT,"detector-coverage-audit",{**identity,"metrics":metrics,
+                "coverage":coverage_rows1136(f),"event_rows":len(rows),
+                "provider_error_inventory_modeled":False,"provider_error_free_verified":False,
+                "historical_backtest_run":False,"out_of_sample_verified":False})
+    counts = tuple((kind,int(kind in (Kind856.EVENT,Kind856.AUDIT))) for kind in Kind856)
+    return Output857(archive.inputs,(event,audit),counts,completed_at)
