@@ -159,3 +159,33 @@ def nonfills1122(orders: tuple[OrderRecord1121,...]) -> tuple[NonFill1122,...]:
                             r.state.remaining,r.state.state,r.terminal.reason if r.terminal else None,
                             "EXPLICIT_TERMINAL" if r.terminal else "EXPIRED_CAUSE_NOT_ATTRIBUTED")
                  for r in orders if r.state.remaining)
+
+from .synthetic_execution659 import Liquidity663
+from .synthetic_shared_sessions889 import Replay895
+
+
+@dataclass(frozen=True)
+class QuoteRecord1123:
+    arm: str
+    cycle: int
+    quote: Liquidity663
+    fills: tuple[SimulatedFill665,...]
+    unused: int
+    remaining: tuple[tuple[str,int],...]
+    settled_before: int | None = None
+    eligible_remaining: int | None = None
+
+    def __post_init__(self) -> None:
+        _scope1119(self.arm,self.cycle)
+        self.quote.__post_init__()
+        if any((f.observation_id,f.action,f.instrument_id,f.venue)!=(self.quote.observation_id,self.quote.action,self.quote.instrument_id,self.quote.venue) for f in self.fills):
+            raise ValueError("MST_1123_EXACT_QUOTE_FILL")
+        if type(self.unused) is not int or self.unused<0 or sum(f.shares for f in self.fills)+self.unused!=self.quote.available_shares:
+            raise ValueError("MST_1123_CAPACITY_CONSERVATION")
+
+
+def buy_quotes1123(arm: str, cycle: int, replay: Replay895) -> tuple[QuoteRecord1123,...]:
+    replay.__post_init__()
+    quotes = {q.observation_id:q for p in replay.study.orders.calendar.pools for q in p.evidence.observations}
+    return tuple(QuoteRecord1123(arm,cycle,quotes[a.observation_id],a.fills,a.unallocated,a.remaining)
+                 for t in replay.traces for a in t.allocations)
