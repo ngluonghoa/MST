@@ -104,3 +104,17 @@ def bound1114(archive: ArchiveInput1110) -> BoundReview1114:
         raise ValueError("MST_1114_EXACT_FIXTURE_DIGEST")
     digest = _digest849((m.manifest.digest,m.digest,r.digest))
     return BoundReview1114(m.manifest.digest,m.manifest.dataset.dataset_digest,r,digest)
+
+
+from .synthetic_manifest849 import _hex849
+
+
+def inventory1115(bound: BoundReview1114) -> tuple[tuple[str,str],...]:
+    if type(bound) is not BoundReview1114:
+        raise ValueError("MST_1115_EXACT_BOUND_REVIEW")
+    v = bound.review.views
+    pairs = (("costs",v.costs.digest),("execution",v.execution.digest),
+             ("marked",v.marked.digest),("regimes",v.regimes.digest),("settled",v.settled.digest))
+    if any(not _hex849(digest,64) for _,digest in pairs):
+        raise ValueError("MST_1115_EXACT_COMPONENT_DIGEST")
+    return pairs
