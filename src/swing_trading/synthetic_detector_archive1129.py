@@ -5,7 +5,7 @@ from hashlib import sha256
 import json
 from typing import Callable, cast
 
-from .detector_event_validation639 import EventCohort642, cohort642
+from .detector_event_validation639 import EventCohort642, DetectorEvent639, SyntheticLabel640, CoverageWindow641, cohort642
 from .unified_mode459 import _typed
 
 
@@ -14,7 +14,7 @@ def cohort1129(supplied: EventCohort642) -> EventCohort642:
         raise ValueError("MST_1129_TYPED_COHORT")
     supplied.scope.__post_init__()
     supplied.protocol.__post_init__()
-    for row in (*supplied.events,*supplied.labels,*supplied.coverage):
+    for row in cast(tuple[DetectorEvent639 | SyntheticLabel640 | CoverageWindow641,...],(*supplied.events,*supplied.labels,*supplied.coverage)):
         row.__post_init__()
     expected = cohort642(supplied.scope,supplied.protocol,supplied.as_of,
                          events=supplied.events,labels=supplied.labels,windows=supplied.coverage)
@@ -22,14 +22,14 @@ def cohort1129(supplied: EventCohort642) -> EventCohort642:
         raise ValueError("MST_1129_REBUILT_SCORABLE_INVENTORY")
     return expected
 
-from .detector_phase_validation649 import PhaseInventory651, phase_inventory651, phase_history652
+from .detector_phase_validation649 import PhaseInventory651, PhaseRecord651, phase_inventory651, phase_history652
 
 
 def phase1130(supplied: PhaseInventory651) -> PhaseInventory651:
     if type(supplied) is not PhaseInventory651:
         raise ValueError("MST_1130_TYPED_PHASE_INVENTORY")
     supplied.plan.__post_init__()
-    for r in (*supplied.records,*supplied.coverage):
+    for r in cast(tuple[PhaseRecord651 | CoverageWindow641,...],(*supplied.records,*supplied.coverage)):
         r.__post_init__()
     expected = phase_inventory651(supplied.plan,supplied.records,windows=supplied.coverage)
     if expected!=supplied:
@@ -211,3 +211,14 @@ def output1137(archive: DetectorArchive1132, completed_at: datetime) -> Output85
                 "historical_backtest_run":False,"out_of_sample_verified":False})
     counts = tuple((kind,int(kind in (Kind856.EVENT,Kind856.AUDIT))) for kind in Kind856)
     return Output857(archive.inputs,(event,audit),counts,completed_at)
+
+def verify1138(archive: DetectorArchive1132, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1138_TYPED_DETECTOR_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.inputs:
+        raise ValueError("MST_1138_EXACT_DETECTOR_INPUT")
+    rebuilt = output1137(archive,supplied.completed_at)
+    if rebuilt.digest!=supplied.digest or rebuilt!=supplied:
+        raise ValueError("MST_1138_REBUILT_DETECTOR_ARCHIVE")
+    return rebuilt
