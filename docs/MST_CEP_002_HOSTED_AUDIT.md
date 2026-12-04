@@ -1,0 +1,3 @@
+# Hosted full CLI audit candidate
+
+Owner approved MFX59/60 cross-alignment for MST only 2026-12-04. Existing full verifier unchanged; read-only fixed repository GET, immutable SHA commit bulk cache only within invocation, all other evidence live, reject ledger and main drift, actual CLI on pinned runner, artifact run/attempt, no acceptance authority or trusted baseline. Separate experimental push branch plus manual main dispatch after protected acceptance; no schedule/required gate, independent Docs checks remain mandatory. Fresh dispatch capability not established via connector. Zero functional credit. Integrate later with exact workflow-version-aware CI, preserve legacy evidence and all gates.
