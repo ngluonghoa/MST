@@ -238,3 +238,14 @@ def output1157(archive: AblationArchive1155, completed_at: datetime) -> Output85
                 "holdout_verified":False,"actual_detector_execution_verified":False})
     counts = tuple((k,int(k in (Kind856.EVENT,Kind856.AUDIT))) for k in Kind856)
     return Output857(archive.inputs,(event,audit),counts,completed_at)
+
+def verify1158(archive: AblationArchive1155, supplied: Output857) -> Output857:
+    if type(supplied) is not Output857:
+        raise ValueError("MST_1158_TYPED_ABC_OUTPUT")
+    supplied.__post_init__()
+    if supplied.inputs!=archive.inputs:
+        raise ValueError("MST_1158_EXACT_ABC_INPUT")
+    expected = output1157(archive,supplied.completed_at)
+    if expected!=supplied or expected.digest!=supplied.digest:
+        raise ValueError("MST_1158_EXACT_ABC_REBUILD")
+    return expected
