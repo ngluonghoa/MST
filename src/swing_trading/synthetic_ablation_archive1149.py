@@ -81,3 +81,28 @@ def _discordance1151(cases: tuple[Opportunity839,...], cells: dict[tuple[str,Mod
                     (cells[k.case_id,c].first_alert is not None)==k.target) for k in cases)
     return Discordance1151(b,c,len(paired),paired.count((True,False)),paired.count((False,True)),
                            paired.count((True,True)),paired.count((False,False)))
+
+@dataclass(frozen=True)
+class LatencyRow1152:
+    case_id: str
+    baseline: Mode840
+    comparison: Mode840
+    delta_seconds: Fraction
+
+
+def latency1152(a: Ablation843) -> tuple[LatencyRow1152,...]:
+    cells = {(t.case_id,t.mode):t for t in a.trials}
+    modes = tuple(Mode840)
+    rows: list[LatencyRow1152] = []
+    for s in support1149(a):
+        if not s.comparable or not s.case.target:
+            continue
+        clocks = {m:cells[s.case.case_id,m].first_alert for m in modes}
+        if any(t is None for t in clocks.values()):
+            continue
+        for i,b in enumerate(modes):
+            for c in modes[i+1:]:
+                left,right = clocks[b],clocks[c]
+                if left is not None and right is not None:
+                    rows.append(LatencyRow1152(s.case.case_id,b,c,_seconds845(left,right)))
+    return tuple(rows)
