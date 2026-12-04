@@ -223,7 +223,7 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
-| synthetic_benchmark_cost1079 | domain_and_reference | 43 | 6 | 12 | 0 | KEEP | none |
+| synthetic_benchmark_cost1079 | domain_and_reference | 63 | 6 | 15 | 0 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 0 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
 | synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 2 | KEEP | none |
@@ -231,7 +231,7 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
 | synthetic_concurrent_cycle789 | domain_and_reference | 256 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 2 | KEEP | none |
-| synthetic_constrained_cash929 | domain_and_reference | 208 | 8 | 19 | 4 | KEEP | none |
+| synthetic_constrained_cash929 | domain_and_reference | 208 | 8 | 19 | 5 | KEEP | none |
 | synthetic_constrained_mark949 | domain_and_reference | 251 | 10 | 18 | 6 | KEEP | none |
 | synthetic_constrained_metrics939 | domain_and_reference | 240 | 5 | 17 | 6 | KEEP | none |
 | synthetic_constrained_roundtrip959 | domain_and_reference | 227 | 9 | 17 | 1 | KEEP | none |

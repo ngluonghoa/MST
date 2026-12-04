@@ -41,3 +41,23 @@ def buys1080(replay: Replay925) -> tuple[FillCost1079,...]:
     if any(r.fill.action is not VNAction.BUY or r.tax for r in rows):
         raise ValueError("MST_1080_EXACT_BUY_SIDE")
     return rows
+
+
+from .synthetic_constrained_cash929 import sales929
+
+
+def sells1081(replay: Replay925) -> tuple[FillCost1079,...]:
+    sales = sales929(replay)
+    terms = {p.evidence.session.session_index:p.evidence.terms
+             for p in replay.plan.sells.orders.calendar.pools}
+    multiplier = Fraction(replay.plan.buys.budget.config.unit_multiplier)
+    rows = []
+    for sale in sales:
+        f = sale.fill
+        if f.session_index not in terms or f.action is not VNAction.EXIT_LONG_SELL:
+            raise ValueError("MST_1081_EXACT_SESSION_SIDE")
+        row = fill1079(f,terms[f.session_index],multiplier)
+        if row.cash_delta != sale.proceeds:
+            raise ValueError("MST_1081_EXACT_SALE_PROCEEDS")
+        rows.append(row)
+    return tuple(rows)
