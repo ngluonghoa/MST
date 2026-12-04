@@ -36,3 +36,38 @@ def phase1130(supplied: PhaseInventory651) -> PhaseInventory651:
         raise ValueError("MST_1130_REBUILT_PHASE_INVENTORY")
     phase_history652(expected)
     return expected
+
+from .synthetic_manifest849 import _hex849
+
+
+@dataclass(frozen=True)
+class DetectorFixture1131:
+    study: EventCohort642 | PhaseInventory651
+    code_sha: str
+    profile_sha: str
+    synthetic_only: bool = True
+
+    def __post_init__(self) -> None:
+        if self.synthetic_only is not True or not _hex849(self.code_sha,40) or not _hex849(self.profile_sha,64):
+            raise ValueError("MST_1131_EXPLICIT_SYNTHETIC_PROVENANCE")
+        if isinstance(self.study,EventCohort642):
+            c = cohort1129(self.study)
+            if any((e.code_sha,e.profile_sha)!=(self.code_sha,self.profile_sha) for e in c.events):
+                raise ValueError("MST_1131_EVENT_PROFILE")
+        elif isinstance(self.study,PhaseInventory651):
+            p = phase1130(self.study).plan
+            if (p.code_sha,p.profile_sha)!=(self.code_sha,self.profile_sha):
+                raise ValueError("MST_1131_PHASE_PROFILE")
+        else:
+            raise ValueError("MST_1131_EXACT_STUDY")
+
+
+def fixture_bytes1131(fixture: DetectorFixture1131) -> bytes:
+    if type(fixture) is not DetectorFixture1131:
+        raise ValueError("MST_1131_TYPED_FIXTURE")
+    fixture.__post_init__()
+    encode = cast(Callable[[object],object],_typed)
+    data = json.dumps(encode(fixture),ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("utf-8")
+    if not 1<=len(data)<=16777216:
+        raise ValueError("MST_1131_BOUNDED_FIXTURE")
+    return data
