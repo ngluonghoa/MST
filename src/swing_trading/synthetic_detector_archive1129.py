@@ -21,3 +21,18 @@ def cohort1129(supplied: EventCohort642) -> EventCohort642:
     if expected!=supplied:
         raise ValueError("MST_1129_REBUILT_SCORABLE_INVENTORY")
     return expected
+
+from .detector_phase_validation649 import PhaseInventory651, phase_inventory651, phase_history652
+
+
+def phase1130(supplied: PhaseInventory651) -> PhaseInventory651:
+    if type(supplied) is not PhaseInventory651:
+        raise ValueError("MST_1130_TYPED_PHASE_INVENTORY")
+    supplied.plan.__post_init__()
+    for r in (*supplied.records,*supplied.coverage):
+        r.__post_init__()
+    expected = phase_inventory651(supplied.plan,supplied.records,windows=supplied.coverage)
+    if expected!=supplied:
+        raise ValueError("MST_1130_REBUILT_PHASE_INVENTORY")
+    phase_history652(expected)
+    return expected
