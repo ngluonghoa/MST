@@ -36,14 +36,29 @@ def validate(inventory, groups, weights, shards, identity):
     return outcomes
 
 
+def artifact_folders(root, identity, version):
+    """Reject missing, extra, or non-regular artifact entries before decoding."""
+    folders = {part: root / f"mst-shadow-{identity['run']}-{identity['attempt']}-{version}-{part}"
+               for part in bench.PARTS}
+    bench.require(root.is_dir() and not root.is_symlink()
+                  and set(root.iterdir()) == set(folders.values()), "ARTIFACT_FOLDER_SET")
+    for folder in folders.values():
+        bench.require(folder.is_dir() and not folder.is_symlink()
+                      and {p.name for p in folder.iterdir()} == {"receipt.json", ".coverage"},
+                      "ARTIFACT_FILE_SET")
+        for path in folder.iterdir():
+            bench.require(path.is_file() and not path.is_symlink(), "ARTIFACT_FILE_TYPE")
+    return folders
+
+
 def verify(version, root):
     identity = bench.identity()
     bench.require(identity["python"] == version, "PYTHON_IDENTITY")
     inventory, groups = bench.discover()
     weights = json.loads(bench.WEIGHTS.read_text())["module_milliseconds"]
     receipts, paths = {}, {}
-    for part in bench.PARTS:
-        folder = root / f"mst-shadow-{identity['run']}-{identity['attempt']}-{version}-{part}"
+    folders = artifact_folders(root, identity, version)
+    for part, folder in folders.items():
         receipt = json.loads((folder / "receipt.json").read_text())
         data = folder / ".coverage"
         bench.require(hashlib.sha256(data.read_bytes()).hexdigest() == receipt["coverage_sha256"], "COVERAGE_HASH")

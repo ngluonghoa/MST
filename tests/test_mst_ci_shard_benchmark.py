@@ -1,7 +1,12 @@
 """CI benchmark accounting negative tests; zero functional checkpoint credit."""
 from copy import deepcopy
 import io
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from scripts import mst_ci_shard_benchmark as bench
 
@@ -85,3 +90,28 @@ class TestShardBenchmark(unittest.TestCase):
         self.assertTrue(result.wasSuccessful())
         self.assertEqual(result.testsRun, 2)
         self.assertEqual(result.outcomes, {key: ["PASS", ""] for key in keys})
+
+    def test_pr_merge_checkout_binds_ordered_event_parents(self):
+        base, head, merge, tree = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
+        with TemporaryDirectory() as directory:
+            event = Path(directory) / "event.json"
+            event.write_text(json.dumps({"pull_request": {
+                "head": {"sha": head}, "base": {"sha": base}}}))
+            env = {"GITHUB_REPOSITORY": "ngluonghoa/MST", "GITHUB_SHA": merge,
+                   "GITHUB_EVENT_NAME": "pull_request", "GITHUB_EVENT_PATH": str(event),
+                   "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "2"}
+            def raw(parents):
+                return "tree " + tree + "\n" + "".join("parent " + p + "\n" for p in parents) + "\nmessage"
+            with patch.dict(os.environ, env, clear=True):
+                with patch.object(bench.subprocess, "check_output", side_effect=[merge, tree, raw([base, head])]):
+                    value = bench.identity()
+                    self.assertEqual((value["pr_base"], value["pr_head"], value["sha"], value["tree"]),
+                                     (base, head, merge, tree))
+                for parents in ([head, base], [base], [base, head, "e" * 40], [base, "e" * 40]):
+                    with self.subTest(parents=parents):
+                        with patch.object(bench.subprocess, "check_output", side_effect=[merge, tree, raw(parents)]):
+                            with self.assertRaisesRegex(ValueError, "PR_MERGE_PARENT_IDENTITY"):
+                                bench.identity()
+                with patch.object(bench.subprocess, "check_output", return_value=head):
+                    with self.assertRaisesRegex(ValueError, "CHECKOUT_SHA_MISMATCH"):
+                        bench.identity()
