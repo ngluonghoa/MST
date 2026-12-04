@@ -120,3 +120,22 @@ def errors1142(rows: tuple[ProbeResult1140,...]) -> tuple[SourceError1142,...]:
             raise ValueError("MST_1142_EXPLICIT_FAILURE_CLASS")
         out.append(SourceError1142(r.fixture.probe_id,r.fixture.endpoint,r.fixture.checked_at,r.response_digest,reason))
     return tuple(out)
+
+@dataclass(frozen=True)
+class ProbeCounts1143:
+    attempts: int
+    downstream: int
+    unclassified: int
+    parser_rejected: int
+    empty: int
+
+
+def counts1143(rows: tuple[ProbeResult1140,...]) -> ProbeCounts1143:
+    errors = errors1142(rows)
+    counts = ProbeCounts1143(len(rows),sum(e.failure_class=="DOWNSTREAM_UNAVAILABLE" for e in errors),
+        sum(e.failure_class=="UNCLASSIFIED_ERROR" for e in errors),
+        sum(e.failure_class=="FIXTURE_RESPONSE_REJECTED" for e in errors),
+        sum(r.observation is not None and r.observation.state is ProbeState.RETURNED_EMPTY for r in rows))
+    if counts.attempts!=counts.downstream+counts.unclassified+counts.parser_rejected+counts.empty:
+        raise ValueError("MST_1143_EXACT_ATTEMPT_RECONCILIATION")
+    return counts
