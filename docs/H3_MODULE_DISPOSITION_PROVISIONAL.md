@@ -223,26 +223,27 @@ these require separate consumer, migration and rollback evidence.
 | structural_phase_evidence | domain_and_reference | 611 | 34 | 110 | 6 | IMPROVE | FILE_500_PLUS, FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | synthetic_ablation839 | domain_and_reference | 318 | 15 | 16 | 0 | KEEP | none |
 | synthetic_attribution799 | domain_and_reference | 261 | 5 | 14 | 0 | KEEP | none |
+| synthetic_benchmark_cost1079 | domain_and_reference | 261 | 7 | 18 | 0 | KEEP | none |
 | synthetic_benchmark_execution1069 | domain_and_reference | 305 | 8 | 17 | 0 | KEEP | none |
 | synthetic_benchmark_marks1059 | domain_and_reference | 258 | 11 | 14 | 0 | KEEP | none |
-| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 2 | KEEP | none |
+| synthetic_chain_benchmark1049 | domain_and_reference | 238 | 9 | 17 | 3 | KEEP | none |
 | synthetic_chain_regime1039 | domain_and_reference | 184 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent759 | domain_and_reference | 240 | 7 | 19 | 2 | KEEP | none |
 | synthetic_concurrent_cycle789 | domain_and_reference | 256 | 8 | 16 | 0 | KEEP | none |
 | synthetic_concurrent_sell769 | domain_and_reference | 263 | 8 | 25 | 2 | KEEP | none |
-| synthetic_constrained_cash929 | domain_and_reference | 208 | 8 | 19 | 4 | KEEP | none |
+| synthetic_constrained_cash929 | domain_and_reference | 208 | 8 | 19 | 5 | KEEP | none |
 | synthetic_constrained_mark949 | domain_and_reference | 251 | 10 | 18 | 6 | KEEP | none |
 | synthetic_constrained_metrics939 | domain_and_reference | 240 | 5 | 17 | 6 | KEEP | none |
 | synthetic_constrained_roundtrip959 | domain_and_reference | 227 | 9 | 17 | 1 | KEEP | none |
 | synthetic_cycles749 | domain_and_reference | 263 | 11 | 14 | 3 | KEEP | none |
-| synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 17 | KEEP | HIGH_FAN_IN |
+| synthetic_execution659 | domain_and_reference | 427 | 15 | 24 | 18 | KEEP | HIGH_FAN_IN |
 | synthetic_experiment709 | domain_and_reference | 304 | 9 | 18 | 5 | KEEP | none |
 | synthetic_forward859 | domain_and_reference | 409 | 8 | 15 | 1 | KEEP | none |
 | synthetic_gates869 | domain_and_reference | 363 | 7 | 12 | 0 | KEEP | none |
-| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 21 | KEEP | HIGH_FAN_IN |
+| synthetic_manifest849 | domain_and_reference | 297 | 9 | 14 | 22 | KEEP | HIGH_FAN_IN |
 | synthetic_multi_budget969 | domain_and_reference | 205 | 9 | 17 | 3 | KEEP | none |
 | synthetic_multi_cash979 | domain_and_reference | 184 | 8 | 20 | 5 | KEEP | none |
-| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 4 | KEEP | none |
+| synthetic_multi_cycles1029 | domain_and_reference | 218 | 7 | 12 | 5 | KEEP | none |
 | synthetic_multi_mark989 | domain_and_reference | 136 | 9 | 13 | 1 | KEEP | none |
 | synthetic_multi_metrics1009 | domain_and_reference | 140 | 3 | 14 | 3 | KEEP | none |
 | synthetic_multi_regime1019 | domain_and_reference | 237 | 8 | 15 | 1 | KEEP | none |
@@ -255,10 +256,10 @@ these require separate consumer, migration and rollback evidence.
 | synthetic_portfolio_sales679 | domain_and_reference | 349 | 13 | 27 | 6 | KEEP | none |
 | synthetic_roundtrip779 | domain_and_reference | 223 | 7 | 16 | 2 | KEEP | none |
 | synthetic_selection819 | domain_and_reference | 279 | 10 | 15 | 1 | KEEP | none |
-| synthetic_settled919 | domain_and_reference | 311 | 7 | 17 | 3 | KEEP | none |
+| synthetic_settled919 | domain_and_reference | 311 | 7 | 17 | 4 | KEEP | none |
 | synthetic_shared879 | domain_and_reference | 343 | 10 | 17 | 2 | KEEP | none |
-| synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 7 | KEEP | none |
-| synthetic_shared_sale909 | domain_and_reference | 344 | 13 | 19 | 8 | KEEP | none |
+| synthetic_shared_budget899 | domain_and_reference | 288 | 6 | 17 | 8 | KEEP | none |
+| synthetic_shared_sale909 | domain_and_reference | 344 | 13 | 19 | 9 | KEEP | none |
 | synthetic_shared_sessions889 | domain_and_reference | 275 | 8 | 18 | 7 | KEEP | none |
 | synthetic_temporal809 | domain_and_reference | 330 | 9 | 14 | 2 | KEEP | none |
 | synthetic_timeline719 | domain_and_reference | 238 | 8 | 14 | 3 | KEEP | none |
@@ -267,7 +268,7 @@ these require separate consumer, migration and rollback evidence.
 | validation_replay461 | domain_and_reference | 134 | 12 | 19 | 1 | KEEP | none |
 | vcbs_source_contract | source_adapter_and_quality | 175 | 19 | 41 | 0 | KEEP | none |
 | vn_2026_closure_anchors | domain_and_reference | 102 | 8 | 30 | 0 | KEEP | none |
-| vn_backtest_execution_fixture | domain_and_reference | 184 | 18 | 38 | 11 | KEEP | HIGH_FAN_IN |
+| vn_backtest_execution_fixture | domain_and_reference | 184 | 18 | 38 | 12 | KEEP | HIGH_FAN_IN |
 | vn_release_rollback | engineering_governance | 345 | 35 | 97 | 0 | IMPROVE | FUNCTION_90_PLUS, HIGH_BRANCH_SCORE |
 | vwap_contract343 | domain_and_reference | 224 | 33 | 72 | 1 | IMPROVE | HIGH_BRANCH_SCORE |
 | zone_manifest_v03 | domain_and_reference | 269 | 18 | 31 | 10 | KEEP | HIGH_FAN_IN |
