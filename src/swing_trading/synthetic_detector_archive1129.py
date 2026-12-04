@@ -98,3 +98,21 @@ class DetectorArchive1132:
         m = self.inputs.manifest.study
         if instrument not in m.universe or instrument in {i for i,_ in m.exclusions}:
             raise ValueError("MST_1132_ELIGIBLE_INSTRUMENT")
+
+def protocol1133(archive: DetectorArchive1132) -> None:
+    if type(archive) is not DetectorArchive1132:
+        raise ValueError("MST_1133_TYPED_ARCHIVE")
+    archive.__post_init__()
+    f,m = archive.fixture,archive.inputs.manifest
+    s,k = f.study,scope1132(f)
+    if isinstance(s,EventCohort642):
+        frozen,as_of,horizon,label = s.protocol.frozen_utc,s.as_of,s.protocol.horizon_seconds,s.protocol.protocol_id
+        if any(max(l.target_utc,l.known_utc)>m.study.stop for l in s.labels):
+            raise ValueError("MST_1133_LABEL_OUTSIDE_ARCHIVE")
+    else:
+        frozen,as_of,horizon,label = s.plan.frozen_utc,s.plan.as_of,s.plan.horizon_seconds,"phase-horizon"
+    if not m.study.start<=frozen<=as_of<=m.study.stop or m.run.created_at>frozen:
+        raise ValueError("MST_1133_CAUSAL_STUDY_WINDOW")
+    variant = f"{k.variant.zone_id}/{k.variant.strategy.value}/{k.variant.variant_id}"
+    if (m.run.code_sha,m.versions.parameters,m.versions.variant,m.versions.label,m.protocol.label_horizon_seconds)!=(f.code_sha,f.profile_sha,variant,label,horizon):
+        raise ValueError("MST_1133_EXACT_MANIFEST_PROTOCOL")
