@@ -84,3 +84,18 @@ def cost1102(views: Views1100) -> Fraction:
     if p.delta.net_return_delta!=returns1101(views):
         raise ValueError("MST_1102_EXACT_NET_RETURN")
     return p.delta.net_return_delta
+
+
+def outcomes1103(views: Views1100) -> tuple[int,int]:
+    e,p,r = views.execution,views.costs.paired,views.regimes
+    primary = sum(x.primary.coverage.closed_lots for x in r.support)
+    reference = sum(x.reference.coverage.closed_lots for x in r.support)
+    if (primary,reference)!=(e.outcomes.primary.count,e.outcomes.reference.count):
+        raise ValueError("MST_1103_EXACT_REGIME_LOT_COUNTS")
+    for q, count, net in ((e.quality.primary,primary,p.primary.totals.net_pnl),
+                          (e.quality.reference,reference,p.reference.totals.net_pnl)):
+        if q.closed_count!=count:
+            raise ValueError("MST_1103_EXACT_QUALITY_COUNTS")
+        if q.gross_positive_net_pnl-q.gross_negative_net_pnl_magnitude!=net:
+            raise ValueError("MST_1103_EXACT_REALIZED_PNL")
+    return primary,reference
