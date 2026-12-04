@@ -55,3 +55,29 @@ def _pair1150(s: Support1149, b: Trial842, c: Trial842) -> PairRow1150:
             delta = c.net_r-b.net_r
             disposition = "PAIRED_OUTCOME"
     return PairRow1150(s.case.case_id,b.mode,c.mode,s.comparable,b.net_r,c.net_r,delta,disposition)
+
+@dataclass(frozen=True)
+class Discordance1151:
+    baseline: Mode840
+    comparison: Mode840
+    comparable: int
+    baseline_only_correct: int
+    comparison_only_correct: int
+    both_correct: int
+    neither_correct: int
+
+
+def discordance1151(a: Ablation843) -> tuple[Discordance1151,...]:
+    cases = tuple(s.case for s in support1149(a) if s.comparable)
+    cells = {(t.case_id,t.mode):t for t in a.trials}
+    modes = tuple(Mode840)
+    return tuple(_discordance1151(cases,cells,b,c)
+                 for i,b in enumerate(modes) for c in modes[i+1:])
+
+
+def _discordance1151(cases: tuple[Opportunity839,...], cells: dict[tuple[str,Mode840],Trial842],
+                     b: Mode840,c: Mode840) -> Discordance1151:
+    paired = tuple(((cells[k.case_id,b].first_alert is not None)==k.target,
+                    (cells[k.case_id,c].first_alert is not None)==k.target) for k in cases)
+    return Discordance1151(b,c,len(paired),paired.count((True,False)),paired.count((False,True)),
+                           paired.count((True,True)),paired.count((False,False)))
