@@ -127,3 +127,28 @@ def cycle1083(cycle: Closed1029) -> CycleCosts1083:
     if totals.net_pnl!=cycle.settled_cash-cycle.plan.buys.plan.config.initial_cash:
         raise ValueError("MST_1083_EXACT_SETTLED_CASH")
     return CycleCosts1083(combined,totals)
+
+
+from .synthetic_multi_cycles1029 import Chain1032
+
+
+@dataclass(frozen=True)
+class ChainCosts1084:
+    initial_cash: Fraction
+    cycles: tuple[CycleCosts1083,...]
+    totals: CostTotals1082
+
+
+def chain1084(chain: Chain1032) -> ChainCosts1084:
+    if type(chain) is not Chain1032:
+        raise ValueError("MST_1084_EXACT_CHAIN")
+    chain.__post_init__()
+    cycles = tuple(cycle1083(c) for c in chain.cycles)
+    rows = tuple(r for c in cycles for r in c.rows)
+    keys = tuple((r.fill.order_id,r.fill.observation_id) for r in rows)
+    if len(keys)!=len(set(keys)):
+        raise ValueError("MST_1084_EXACT_CHAIN_FILL_IDENTITY")
+    total = totals1082(rows)
+    if total.net_pnl!=chain.final_cash-chain.initial_cash:
+        raise ValueError("MST_1084_EXACT_CHAIN_CAPITAL")
+    return ChainCosts1084(chain.initial_cash,cycles,total)
