@@ -66,3 +66,21 @@ def returns1101(views: Views1100) -> Fraction:
             a.comparison.primary_compound,a.comparison.reference_compound,a.comparison.compound_delta):
         raise ValueError("MST_1101_EXACT_TERMINAL_RETURN")
     return end.active_return
+
+
+def cost1102(views: Views1100) -> Fraction:
+    p = views.costs.paired
+    rows = views.settled.rows
+    if not rows or len(p.primary.cycles)!=len(rows) or len(p.reference.cycles)!=len(rows):
+        raise ValueError("MST_1102_EXACT_COST_CYCLE_INVENTORY")
+    for arm, opens, closes in ((p.primary,tuple(r.primary_open for r in rows),tuple(r.primary_close for r in rows)),
+                               (p.reference,tuple(r.reference_open for r in rows),tuple(r.reference_close for r in rows))):
+        if arm.initial_cash!=opens[0] or arm.totals.net_pnl!=closes[-1]-opens[0]:
+            raise ValueError("MST_1102_EXACT_ARM_CASH")
+        for c,start,end in zip(arm.cycles,opens,closes):
+            t = c.totals
+            if t.gross_pnl-t.total_cost!=t.net_pnl or t.net_pnl!=end-start:
+                raise ValueError("MST_1102_EXACT_CYCLE_CASH")
+    if p.delta.net_return_delta!=returns1101(views):
+        raise ValueError("MST_1102_EXACT_NET_RETURN")
+    return p.delta.net_return_delta
