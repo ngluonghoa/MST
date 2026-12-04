@@ -124,3 +124,32 @@ def resources1153(a: Ablation843) -> tuple[ResourceDelta1153,...]:
     return tuple(ResourceDelta1153(b.mode,c.mode,b.attempts,c.requests-b.requests,
                                   c.elapsed_ms-b.elapsed_ms,c.scans-b.scans,c.incomplete-b.incomplete)
                  for i,b in enumerate(rows) for c in rows[i+1:])
+
+from .synthetic_experiment709 import BootstrapPolicy716, nominal_mean_interval716
+
+
+@dataclass(frozen=True)
+class Uncertainty1154:
+    baseline: Mode840
+    comparison: Mode840
+    supported: int
+    mean_delta: Fraction | None
+    nominal_interval: tuple[Fraction,Fraction] | None
+    iid_assumption_verified: bool = False
+
+
+def uncertainty1154(a: Ablation843, policy: BootstrapPolicy716) -> tuple[Uncertainty1154,...]:
+    if type(policy) is not BootstrapPolicy716:
+        raise ValueError("MST_1154_TYPED_BOOTSTRAP")
+    policy.__post_init__()
+    rows = pairs1150(a)
+    report = ablation_report848(a)
+    result: list[Uncertainty1154] = []
+    for p in report.paired:
+        values = tuple(r.delta for r in rows if r.baseline is p.baseline and r.comparison is p.comparison and r.delta is not None)
+        mean = sum(values,Fraction(0))/len(values) if values else None
+        if (len(values),mean)!=(p.comparable_outcomes,p.mean_delta):
+            raise ValueError("MST_1154_EXACT_PAIRED_METRICS")
+        interval = nominal_mean_interval716(values,policy) if values else None
+        result.append(Uncertainty1154(p.baseline,p.comparison,len(values),mean,interval))
+    return tuple(result)
