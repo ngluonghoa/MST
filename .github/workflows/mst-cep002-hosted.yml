@@ -1,9 +1,11 @@
 name: MST CEP-002 hosted full read-only audit (NO acceptance)
 on:
   workflow_dispatch:
+  issue_comment:
+    types: [created]
   push:
     branches:
-      - 'mst/cep002-hosted-v1'
+      - 'mst/cep002-hosted-v3'
 permissions:
   contents: read
   issues: read
@@ -13,7 +15,16 @@ permissions:
   statuses: read
 jobs:
   hosted-full-audit:
-    if: github.repository == 'ngluonghoa/MST' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/mst/cep002-hosted-v1'))
+    if: >-
+      github.repository == 'ngluonghoa/MST' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/mst/cep002-hosted-v3') ||
+       (github.event_name == 'issue_comment' && github.ref == 'refs/heads/main' &&
+        github.event.action == 'created' && github.event.issue.number == 214 &&
+        !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+        github.actor == 'ngluonghoa' && github.event.comment.user.login == 'ngluonghoa' &&
+        github.event.comment.author_association == 'OWNER' &&
+        github.event.comment.body == 'MST-CEP-002 AUDIT REQUEST'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
