@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: true
-      max-parallel: 4
+      max-parallel: 2
       matrix:
         python-version: ["3.11","3.12"]
         part: ["0","1","2","3"]
