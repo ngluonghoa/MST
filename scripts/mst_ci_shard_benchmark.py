@@ -34,15 +34,27 @@ def flatten(suite):
             yield item
 
 
-def plan(groups, weights):
+def weights_for(version, path=WEIGHTS):
+    """Version-specific advisory timings; preserve legacy fallback for old inputs."""
+    data = json.loads(path.read_text())
+    weights = data.get("module_milliseconds_by_python", {}).get(version, data["module_milliseconds"])
+    require(isinstance(weights, dict) and all(
+        isinstance(name, str) and name and type(value) is int and value > 0
+        for name, value in weights.items()), "INVALID_TIMING_WEIGHTS")
+    return weights
+
+
+def plan(groups, weights, parts=PARTS):
     """Keep every module's fixture scope intact; stable LPT with unknown weights."""
-    loads = [0] * len(PARTS)
-    bins = {p: [] for p in PARTS}
+    require(tuple(parts) in (PARTS, tuple(str(i) for i in range(6)),
+                             tuple(str(i) for i in range(8))), "INVALID_PLANNING_PARTS")
+    loads = [0] * len(parts)
+    bins = {p: [] for p in parts}
     costs = {name: max(1, weights.get(name, 1000), len(ids))
              for name, ids in groups.items()}
     for name in sorted(groups, key=lambda n: (-costs[n], n)):
-        index = min(range(len(PARTS)), key=lambda i: (loads[i], i))
-        bins[PARTS[index]].append(name)
+        index = min(range(len(parts)), key=lambda i: (loads[i], i))
+        bins[parts[index]].append(name)
         loads[index] += costs[name]
     return bins, loads
 
@@ -153,7 +165,7 @@ def identity():
 
 def run(part):
     inventory, groups = discover()
-    weights = json.loads(WEIGHTS.read_text())["module_milliseconds"]
+    weights = weights_for(f"{sys.version_info.major}.{sys.version_info.minor}")
     bins, loads = plan(groups, weights)
     assigned = set(inventory) if part == "serial" else {
         key for module in bins[part] for key in groups[module]}
