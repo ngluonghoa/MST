@@ -1,0 +1,270 @@
+name: MST V2 parallel QA candidate (NO acceptance)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression-shard:
+    name: Regression shard (${{ matrix.python-version }} / ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        part: ["0", "1", "2", "3"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install exact Foundation dependencies
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Run exact inventory under branch coverage
+        env:
+          COVERAGE_FILE: benchmark-out/.coverage
+          COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
+        run: |
+          mkdir -p benchmark-out
+          python -m coverage run -m scripts.mst_ci_shard_benchmark run '${{ matrix.part }}'
+          python -m scripts.mst_ci_shard_benchmark seal
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-${{ matrix.part }}
+          path: benchmark-out/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  early-qa:
+    name: Early independent QA (${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Require pinned Hypothesis and run reproducible synthetic property and fuzz suites
+        run: |
+          python -m scripts.mst_ci_suites
+      - name: Compile Python
+        run: python -m compileall -q src tests
+
+  unittest:
+    needs: [regression-shard, early-qa]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-*
+          path: benchmark-input
+      - name: Independently verify all regression occurrences and exact same-attempt coverage
+        env:
+          COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
+        run: |
+          python -m scripts.mst_ci_shard_shadow '${{ matrix.python-version }}' benchmark-input
+          python -m coverage report --data-file .coverage-shadow
+          python -m scripts.mst_coverage_gate .ci-coverage.json
+      - name: Preserve measured line and branch coverage (baseline, no invented threshold)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-coverage-${{ github.run_attempt }}-${{ matrix.python-version }}
+          path: .ci-coverage.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  wheel-build:
+    name: Reproducible wheel (${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Build twice with pinned tooling and exact source timestamp (NO release)
+        run: |
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          python -m build --wheel --no-isolation --outdir .ci-wheel
+          python -m build --wheel --no-isolation --outdir .ci-wheel-repeat
+          python -m scripts.verify_build_artifact .ci-wheel --repeat-wheel-dir .ci-wheel-repeat
+      - name: Upload wheel for same-run cross-Python verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-ci-wheel-${{ github.run_attempt }}-${{ matrix.python-version }}
+          path: .ci-wheel/*.whl
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  engineering-contracts:
+    name: Contract, source-boundary and wheel checks
+    needs: wheel-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install package and pinned engineering tools
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install setuptools==84.1.0 wheel==0.46.2 ruff==0.14.6 build==1.2.2 mypy==1.18.2
+      - name: Correctness lint over ALL legacy source, tests and scripts
+        run: ruff check --select E9,F821,F822,F823 src tests scripts
+      - name: Lint changed engineering contract surface
+        run: |
+          ruff check --select E4,E7,E9,F \
+            src/swing_trading/engineering_contracts.py \
+            src/swing_trading/engineering_release.py \
+            tests/test_engineering_module_contracts.py \
+            tests/test_engineering_release.py \
+            src/swing_trading/d1_mcp_transport_bridge.py \
+            src/swing_trading/backtest.py \
+            src/swing_trading/partition_chunk_cache.py \
+            src/swing_trading/segmented_cache.py \
+            tests/test_h2_legacy_ports.py \
+            src/swing_trading/cache_swap_preview.py \
+            tests/test_h2_cache_swap.py \
+            scripts/h2_architecture_audit.py \
+            tests/test_h2_architecture_audit.py \
+            scripts/h3_deep_module_review.py \
+            tests/test_h3_deep_module_review.py \
+            src/swing_trading/incremental_cache.py \
+            tests/test_h3_cache_transaction_parity.py \
+            tests/test_h3_pinned_fd_guard_regression.py
+      - name: Strict mypy full package audit and fixed legacy non-regression
+        run: python -m scripts.mst_ci_quality types
+      - name: Require all targeted mutation sentinels killed (ephemeral source only)
+        run: python -m scripts.mst_ci_quality mutation
+      - name: Preserve type and mutation receipts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-ci-quality-receipts
+          path: |
+            .ci-mst-types.json
+            .ci-mst-mutation.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Validate installed dependencies
+        run: python -m pip check
+      - name: Audit all legacy package modules and dependency boundaries
+        run: python scripts/h2_architecture_audit.py --check --json-out /tmp/st18-h2-inventory.json
+      - name: Save complete module inventory evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: h2-architecture-inventory
+          path: /tmp/st18-h2-inventory.json
+          retention-days: 14
+      - name: Deep review of all source modules (offline H3)
+        run: python -m scripts.h3_deep_module_review --check --json-out /tmp/st18-h3-review.json --matrix-out /tmp/st18-h3-matrix.md
+      - name: Emit full H3 module matrix for permanent review
+        run: cat /tmp/st18-h3-matrix.md
+      - name: Ensure committed H3 matrix matches regenerated all-module report
+        run: diff -u docs/H3_MODULE_DISPOSITION_PROVISIONAL.md /tmp/st18-h3-matrix.md
+      - name: Preserve H3 module-by-module review evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: h3-deep-legacy-review
+          path: |
+            /tmp/st18-h3-review.json
+            /tmp/st18-h3-matrix.md
+          retention-days: 14
+      - name: Run substitution and compatibility contracts
+        run: python -m unittest discover -s tests -p "test_engineering_*.py" -v
+      - name: Build distribution wheel
+        run: python -m build --wheel --no-isolation --outdir dist
+      - name: Smoke-test isolated wheel installation
+        run: |
+          python -m venv /tmp/st18-contract-wheel
+          /tmp/st18-contract-wheel/bin/python -m pip install --no-deps dist/*.whl
+          cd /tmp
+          /tmp/st18-contract-wheel/bin/python -c "import swing_trading; from swing_trading.engineering_contracts import PortDescriptor; from swing_trading.engineering_release import EngineeringSnapshot; assert swing_trading.__version__ == '0.0.1'"
+      - name: Download Python 3.11 wheel from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mst-ci-wheel-${{ github.run_attempt }}-3.11
+          path: .ci-cross-python/py311
+      - name: Download Python 3.12 wheel from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: mst-ci-wheel-${{ github.run_attempt }}-3.12
+          path: .ci-cross-python/py312
+      - name: Require exact source and cross-Python byte parity (NO release)
+        run: python -m scripts.check_cross_python_artifacts .ci-cross-python/py311 .ci-cross-python/py312
+      - name: Install pinned security inventory tools
+        run: python -m pip install bandit==1.9.4 pip-audit==2.10.1
+      - name: Audit medium and high security findings (fail closed)
+        run: |
+          bandit -r src scripts --severity-level medium --confidence-level medium --format json --output /tmp/mst-bandit.json --exit-zero
+          python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'], 'Bandit scan errors'; print('SECURITY_BASELINE_FINDINGS', len(d['results'])); print([(x['filename'], x['test_id'], x['issue_severity'], x['issue_confidence'], x['line_number']) for x in d['results']])"
+      - name: Preserve security inventory for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-security-baseline
+          path: /tmp/mst-bandit.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Require zero medium/high findings and no scan errors
+        run: python -c "import json; d=json.load(open('/tmp/mst-bandit.json')); assert not d['errors'] and not d['results'], 'Security scan not clean'"
+      - name: Audit declared runtime and custody dependency range
+        run: |
+          python -c "import tomllib,pathlib; p=tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']; pathlib.Path('/tmp/mst-runtime-requirements.txt').write_text('\n'.join(p['dependencies']+p['optional-dependencies']['custody'])+'\n')"
+          pip-audit --progress-spinner off --requirement /tmp/mst-runtime-requirements.txt
+      - name: Audit declared PEP 517 build requirement range and pinned CI build tools
+        run: |
+          python -m scripts.write_build_audit_requirements /tmp/mst-build-requirements.txt
+          pip-audit --progress-spinner off --requirement /tmp/mst-build-requirements.txt
+          printf '%s\n' 'setuptools==84.1.0' 'wheel==0.46.2' 'build==1.2.2' > /tmp/mst-pinned-build-tools.txt
+          pip-audit --progress-spinner off --requirement /tmp/mst-pinned-build-tools.txt
+      - name: Reject high-confidence credentials in tracked text
+        run: python -m scripts.check_repo_secrets
+      - name: Reject high-confidence credentials in reachable text history
+        run: python -m scripts.check_git_history_secrets
+
