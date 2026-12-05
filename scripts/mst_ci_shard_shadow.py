@@ -55,13 +55,17 @@ def verify(version, root):
     identity = bench.identity()
     bench.require(identity["python"] == version, "PYTHON_IDENTITY")
     inventory, groups = bench.discover()
-    weights = json.loads(bench.WEIGHTS.read_text())["module_milliseconds"]
+    schedule = bench.scheduling_plan(inventory, groups, identity)
+    weights = schedule["weights"]
     receipts, paths = {}, {}
     folders = artifact_folders(root, identity, version)
     for part, folder in folders.items():
         receipt = json.loads((folder / "receipt.json").read_text())
         data = folder / ".coverage"
         bench.require(hashlib.sha256(data.read_bytes()).hexdigest() == receipt["coverage_sha256"], "COVERAGE_HASH")
+        bench.require(receipt.get("schedule") == bench.schedule_evidence(schedule)
+                      and receipt.get("estimated_ms") == schedule["loads_ms"],
+                      "SCHEDULE_RECEIPT_DRIFT")
         receipts[part], paths[part] = receipt, data
     outcomes = validate(list(inventory), groups, weights, receipts, identity)
     env = dict(os.environ, COVERAGE_FILE=".coverage-shadow")
@@ -76,6 +80,7 @@ def verify(version, root):
         "identity": identity, "test_count": len(outcomes),
         "discovery_sha256": bench.digest(list(inventory)), "outcomes_sha256": bench.digest(outcomes),
         "coverage_floor": floor, "independent_discovery_verified": True,
+        "schedule": bench.schedule_evidence(schedule),
         "serial_equivalence_in_this_run": False, "acceptance_authority": False}, sort_keys=True))
 
 
