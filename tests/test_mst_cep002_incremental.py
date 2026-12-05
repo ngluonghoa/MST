@@ -1,6 +1,7 @@
 """Synthetic candidate regression; no live baseline authority."""
 from copy import deepcopy
 from hashlib import sha256
+from http.client import RemoteDisconnected
 import json
 import unittest
 
@@ -11,7 +12,7 @@ A, B, C, D = (c * 40 for c in "abcd")
 
 def commit(key, parent):
     return {"sha": key, "parents": [{"sha": parent}],
-            "commit": {"tree": D, "message": "subject"}}
+            "commit": {"tree": {"sha": D}, "message": "subject"}}
 
 
 class IncrementalTests(unittest.TestCase):
@@ -112,3 +113,35 @@ class IncrementalTests(unittest.TestCase):
         reader("/actions/runs/1")
         reader("/actions/runs/1")
         self.assertEqual(self.calls, ["/pulls/1", "/actions/runs/1", "/actions/runs/1"])
+
+    def test_transient_incremental_failure_falls_back(self):
+        raw, pin = self.export()
+        failed = False
+        def flaky(path):
+            nonlocal failed
+            if path == "/actions/runs/1" and not failed:
+                failed = True
+                raise RemoteDisconnected("synthetic")
+            return self.get(path)
+        # Native transport retry is exercised independently. Simulate a
+        # semantic failure in the incremental verifier after its live read.
+        def verifier(get, state, records):
+            if isinstance(get, ImmutableReader):
+                raise RemoteDisconnected("incremental verifier transport exhausted")
+            return self.verify(get, state, records)
+        result = incremental_candidate(flaky, 214, raw, pin, D,
+                                       self.snapshot, verifier, lambda x: x)
+        self.assertEqual(result["audit_mode"], "FULL_LIVE_GITHUB_FALLBACK")
+        self.assertIn("incremental verifier transport exhausted", result["fallback_reason"])
+        self.assertTrue(failed)
+
+    def test_main_drift_during_audit_fails_closed(self):
+        raw, pin = self.export()
+        heads = iter([B, B, C, B, B, C])
+        def changing(path):
+            if path == "/branches/main":
+                return {"commit": {"sha": next(heads)}}
+            return self.get(path)
+        with self.assertRaisesRegex(ValueError, "HOSTED_MAIN_CHANGED"):
+            incremental_candidate(changing, 214, raw, pin, D,
+                                  self.snapshot, self.verify, lambda x: x)
