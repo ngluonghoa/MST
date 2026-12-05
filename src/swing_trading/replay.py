@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 
 
 def require_utc(value: datetime) -> datetime:
+    # Only exact builtin datetime + builtin UTC avoids polymorphic utcoffset.
+    if type(value) is datetime and value.tzinfo is timezone.utc:
+        return value
     if value.tzinfo is None or value.utcoffset() != timezone.utc.utcoffset(value):
         raise ValueError("Expected timezone-aware UTC")
     return value
