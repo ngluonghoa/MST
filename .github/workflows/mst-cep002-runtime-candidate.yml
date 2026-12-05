@@ -1,0 +1,65 @@
+name: MST pinned incremental runtime candidate (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-cep002-runtime-g60]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+jobs:
+  runtime:
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-cep002-runtime-g60'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Exact source and all Controller tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/ci.yml)" = '1470e1fb11ab7bb91cb3f7f3a1726af70e63b870'
+          test "$(git hash-object .github/workflows/mst-cep002-hosted.yml)" = '066eaf82ec9c96eb85eadac11c765de30bb5ede6'
+          python -W error::ResourceWarning -m unittest discover -s tests -p 'test_mst_cep002*.py' -v
+      - name: Execute pinned runtime read-only candidate and verify exact parity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          mkdir runtime-output
+          python -m scripts.mst_cep002_runtime --issue 214 | tee runtime-output/audit.json
+          gh api /repos/ngluonghoa/MST/actions/artifacts/15922323241/zip > /tmp/mst-full-runtime.zip
+          python - <<'PY'
+          from hashlib import sha256
+          import json
+          import os
+          from pathlib import Path
+          import zipfile
+          from scripts.mst_cep002_compare import compare_reports
+          from scripts.mst_cep002_incremental import require, unique
+          runtime=json.loads(Path('runtime-output/audit.json').read_bytes(),object_pairs_hook=unique)
+          require(runtime['runtime_review_revalidated'] is True and runtime['runtime_acceptance_authority'] is False and runtime['runtime_artifact_download_attempts']==1,'RUNTIME_NATIVE_REVIEW')
+          p=Path('/tmp/mst-full-runtime.zip')
+          require(sha256(p.read_bytes()).hexdigest()=='916677bef042e4e10705c8789e5e24a45d0ae2fce68d9c2a4dce5c8c0d9cd94f','RUNTIME_FULL_ARCHIVE')
+          with zipfile.ZipFile(p) as z:
+              require(z.namelist()==['mst-hosted-audit.json'] and z.testzip() is None,'RUNTIME_FULL_ZIP')
+              full=json.loads(z.read('mst-hosted-audit.json'),object_pairs_hook=unique)
+          compared=compare_reports(full,{k:v for k,v in runtime.items() if not k.startswith('runtime_')})
+          compared.update(runtime_preflight_api_requests=runtime['runtime_preflight_api_requests'],runtime_artifact_download_attempts=runtime['runtime_artifact_download_attempts'],run=os.environ['GITHUB_RUN_ID'],attempt=os.environ['GITHUB_RUN_ATTEMPT'],checkout=os.environ['GITHUB_SHA'])
+          Path('runtime-output/comparison.json').write_text(json.dumps(compared,sort_keys=True))
+          print('MST_INCREMENTAL_RUNTIME_CANDIDATE '+json.dumps(compared,sort_keys=True))
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-cep002-runtime-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runtime-output/
+          if-no-files-found: error
+          retention-days: 30
