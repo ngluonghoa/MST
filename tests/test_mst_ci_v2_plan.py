@@ -61,6 +61,20 @@ class V2PlanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'FIXTURE_PIN_MISSING'):
                 fixture_guard(root,{},cohorts=(('m0','m1'),))
 
+    def test_fixture_guard_rejects_symlink_and_noncanonical_path(self):
+        with tempfile.TemporaryDirectory(prefix='mst fixture ') as d:
+            root=Path(d); (root/'tests').mkdir()
+            data=b'x=1\n'; (root/'tests/m0.py').write_bytes(data)
+            (root/'tests/m1.py').symlink_to(root/'tests/m0.py')
+            expected=hashlib.sha1(b'blob 4\0'+data).hexdigest()
+            pins={'tests/m0.py':expected}
+            fixture_guard(root,pins,cohorts=())
+            for bad in ({'tests/m1.py':expected},{'tests/../tests/m0.py':expected}):
+                with self.assertRaisesRegex(ValueError,'FIXTURE_PATH'):
+                    fixture_guard(root,bad,cohorts=())
+            with self.assertRaisesRegex(ValueError,'FIXTURE_PIN_FORMAT'):
+                fixture_guard(root,{'tests/m0.py':'not-a-blob'},cohorts=())
+
     def test_capacity_default_and_threshold(self):
         candidates={4:[100000]*8,6:[60000]*12,8:[50000]*16}
         self.assertEqual(choose_capacity(candidates,None)['shards'],4)
