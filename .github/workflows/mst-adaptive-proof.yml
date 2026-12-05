@@ -82,8 +82,13 @@ jobs:
               isinstance(name, str) and name and type(value) is int and value > 0
               for name, value in weights.items()), "INVALID_LEGACY_TIMING_WEIGHTS")
           print("MST_LEGACY_WEIGHT_DIGEST", bench.digest(weights))
-          bench.weights_for = lambda version: weights
+          original_weights_for = bench.weights_for
+          def legacy_weights_once(version, path=bench.WEIGHTS):
+              bench.weights_for = original_weights_for
+              return weights
+          bench.weights_for = legacy_weights_once
           bench.run(os.environ["MST_CONTROL_PART"])
+          bench.require(bench.weights_for is original_weights_for, "LEGACY_OVERRIDE_NOT_RESTORED")
           PY
           python -m coverage run /tmp/mst-legacy-control.py
           python -m scripts.mst_ci_shard_benchmark seal
