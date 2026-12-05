@@ -1,0 +1,71 @@
+name: MST early QA and isolated dependency cache timing (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-ci-parallel-qa-cache-g60]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-ci-parallel-qa-cache-g60'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compare cold warm and fresh cache using isolated virtualenvs
+        env:
+          PY_VERSION: ${{ matrix.python-version }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/ci.yml)" = '1470e1fb11ab7bb91cb3f7f3a1726af70e63b870'
+          mkdir qa-cache-output
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          def timed(args,env):
+              start=time.perf_counter()
+              subprocess.run(args,env=env,check=True)
+              return time.perf_counter()-start
+          results={}
+          with tempfile.TemporaryDirectory(prefix='mst-ci-cache-probe-') as td:
+              root=Path(td)
+              shared=root/'cache'
+              for mode in ('cold','warm','fresh'):
+                  env=dict(os.environ,PIP_CACHE_DIR=str(root/'fresh-cache' if mode=='fresh' else shared),PIP_DISABLE_PIP_VERSION_CHECK='1')
+                  venv=root/mode
+                  create=timed([sys.executable,'-m','venv',str(venv)],env)
+                  py=str(venv/'bin/python')
+                  install=timed([py,'-m','pip','install','-e','.[custody]'],env)+timed([py,'-m','pip','install','coverage==7.10.7','hypothesis==6.142.4','setuptools==84.1.0','wheel==0.46.2','build==1.2.2'],env)
+                  subprocess.run([py,'-m','pip','check'],env=env,check=True)
+                  freeze=subprocess.check_output([py,'-m','pip','freeze','--all'],env=env,text=True)
+                  qa=timed([py,'-m','scripts.mst_ci_suites'],env)
+                  compile_seconds=timed([py,'-m','compileall','-q','src','tests'],env)
+                  results[mode]={'venv_seconds':create,'install_seconds':install,'qa_seconds':qa,'compile_seconds':compile_seconds,'installed':freeze.splitlines()}
+              if not (results['cold']['installed']==results['warm']['installed']==results['fresh']['installed']):
+                  raise ValueError('DEPENDENCY_INVENTORY_DRIFT')
+          evidence={'sha':os.environ['GITHUB_SHA'],'run':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],'python':os.environ['PY_VERSION'],'results':results,'persistent_cache_enabled':False,'acceptance_authority':False}
+          Path('qa-cache-output/measurements.json').write_text(json.dumps(evidence,sort_keys=True))
+          print('MST_QA_CACHE_PROBE '+json.dumps(evidence,sort_keys=True))
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-qa-cache-probe-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}
+          path: qa-cache-output/
+          if-no-files-found: error
+          retention-days: 14
