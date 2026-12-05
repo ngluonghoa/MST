@@ -1,0 +1,87 @@
+name: MST independent incremental comparison (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-cep002-comparison-g60]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+jobs:
+  compare:
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-cep002-comparison-g60'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Independently verify original native archives and compare on current live snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/ci.yml)" = '1470e1fb11ab7bb91cb3f7f3a1726af70e63b870'
+          python -W error::ResourceWarning -m unittest discover -s tests -p test_mst_cep002_compare.py -v
+          mkdir comparison-output
+          gh api /repos/ngluonghoa/MST/actions/artifacts/15932753078/zip > /tmp/mst-baseline.zip
+          gh api /repos/ngluonghoa/MST/actions/artifacts/15922323241/zip > /tmp/mst-full.zip
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          import zipfile
+          from pathlib import Path
+          from scripts.mst_cep002_batch import api
+          from scripts.mst_cep002_baseline_review import review_archive
+          from scripts.mst_cep002_incremental import load_baseline, incremental_candidate, require, unique
+          from scripts.mst_cep002_compare import compare_reports
+          paths=('scripts/mst_cep002_batch.py','scripts/mst_cep002_hosted.py','scripts/mst_cep002_transport.py','scripts/mst_cep002_incremental.py')
+          identities=subprocess.check_output(['git','hash-object',*paths])
+          verifier=subprocess.check_output(['git','hash-object','--stdin'],input=identities).decode().strip()
+          require(verifier=='a48693c1aefc7939f418f9a7e3e830010aef9715','COMPARISON_VERIFIER_DRIFT')
+          docs=json.loads('{"handoff":{"revision":"AHj4eMSAS6QeX01ZtJMIE4D0in8uupK3eKpqSZpXqgsw4Bjcm88d0RdCjR0dfIEoOhGbb15p5_LypXNOm_3r-KonNREPQkt_KyYOMHmnQ8fF","acceptance_sha256":"b63bf4ff7a4c094d7c8d8114498fc1d8f0feedd44dfd0a5e7fc5b784274c2e3c"},"charter":{"revision":"AHj4eMQsR--P9Be4t9Pj69MJqKYFfSCOT1x08Jsovb6QR1wCjhGLmNYNDCrPMIuMljn_dyqwSPOwX93qaDa7BMFxsaGv3wMnBCycVtWP66dE","acceptance_sha256":"b63bf4ff7a4c094d7c8d8114498fc1d8f0feedd44dfd0a5e7fc5b784274c2e3c"},"specification":{"revision":"AHj4eMSxBl8C700b9_BO6rEz-Lm9LLdPm1n6PhJ_PDYUDUx9R-WlK387a8d__5Dg3w28VUSSY6HDzurOkKaP3R6yytWbl2CYpaEMKhjTAEeX","acceptance_sha256":"b63bf4ff7a4c094d7c8d8114498fc1d8f0feedd44dfd0a5e7fc5b784274c2e3c"},"traceability":{"revision":"AHj4eMSca1R1RWOsClH5gMXmgMMdYBsnmG4I2uSqJiZQsVvaSi1IK69w1c8FBpYJVX19UiYP8jRCWfLzCCCJ8rDDg3D5z_i6pzgNCQU-xbF3","acceptance_sha256":"b63bf4ff7a4c094d7c8d8114498fc1d8f0feedd44dfd0a5e7fc5b784274c2e3c"}}')
+          baseline_zip=Path('/tmp/mst-baseline.zip').read_bytes()
+          require(hashlib.sha256(baseline_zip).hexdigest()=='c3cd7fb4ed6beddec16fbd0b70cf08f955c6c5a460f735516794932982d56495','COMPARISON_BASELINE_ARCHIVE_PIN')
+          raw, reviewed=review_archive(api,baseline_zip,15932753078,47520893005,1,'e200c21af17a54f686e40ff8ad254f3e1b1191d4','67b30f91e586757fa224bc83ea4310b4cbca755c',214,verifier,docs,'Operator independently reread four equal canonical V1 acceptance paragraphs matching Ledger 7434876294; current main sole noncredit PR356 delta, nine parked drafts, protected ruleset, 651 records counted; review candidate only, not protected approval.')
+          pin='f82448cbebf8c7af99683a6ec20bb1f299adc963ef1e740fd4af019856e33ca9'
+          baseline,_=load_baseline(raw,pin,214,verifier)
+          full_zip=Path('/tmp/mst-full.zip')
+          require(hashlib.sha256(full_zip.read_bytes()).hexdigest()=='916677bef042e4e10705c8789e5e24a45d0ae2fce68d9c2a4dce5c8c0d9cd94f','COMPARISON_FULL_ARCHIVE_PIN')
+          old=api('/actions/runs/47496300925')
+          require(old.get('id')==47496300925 and old.get('head_sha')=='8af1ca3aaf8c629b28eaa499935ab056ea405cb9' and old.get('run_attempt')==1 and old.get('status')=='completed' and old.get('conclusion')=='success' and old.get('path')=='.github/workflows/mst-cep002-hosted.yml','COMPARISON_FULL_NATIVE_RUN')
+          art=api('/actions/artifacts/15922323241')
+          require(art.get('id')==15922323241 and art.get('expired') is False and art.get('digest')=='sha256:916677bef042e4e10705c8789e5e24a45d0ae2fce68d9c2a4dce5c8c0d9cd94f' and art['workflow_run']['id']==47496300925,'COMPARISON_FULL_NATIVE_ARTIFACT')
+          with zipfile.ZipFile(full_zip) as z:
+              require(z.namelist()==['mst-hosted-audit.json'] and sum(x.file_size for x in z.infolist())<=1048576 and z.testzip() is None,'COMPARISON_FULL_ARCHIVE')
+              full=json.loads(z.read('mst-hosted-audit.json'),object_pairs_hook=unique)
+          same=baseline['report'].copy()
+          require(same.pop('immutable_workflow_cache_hits')==0,'COMPARISON_EXPORT_CACHE')
+          same['audit_mode']='FULL_LIVE_GITHUB'
+          require(json.dumps(same,sort_keys=True)==json.dumps(full,sort_keys=True),'COMPARISON_EXPORT_FULL_DRIFT')
+          # The baseline pin was verified independently in a previous foreground
+          # execution; no self-computed protected approval pin or activation.
+          incremental=incremental_candidate(api,214,raw,pin,verifier)
+          result=compare_reports(full,incremental)
+          result.update(run=os.environ['GITHUB_RUN_ID'],attempt=os.environ['GITHUB_RUN_ATTEMPT'],checkout=os.environ['GITHUB_SHA'],baseline_sha256=pin,full_run=47496300925,baseline_run=47520893005,original_archives_verified=True)
+          out=Path('comparison-output')
+          for name,value in [('full.json',full),('incremental.json',incremental),('comparison.json',result)]:
+              (out/name).write_text(json.dumps(value,sort_keys=True))
+          (out/'review-candidate.json').write_bytes(reviewed)
+          print('MST_INCREMENTAL_COMPARISON '+json.dumps(result,sort_keys=True))
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-cep002-comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: comparison-output/
+          if-no-files-found: error
+          retention-days: 30
