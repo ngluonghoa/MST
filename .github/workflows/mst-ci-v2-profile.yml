@@ -1,0 +1,73 @@
+name: MST portable V2 timing profile proof (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-v2-runtime-profile-g60]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profile:
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-v2-runtime-profile-g60'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install exact Foundation dependencies
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Verify exact checkout and profile tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/ci.yml)" = '1470e1fb11ab7bb91cb3f7f3a1726af70e63b870'
+          python -m unittest discover -s tests -p 'test_mst_ci_v2*.py' -v
+      - name: Download exact historical timing inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.mst_ci_v2_fetch "$RUNNER_TEMP/mst-history"
+      - name: Export and verify portable timing profile with fresh discovery
+        run: |
+          mkdir profile-output
+          python -m scripts.mst_ci_v2_profile "$RUNNER_TEMP/mst-history" profile-output/timing-profile.json
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from hashlib import sha256
+          from scripts import mst_ci_shard_benchmark as bench
+          from scripts.mst_ci_v2_worker import MANIFEST, MANIFEST_BLOB, git
+          from scripts.mst_ci_v2_plan import fixture_guard
+          from scripts.mst_ci_v2_replay import replay, fresh_plan, load_json
+          from scripts.mst_ci_v2_profile import restore
+          raw=Path('profile-output/timing-profile.json').read_bytes()
+          manifest_bytes=MANIFEST.read_bytes()
+          assert git('hash-object',str(MANIFEST))==MANIFEST_BLOB
+          manifest=load_json(manifest_bytes)
+          fixture_guard(Path.cwd(),manifest['test_blob_pins'])
+          inv,groups=bench.discover()
+          identity=bench.identity()
+          source=git('rev-parse','HEAD:src')
+          history=replay(Path(os.environ['RUNNER_TEMP'])/'mst-history',manifest)[identity['python']]
+          restored=restore(raw,sha256(raw).hexdigest(),manifest_bytes,source,identity['python'],list(inv),groups)
+          assert restored==history
+          for shards,workers in ((4,1),(4,2),(6,1),(8,1)):
+              assert fresh_plan(restored,list(inv),groups,shards=shards,workers=workers)==fresh_plan(history,list(inv),groups,shards=shards,workers=workers)
+          print('MST_V2_PROFILE_DATA '+raw.decode().strip())
+          print('MST_V2_PROFILE_ROUNDTRIP '+str(identity)+' '+str(len(inv))+' occurrences; no acceptance')
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-v2-timing-profile-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}
+          path: profile-output/
+          if-no-files-found: error
+          retention-days: 14
