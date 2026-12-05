@@ -1,5 +1,7 @@
 """Rebuild V2 timing inputs from pinned historical ZIPs, never live authority."""
 from hashlib import sha256
+from contextlib import closing
+from io import BytesIO
 import json
 import math
 from pathlib import Path
@@ -29,7 +31,7 @@ def coverage_arcs(data):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / 'coverage.sqlite'
         path.write_bytes(data)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
             require(db.execute('pragma integrity_check').fetchone() == ('ok',), 'COVERAGE_INTEGRITY')
             require(db.execute("select value from meta where key='has_arcs'").fetchone() == ('1',), 'COVERAGE_BRANCH_REQUIRED')
             return set(db.execute('select file.path,context.context,arc.fromno,arc.tono from arc join file on arc.file_id=file.id join context on arc.context_id=context.id'))
@@ -40,7 +42,7 @@ def read_one(root, pin, manifest):
     require(p.is_file() and not p.is_symlink(), 'ARTIFACT_MISSING')
     data = p.read_bytes()
     require(hash_bytes(data) == pin['sha256'], 'ARTIFACT_SHA256')
-    with zipfile.ZipFile(p) as z:
+    with zipfile.ZipFile(BytesIO(data)) as z:
         require(len(z.namelist()) == 2 and set(z.namelist()) == {'receipt.json', '.coverage'} and z.testzip() is None, 'ARTIFACT_CONTENTS')
         r = load_json(z.read('receipt.json'))
         cov = z.read('.coverage')
@@ -105,7 +107,8 @@ def replay(root, manifest):
 def fresh_plan(history, inventory, groups, **kwargs):
     """Historical discovery may only be extended by new modules, not rewritten."""
     old = history['groups']
-    require(all(groups.get(m) == keys for m,keys in old.items()) and [k for k in inventory if k in set(history['inventory'])] == history['inventory'], 'FRESH_DISCOVERY_DRIFT')
+    prior_keys = set(history['inventory'])
+    require(all(groups.get(m) == keys for m,keys in old.items()) and [k for k in inventory if k in prior_keys] == history['inventory'], 'FRESH_DISCOVERY_DRIFT')
     warm = {m:history['warm_ms'].get(m,1000) for m in groups}
     cold = {m:history['cold_ms'].get(m,1000) for m in groups}
     return plan(inventory,groups,warm,cold,**kwargs)
