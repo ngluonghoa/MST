@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 import re
+from scripts.mst_cep002_transport import retry_get
 
 
 def digest(value):
@@ -18,8 +19,10 @@ class BulkCommitRead:
         self.hits = 0
 
     def request(self, path):
-        self.calls += 1
-        return self.get(path)
+        def counted_get(request_path):
+            self.calls += 1
+            return self.get(request_path)
+        return retry_get(counted_get, path)
 
     @staticmethod
     def fields(row):

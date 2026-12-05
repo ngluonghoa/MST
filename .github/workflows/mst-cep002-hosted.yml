@@ -1,6 +1,13 @@
-name: MST CEP-002 hosted full read-only audit (NO acceptance)
+name: MST CEP-002 hosted read-only audit (NO acceptance)
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Audit mode (full bypasses baseline reuse)'
+        type: choice
+        options: [incremental, full]
+        default: incremental
+        required: true
   issue_comment:
     types: [created]
   push:
@@ -42,15 +49,20 @@ jobs:
       - name: Execute actual read-only CLI
         env:
           GH_TOKEN: ${{ github.token }}
+          MST_AUDIT_MODE: ${{ github.event_name == 'issue_comment' && 'incremental' || github.event_name == 'workflow_dispatch' && inputs.mode || 'full' }}
         run: |
           set -o pipefail
           echo "MST_HOSTED_CHECKOUT=$(git rev-parse HEAD)"
           echo "MST_HOSTED_TREE=$(git rev-parse 'HEAD^{tree}')"
-          python -m scripts.mst_cep002_batch --issue 214 --hosted-full | tee mst-hosted-audit.json
+          case "$MST_AUDIT_MODE" in
+            incremental) python -m scripts.mst_cep002_runtime --issue 214 | tee mst-hosted-audit.json ;;
+            full) python -m scripts.mst_cep002_batch --issue 214 --hosted-full | tee mst-hosted-audit.json ;;
+            *) echo 'Unknown audit mode' >&2; exit 2 ;;
+          esac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: mst-cep002-full-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ (github.event_name == 'issue_comment' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'incremental')) && 'mst-cep002-audit' || 'mst-cep002-full-audit' }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: mst-hosted-audit.json
           if-no-files-found: warn
           retention-days: 30
