@@ -27,8 +27,7 @@ def git(*args):
 
 
 def blob(path):
-    data=Path(path).read_bytes()
-    return hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+    return git('hash-object','--no-filters',path)
 
 
 def canonical(value):
