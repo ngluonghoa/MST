@@ -144,7 +144,7 @@ def run_outer(artifacts, mode, part, out, *, profile=None, profile_pin=None):
     (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'cpu_capacity':capacity,'cpu_evidence':cpu,'wall_seconds':time.perf_counter()-start},sort_keys=True))
 
 
-def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None):
+def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None,verified_coverage=None):
     expected,_ = layout(artifacts,mode,profile=profile,profile_pin=profile_pin)
     require(root.is_dir() and not root.is_symlink() and {p.name for p in root.iterdir()} == {str(i) for i in range(expected['shards'])},'OUTER_SET')
     receipts={}; outer=[]
@@ -163,6 +163,8 @@ def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None):
             require(receipt['elapsed_seconds'] <= p['wall_seconds'] + .01, 'OUTER_LANE_TIMING')
             receipts[lane]=(receipt,(d/'.coverage').read_bytes())
     outcomes,arcs=verify_lanes(expected,receipts)
+    if verified_coverage is not None:
+        verified_coverage(tuple(receipts[i][1] for i in sorted(receipts)))
     return expected,outcomes,arcs,outer
 
 

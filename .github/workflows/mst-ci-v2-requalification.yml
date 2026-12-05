@@ -114,4 +114,15 @@ jobs:
           for mode in hybrid; do
             python -m scripts.mst_ci_v2_worker compare "$RUNNER_TEMP/mst-history" "$mode" collected/rolling "collected/$mode" --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de
           done
+          python -m scripts.mst_ci_v2_foundation "$RUNNER_TEMP/mst-history" collected/hybrid hybrid --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de --combined .coverage-v2-verified --report .ci-v2-coverage.json
+          python -m scripts.mst_coverage_gate .ci-v2-coverage.json
           git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-v2-aggregate-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}
+          path: |
+            .coverage-v2-verified
+            .ci-v2-coverage.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
