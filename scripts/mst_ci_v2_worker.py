@@ -55,27 +55,8 @@ def layout(artifacts, mode):
 
 
 def cpu_capacity():
-    """Fail closed for unknown cgroup v2 quota; account for all ancestor limits."""
-    if not hasattr(os,'sched_getaffinity'):
-        return None
-    capacity = len(os.sched_getaffinity(0))
-    root = Path('/sys/fs/cgroup')
-    try:
-        matches = [x.split(':',2)[2] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::')]
-        if len(matches) != 1:
-            return None
-        group = (root/matches[0].lstrip('/')).resolve()
-        if not group.is_relative_to(root):
-            return None
-        for p in (group,*group.parents):
-            quota,period = (p/'cpu.max').read_text().split()
-            if quota != 'max':
-                capacity = min(capacity,int(quota)//int(period))
-            if p == root:
-                return capacity
-    except (OSError,ValueError,ZeroDivisionError):
-        return None
-    return None
+    from scripts.mst_ci_v2_cpu import evidence
+    return evidence()['capacity']
 
 
 def verify_lanes(expected, lane_receipts):
@@ -123,13 +104,15 @@ def run_child(artifacts, mode, lane, out):
 
 
 def run_outer(artifacts, mode, part, out):
+    from scripts.mst_ci_v2_cpu import evidence
+    start=time.perf_counter()
     expected,_ = layout(artifacts,mode)
     require(type(part) is int and 0 <= part < expected['shards'], 'OUTER_PART')
-    workers = expected['workers']; capacity = cpu_capacity()
+    workers = expected['workers']; cpu = evidence(); capacity = cpu['capacity']
     if workers > 1:
         require(capacity is not None and capacity >= workers,'WORKER_CPU_CAPACITY')
     out.mkdir(parents=True,exist_ok=False)
-    root = Path.cwd().resolve(); procs=[]; worktrees=[]; start=time.perf_counter()
+    root = Path.cwd().resolve(); procs=[]; worktrees=[]
     with tempfile.TemporaryDirectory(prefix='mst-v2-worker-') as tmp:
         try:
             for lane in range(part*workers,(part+1)*workers):
@@ -149,7 +132,7 @@ def run_outer(artifacts, mode, part, out):
             for checkout in reversed(worktrees):
                 subprocess.run(['git','worktree','remove','--force',str(checkout)],check=True,stdout=subprocess.DEVNULL)
     require(Path.cwd().resolve()==root and not git('status','--porcelain','--untracked-files=no'),'PARENT_SOURCE_DRIFT')
-    (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'cpu_capacity':capacity,'wall_seconds':time.perf_counter()-start},sort_keys=True))
+    (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'cpu_capacity':capacity,'cpu_evidence':cpu,'wall_seconds':time.perf_counter()-start},sort_keys=True))
 
 
 def read_mode(artifacts,mode,root):
@@ -159,13 +142,17 @@ def read_mode(artifacts,mode,root):
     for part in range(expected['shards']):
         folder=root/str(part); lanes=range(part*expected['workers'],(part+1)*expected['workers'])
         require(folder.is_dir() and not folder.is_symlink() and {p.name for p in folder.iterdir()} == {'outer.json',*(str(i) for i in lanes)},'OUTER_FILES')
+        require((folder/'outer.json').is_file() and not (folder/'outer.json').is_symlink(),'OUTER_RECEIPT_TYPE')
         p=load_json((folder/'outer.json').read_bytes())
         require(p['identity']==expected['identity'] and p['layout_sha256']==digest(expected) and p['part']==part and p['workers']==expected['workers'] and type(p['wall_seconds']) in (int,float) and math.isfinite(p['wall_seconds']) and p['wall_seconds']>0,'OUTER_IDENTITY')
+        require(p['cpu_capacity']==p['cpu_evidence']['capacity'] and (expected['workers']==1 or (type(p['cpu_capacity']) is int and p['cpu_capacity']>=expected['workers'])),'OUTER_CPU_EVIDENCE')
         outer.append(p['wall_seconds'])
         for lane in lanes:
             d=folder/str(lane)
             require(d.is_dir() and not d.is_symlink() and {x.name for x in d.iterdir()}=={'receipt.json','.coverage'} and all(x.is_file() and not x.is_symlink() for x in d.iterdir()),'LANE_FILES')
-            receipts[lane]=(load_json((d/'receipt.json').read_bytes()),(d/'.coverage').read_bytes())
+            receipt=load_json((d/'receipt.json').read_bytes())
+            require(receipt['elapsed_seconds'] <= p['wall_seconds'] + .01, 'OUTER_LANE_TIMING')
+            receipts[lane]=(receipt,(d/'.coverage').read_bytes())
     outcomes,arcs=verify_lanes(expected,receipts)
     return expected,outcomes,arcs,outer
 
@@ -180,7 +167,8 @@ def compare(artifacts,baseline,candidate,mode):
 def main():
     p=argparse.ArgumentParser(); p.add_argument('action',choices=('child','outer','preflight','compare'));p.add_argument('artifacts',type=Path);p.add_argument('mode',choices=MODES);p.add_argument('rest',nargs='*');a=p.parse_args();artifacts=a.artifacts.resolve()
     if a.action=='preflight':
-        expected,_=layout(artifacts,a.mode);print('MST_V2_PREFLIGHT '+json.dumps({'identity':expected['identity'],'test_count':len(expected['inventory']),'layout_sha256':digest(expected),'cpu_capacity':cpu_capacity(),'acceptance_authority':False},sort_keys=True))
+        from scripts.mst_ci_v2_cpu import evidence
+        expected,_=layout(artifacts,a.mode);cpu=evidence();print('MST_V2_PREFLIGHT '+json.dumps({'identity':expected['identity'],'test_count':len(expected['inventory']),'layout_sha256':digest(expected),'cpu_capacity':cpu['capacity'],'cpu_evidence':cpu,'acceptance_authority':False},sort_keys=True))
     elif a.action=='compare':
         print('MST_V2_COMPARE '+json.dumps(compare(artifacts,Path(a.rest[0]),Path(a.rest[1]),a.mode),sort_keys=True))
     else:
