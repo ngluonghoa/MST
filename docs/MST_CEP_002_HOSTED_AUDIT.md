@@ -9,3 +9,23 @@ Owner approved hosted operation. The current GitHub connector exposes issue comm
 ## MFX63 cross-alignment — strict evidence candidate
 
 Owner-approved MST-only parity review against MFX #441 (3413bc7a6991e4f51e5e15d5682ad31464d869d1). Preserve MST historical legacy/serial/sharded workflow pins, exact 15-job schema, paginated native checks, owner-only hosted route, immutable within-run commit cache, and main/ledger drift protection. Require integer job run_attempt (reject bool/float even when numerically equal), dict PR/head/base inventory shapes, verified ledger SHA and boolean main_matches_ledger in native review. Regression tests cover both PR/main attempt type, malformed inventory, missing/malformed ledger identity, and main drift before verifier snapshot. No change to ci.yml, hosted workflow, source, provider, acceptance authority, incremental baseline, protected-main rules, functional counts, or MFX. Candidate requires exact PR CI and independent main CI plus live hosted full verification and revision-guarded official documentation before governance acceptance. Zero functional checkpoint credit.
+
+## Hosted-first operational policy — owner approved 2026-12-06 ICT
+
+DEC-MST-HOSTED-FIRST-002 is active in the canonical MST Master Handoff and
+supersedes all earlier mandatory or conditional local Controller invocation.
+Use the existing exact owner-only Ledger #214 comment
+`MST-CEP-002 AUDIT REQUEST` for a fresh current-snapshot native audit when
+no verified matching audit or eligible in-flight request exists. Approved
+incremental runtime is the default; explicit full and automatic full fallback
+remain intact. If the owner comment route is unavailable, use authorized native
+manual dispatch where possible, otherwise equivalent live Connector Audit.
+Do not attempt, install or troubleshoot a local CLI as an operational
+prerequisite, fallback or gate. Missing local tooling is not a blocker.
+The Controller module, CLI entrypoint, hosted workflow and tests remain intact;
+optional developer-local tests are not operational audit evidence. Verify exact
+native event, SHA/tree, run/attempt/jobs/logs/artifacts and current mutable
+receipt/PR/CI evidence; independently verify revision-guarded canonical Docs.
+Preserve Batch-native receipts, QA, protected main, BCG, consistency-only PRE-END
+and measurement-only per-turn gate. No audit or gate is permission to stop.
+No new governance gate, background task, functional credit or MFX change.
