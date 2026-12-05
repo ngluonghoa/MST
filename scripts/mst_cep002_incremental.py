@@ -6,6 +6,7 @@ approval before pinning the exact baseline bytes. No automatic trust or writes.
 """
 from copy import deepcopy
 from hashlib import sha256
+from http.client import HTTPException
 import json
 import re
 
@@ -189,7 +190,7 @@ def incremental_candidate(get, issue, raw, pin, verifier_sha, snapshot=ledger_sn
                 "baseline_records": len(b["records"]),
                 "new_records": len(records) - len(b["records"]),
                 "all_mutable_receipt_checks_live": True}
-    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, HTTPException) as exc:
         result = full_audit(get, issue, snapshot, verifier, review)
         return {**result, "audit_mode": "FULL_LIVE_GITHUB_FALLBACK",
                 "fallback_reason": str(exc), "all_mutable_receipt_checks_live": True}
