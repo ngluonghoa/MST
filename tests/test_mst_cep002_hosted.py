@@ -125,6 +125,13 @@ class HostedWorkflowRouteTests(unittest.TestCase):
                     ".github/workflows/mst-cep002-hosted.yml").read_text()
         triggers = workflow.split("\non:\n", 1)[1].split("\npermissions:\n", 1)[0]
         self.assertEqual(triggers, """  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Audit mode (full bypasses baseline reuse)'
+        type: choice
+        options: [incremental, full]
+        default: incremental
+        required: true
   issue_comment:
     types: [created]
   push:
@@ -147,6 +154,14 @@ class HostedWorkflowRouteTests(unittest.TestCase):
         github.event.comment.body == 'MST-CEP-002 AUDIT REQUEST'))""")
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("python -m scripts.mst_cep002_batch --issue 214 --hosted-full", workflow)
+        self.assertIn("MST_AUDIT_MODE: ${{ github.event_name == 'issue_comment' && 'incremental' || github.event_name == 'workflow_dispatch' && inputs.mode || 'full' }}", workflow)
+        self.assertIn("""          case "$MST_AUDIT_MODE" in
+            incremental) python -m scripts.mst_cep002_runtime --issue 214 | tee mst-hosted-audit.json ;;
+            full) python -m scripts.mst_cep002_batch --issue 214 --hosted-full | tee mst-hosted-audit.json ;;
+            *) echo 'Unknown audit mode' >&2; exit 2 ;;
+          esac""", workflow)
+        self.assertIn("name: ${{ (github.event_name == 'issue_comment' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'incremental')) && 'mst-cep002-audit' || 'mst-cep002-full-audit' }}-${{ github.run_id }}-${{ github.run_attempt }}", workflow)
+        self.assertIn("ref: ${{ github.sha }}", workflow)
         self.assertNotIn("github.event.comment.body }}", workflow)
         self.assertNotIn("schedule:", workflow)
         self.assertNotIn("write\n", permission_block)
