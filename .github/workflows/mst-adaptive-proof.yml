@@ -79,3 +79,40 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  slow-regression-profile:
+    name: Exact slow regression CPU profile (3.12, diagnostic only)
+    needs: [serial-control, legacy-control]
+    if: github.repository == 'ngluonghoa/MST'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Install exact Foundation dependencies
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Profile complete unmodified slow regression
+        run: |
+          mkdir -p cpu-profile
+          python -c 'import json; from scripts.mst_ci_shard_benchmark import identity; print(json.dumps(identity(), sort_keys=True))' > cpu-profile/identity.json
+          python -m cProfile -o cpu-profile/1128.prof -m unittest discover -s tests -p 'test_synthetic_benchmark_detail1128.py' -v
+          python - <<'PY'
+          import pstats
+          with open("cpu-profile/hotspots.txt", "w") as f:
+              for order in ("cumulative", "tottime"):
+                  pstats.Stats("cpu-profile/1128.prof", stream=f).strip_dirs().sort_stats(order).print_stats(80)
+          PY
+          cat cpu-profile/hotspots.txt
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-adaptive-cpu-profile-${{ github.run_id }}-${{ github.run_attempt }}-3.12
+          path: cpu-profile/
+          if-no-files-found: error
+          retention-days: 14
