@@ -26,17 +26,29 @@ def digest(value):
 
 
 def fixture_guard(root, pins, cohorts=COHORTS):
-    """Require exact tracked fixture bytes for the explicitly grouped modules."""
-    import hashlib
+    """Verify pinned Git blob identities using Git, without a separate SHA-1 primitive."""
+    import re
+    import subprocess
     required = {"tests/" + m + ".py" for cohort in cohorts for m in cohort}
     require(required <= set(pins), "FIXTURE_PIN_MISSING")
-    for path, expected in pins.items():
-        p = Path(root) / path
-        require(path.startswith("tests/") and p.resolve().is_relative_to(Path(root).resolve() / "tests")
-                and p.is_file() and not p.is_symlink(), "FIXTURE_PATH")
-        data = p.read_bytes()
-        require(hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
-                == expected, "FIXTURE_SOURCE_DRIFT:" + path)
+    base = Path(root).resolve()
+    paths = []
+    for path, expected in sorted(pins.items()):
+        p = base / path
+        require(path.startswith("tests/") and ".." not in Path(path).parts
+                and p.resolve() == p and p.is_relative_to(base / "tests")
+                and p.is_file() and not p.is_symlink()
+                and not any(c in str(p) for c in "\r\n\0"), "FIXTURE_PATH")
+        require(type(expected) is str and re.fullmatch(r"[0-9a-f]{40}", expected), "FIXTURE_PIN_FORMAT")
+        paths.append((path, p, expected))
+    if paths:
+        result = subprocess.run(["git", "hash-object", "--no-filters", "--stdin-paths"],
+                                input="".join(str(p) + "\n" for _, p, _ in paths),
+                                text=True, capture_output=True, check=True)
+        actual = result.stdout.splitlines()
+        require(len(actual) == len(paths), "FIXTURE_HASH_COUNT")
+        for (path, _, expected), found in zip(paths, actual):
+            require(found == expected, "FIXTURE_SOURCE_DRIFT:" + path)
 
 
 def units_for(groups, cohorts):
