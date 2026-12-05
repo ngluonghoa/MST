@@ -13,6 +13,7 @@ import time
 import unittest
 from scripts.mst_ci_v2_plan import digest, require, fixture_guard
 from scripts.mst_ci_v2_replay import replay, fresh_plan, load_json, hash_bytes, coverage_arcs
+from scripts.mst_ci_v2_runtime_input import runtime_history
 
 MANIFEST = Path('docs/MST_CI_V2_EVIDENCE_PIN.json')
 MANIFEST_BLOB = '9b85ed077b679188e516a549d9ac82f27da7d614'
@@ -23,17 +24,21 @@ def git(*args, cwd=None):
     return subprocess.check_output(['git',*args], cwd=cwd, text=True).strip()
 
 
-def layout(artifacts, mode):
+def layout(artifacts, mode, *, profile=None, profile_pin=None):
     from scripts import mst_ci_shard_benchmark as bench
     require(mode in MODES, 'MODE')
     require(git('hash-object',str(MANIFEST)) == MANIFEST_BLOB, 'MANIFEST_BLOB')
-    manifest = load_json(MANIFEST.read_bytes())
-    require(git('rev-parse','HEAD:src') == manifest['source_tree'], 'SOURCE_TREE_DRIFT')
+    manifest_bytes = MANIFEST.read_bytes()
+    manifest = load_json(manifest_bytes)
+    source_tree = git('rev-parse','HEAD:src')
+    require(source_tree == manifest['source_tree'], 'SOURCE_TREE_DRIFT')
     fixture_guard(Path.cwd(),manifest['test_blob_pins'])
     require(not git('status','--porcelain','--untracked-files=no'), 'TRACKED_WORKTREE_DIRTY')
     ident = bench.identity()
     inventory, groups = bench.discover()
-    history = replay(artifacts,manifest)[ident['python']]
+    history = runtime_history(lambda: replay(artifacts,manifest), manifest_bytes, source_tree,
+                              ident['python'], list(inventory), groups,
+                              profile=profile, profile_pin=profile_pin)
     shards, workers = MODES[mode]
     affinity = fresh_plan(history,list(inventory),groups,shards=shards,workers=workers)
     if mode == 'rolling':
@@ -77,7 +82,7 @@ def verify_lanes(expected, lane_receipts):
     return combined,arcs
 
 
-def run_child(artifacts, mode, lane, out):
+def run_child(artifacts, mode, lane, out, *, profile=None, profile_pin=None):
     from scripts import mst_ci_shard_benchmark as bench
     from scripts.mst_ci_v2_replay import hash_bytes
     import coverage
@@ -86,7 +91,7 @@ def run_child(artifacts, mode, lane, out):
     cov = coverage.Coverage(config_file='scripts/mst_ci_shard_benchmark.coveragerc',data_file=str(out/'.coverage'))
     cov.start()
     try:
-        expected, inventory = layout(artifacts,mode)
+        expected, inventory = layout(artifacts,mode,profile=profile,profile_pin=profile_pin)
         import swing_trading
         require(Path(swing_trading.__file__).resolve().is_relative_to(Path.cwd().resolve()/'src'), 'CHILD_IMPORT_SOURCE_DRIFT')
         require(type(lane) is int and 0 <= lane < len(expected['selected']), 'LANE_NUMBER')
@@ -103,10 +108,10 @@ def run_child(artifacts, mode, lane, out):
     (out/'receipt.json').write_text(json.dumps(r,sort_keys=True))
 
 
-def run_outer(artifacts, mode, part, out):
+def run_outer(artifacts, mode, part, out, *, profile=None, profile_pin=None):
     from scripts.mst_ci_v2_cpu import evidence
     start=time.perf_counter()
-    expected,_ = layout(artifacts,mode)
+    expected,_ = layout(artifacts,mode,profile=profile,profile_pin=profile_pin)
     require(type(part) is int and 0 <= part < expected['shards'], 'OUTER_PART')
     workers = expected['workers']; cpu = evidence(); capacity = cpu['capacity']
     if workers > 1:
@@ -122,6 +127,8 @@ def run_outer(artifacts, mode, part, out):
                 env = dict(os.environ,PYTHONPATH=os.pathsep.join((str(checkout/'src'),str(checkout))),GITHUB_WORKSPACE=str(checkout))
                 env.pop('COVERAGE_FILE',None); env.pop('COVERAGE_RCFILE',None)
                 args = [sys.executable,'-m','scripts.mst_ci_v2_worker','child',str(artifacts),mode,str(lane),str(out/str(lane))]
+                if profile is not None:
+                    args.extend(['--profile',str(Path(profile).absolute()),'--profile-pin',profile_pin])
                 procs.append(subprocess.Popen(args,cwd=checkout,env=env))
             failures = [p.wait() for p in procs]
             require(not any(failures),'WORKER_EXIT')
@@ -135,8 +142,8 @@ def run_outer(artifacts, mode, part, out):
     (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'cpu_capacity':capacity,'cpu_evidence':cpu,'wall_seconds':time.perf_counter()-start},sort_keys=True))
 
 
-def read_mode(artifacts,mode,root):
-    expected,_ = layout(artifacts,mode)
+def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None):
+    expected,_ = layout(artifacts,mode,profile=profile,profile_pin=profile_pin)
     require(root.is_dir() and not root.is_symlink() and {p.name for p in root.iterdir()} == {str(i) for i in range(expected['shards'])},'OUTER_SET')
     receipts={}; outer=[]
     for part in range(expected['shards']):
@@ -157,23 +164,27 @@ def read_mode(artifacts,mode,root):
     return expected,outcomes,arcs,outer
 
 
-def compare(artifacts,baseline,candidate,mode):
-    a,ao,ac,at=read_mode(artifacts,'rolling',baseline)
-    b,bo,bc,bt=read_mode(artifacts,mode,candidate)
+def compare(artifacts,baseline,candidate,mode,*,profile=None,profile_pin=None):
+    a,ao,ac,at=read_mode(artifacts,'rolling',baseline,profile=profile,profile_pin=profile_pin)
+    b,bo,bc,bt=read_mode(artifacts,mode,candidate,profile=profile,profile_pin=profile_pin)
     require(a['identity']==b['identity'] and a['inventory']==b['inventory'] and ao==bo and ac==bc,'PAIRED_PARITY')
     return {'identity':a['identity'],'mode':mode,'test_count':len(ao),'outcomes_sha256':digest(ao),'coverage_arcs':len(ac),'coverage_sha256':digest(sorted(ac)),'baseline_outer_seconds':at,'candidate_outer_seconds':bt,'acceptance_authority':False}
 
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('action',choices=('child','outer','preflight','compare'));p.add_argument('artifacts',type=Path);p.add_argument('mode',choices=MODES);p.add_argument('rest',nargs='*');a=p.parse_args();artifacts=a.artifacts.resolve()
+    p=argparse.ArgumentParser(); p.add_argument('action',choices=('child','outer','preflight','compare'));p.add_argument('artifacts',type=Path);p.add_argument('mode',choices=MODES);p.add_argument('rest',nargs='*')
+    p.add_argument('--profile',type=Path);p.add_argument('--profile-pin')
+    a=p.parse_args();artifacts=a.artifacts.resolve()
+    profile=a.profile.absolute() if a.profile is not None else None
+    kwargs={'profile':profile,'profile_pin':a.profile_pin}
     if a.action=='preflight':
         from scripts.mst_ci_v2_cpu import evidence
-        expected,_=layout(artifacts,a.mode);cpu=evidence();print('MST_V2_PREFLIGHT '+json.dumps({'identity':expected['identity'],'test_count':len(expected['inventory']),'layout_sha256':digest(expected),'cpu_capacity':cpu['capacity'],'cpu_evidence':cpu,'acceptance_authority':False},sort_keys=True))
+        expected,_=layout(artifacts,a.mode,**kwargs);cpu=evidence();print('MST_V2_PREFLIGHT '+json.dumps({'identity':expected['identity'],'test_count':len(expected['inventory']),'layout_sha256':digest(expected),'cpu_capacity':cpu['capacity'],'cpu_evidence':cpu,'acceptance_authority':False},sort_keys=True))
     elif a.action=='compare':
-        print('MST_V2_COMPARE '+json.dumps(compare(artifacts,Path(a.rest[0]),Path(a.rest[1]),a.mode),sort_keys=True))
+        print('MST_V2_COMPARE '+json.dumps(compare(artifacts,Path(a.rest[0]),Path(a.rest[1]),a.mode,**kwargs),sort_keys=True))
     else:
         fn=run_child if a.action=='child' else run_outer
-        fn(artifacts,a.mode,int(a.rest[0]),Path(a.rest[1]).resolve())
+        fn(artifacts,a.mode,int(a.rest[0]),Path(a.rest[1]).resolve(),**kwargs)
 
 
 if __name__ == '__main__':
