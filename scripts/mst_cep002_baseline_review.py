@@ -5,13 +5,17 @@ import json
 import re
 import zipfile
 
-from scripts.mst_cep002_incremental import canonical, load_baseline, require, unique
+from scripts.mst_cep002_incremental import (canonical, load_baseline, require, unique,
+                                           incremental_candidate)
+from scripts.mst_cep002_batch import ledger_snapshot, verify, native_review
+from scripts.mst_cep002_hosted import full_audit
 
 DOCS = frozenset(("charter", "specification", "traceability", "handoff"))
 HEX64 = re.compile(r"[0-9a-f]{64}")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 WORKFLOW = ".github/workflows/mst-cep002-incremental-candidate.yml"
 BRANCH = "engineering/mst-cep002-incremental-g60"
+WORKFLOW_BLOB = "511ed842e20969885240af6b92552303f6ebe7bf"
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_UNPACKED = 64 * 1024 * 1024
 
@@ -47,6 +51,8 @@ def review_archive(get, archive, artifact_id, run_id, attempt, checkout, tree,
     commit = get("/commits/" + checkout)
     require(commit.get("sha") == checkout and commit["commit"]["tree"]["sha"] == tree,
             "BASELINE_NATIVE_TREE")
+    require(get("/contents/" + WORKFLOW + "?ref=" + checkout).get("sha") == WORKFLOW_BLOB,
+            "BASELINE_NATIVE_WORKFLOW")
     jobs = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     expected = {"tests (3.11)", "tests (3.12)", "baseline"}
     rows = jobs["jobs"]
@@ -58,6 +64,24 @@ def review_archive(get, archive, artifact_id, run_id, attempt, checkout, tree,
                     and type(j.get("run_attempt")) is int and j["run_attempt"] == attempt
                     and j.get("status") == "completed" and j.get("conclusion") == "success"
                     for j in rows), "BASELINE_NATIVE_JOBS")
+    ids = {j["id"] for j in rows}
+    matches = {}
+    for page in range(1, 101):
+        checks = get(f"/commits/{checkout}/check-runs?filter=all&per_page=100&page={page}")["check_runs"]
+        require(isinstance(checks, list) and len(checks) <= 100, "BASELINE_NATIVE_CHECK_PAGE")
+        for check in checks:
+            if check.get("id") in ids:
+                require(check["id"] not in matches, "BASELINE_DUPLICATE_CHECK")
+                matches[check["id"]] = check
+        if len(checks) < 100 or len(matches) == len(ids):
+            break
+    for job in rows:
+        check = matches.get(job["id"], {})
+        target = f"https://github.com/ngluonghoa/MST/actions/runs/{run_id}/job/{job['id']}"
+        require(check.get("name") == job["name"] and check.get("head_sha") == checkout
+                and check.get("status") == "completed" and check.get("conclusion") == "success"
+                and check.get("app", {}).get("slug") == "github-actions"
+                and check.get("details_url") == target, "BASELINE_NATIVE_CHECK")
     artifact = get("/actions/artifacts/" + str(artifact_id))
     archive_hash = sha256(archive).hexdigest()
     require(artifact.get("id") == artifact_id and artifact.get("expired") is False
@@ -92,3 +116,47 @@ def review_archive(get, archive, artifact_id, run_id, attempt, checkout, tree,
                           "main_sha": baseline["report"]["main_sha"],
                           "acceptance_authority": False,
                           "incremental_baseline_authorized": False})
+
+
+REVIEW_FIELDS = {"schema", "baseline_sha256", "verifier_sha", "issue", "run", "attempt",
+                 "checkout", "tree", "artifact_id", "archive_sha256", "docs_operator_readback",
+                 "operator_reconciliation", "ledger_fingerprint", "main_sha",
+                 "acceptance_authority", "incremental_baseline_authorized"}
+
+
+def reviewed_incremental_candidate(get, issue, baseline_bytes, reviewed_bytes, protected_review_pin,
+                                   verifier_sha, snapshot=ledger_snapshot, verifier=verify,
+                                   review=native_review):
+    """Consume review bytes only against a separately established protected pin.
+
+    No pin is active in this candidate. The future caller must obtain the pin
+    from accepted protected source, not calculate it from untrusted input.
+    Invalid or missing review falls back to the original full live verifier.
+    """
+    try:
+        require(isinstance(protected_review_pin, str)
+                and HEX64.fullmatch(protected_review_pin) is not None
+                and sha256(reviewed_bytes).hexdigest() == protected_review_pin,
+                "BASELINE_PROTECTED_REVIEW_PIN")
+        r = json.loads(reviewed_bytes, object_pairs_hook=unique)
+        require(set(r) == REVIEW_FIELDS and r["schema"] == "mst.cep002.baseline.review.candidate.v1"
+                and type(r["issue"]) is int and r["issue"] == issue
+                and r["verifier_sha"] == verifier_sha
+                and r["acceptance_authority"] is False
+                and r["incremental_baseline_authorized"] is False
+                and all(type(r[k]) is int and r[k] > 0 for k in ("run", "attempt", "artifact_id"))
+                and all(isinstance(r[k], str) and HEX40.fullmatch(r[k]) is not None
+                        for k in ("checkout", "tree", "main_sha"))
+                and isinstance(r["archive_sha256"], str) and HEX64.fullmatch(r["archive_sha256"]) is not None
+                and isinstance(r["operator_reconciliation"], str) and bool(r["operator_reconciliation"].strip()),
+                "BASELINE_REVIEW_BINDING")
+        verify_docs(r["docs_operator_readback"])
+        b, _ = load_baseline(baseline_bytes, r["baseline_sha256"], issue, verifier_sha)
+        require(b["report"]["ledger_fingerprint"] == r["ledger_fingerprint"]
+                and b["report"]["main_sha"] == r["main_sha"], "BASELINE_REVIEW_SNAPSHOT")
+    except (ValueError, KeyError, TypeError, OSError, AttributeError) as exc:
+        result = full_audit(get, issue, snapshot, verifier, review)
+        return {**result, "audit_mode": "FULL_LIVE_GITHUB_FALLBACK",
+                "fallback_reason": str(exc), "all_mutable_receipt_checks_live": True}
+    return incremental_candidate(get, issue, baseline_bytes, r["baseline_sha256"],
+                                 verifier_sha, snapshot, verifier, review)

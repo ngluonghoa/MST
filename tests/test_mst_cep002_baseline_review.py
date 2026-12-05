@@ -5,7 +5,8 @@ import zipfile
 from hashlib import sha256
 
 from scripts.mst_cep002_baseline_review import (review_archive, verify_docs, DOCS,
-                                               WORKFLOW, BRANCH)
+                                               WORKFLOW, BRANCH, WORKFLOW_BLOB,
+                                               reviewed_incremental_candidate)
 from scripts.mst_cep002_incremental import canonical
 import test_mst_cep002_incremental as fixture
 B, D = fixture.B, fixture.D
@@ -46,6 +47,12 @@ class BaselineReviewTests(unittest.TestCase):
             return self.run
         if path == "/commits/" + B:
             return {"sha": B, "commit": {"tree": {"sha": D}}}
+        if path == "/contents/" + WORKFLOW + "?ref=" + B:
+            return {"sha": WORKFLOW_BLOB}
+        if path == f"/commits/{B}/check-runs?filter=all&per_page=100&page=1":
+            return {"check_runs": [{**j, "app": {"slug": "github-actions"},
+                                     "details_url": f"https://github.com/ngluonghoa/MST/actions/runs/1/job/{j['id']}"}
+                                    for j in self.jobs["jobs"]]}
         if path == "/actions/runs/1/jobs?filter=latest&per_page=100":
             return self.jobs
         if path == "/actions/artifacts/2":
@@ -89,3 +96,36 @@ class BaselineReviewTests(unittest.TestCase):
         self.docs["handoff"]["acceptance_sha256"] = "b"*64
         with self.assertRaisesRegex(ValueError, "BASELINE_DOC_ACCEPTANCE_MISMATCH"):
             verify_docs(self.docs)
+
+    def test_reviewed_pin_binding_and_fallback(self):
+        raw, reviewed = self.review()
+        def run(review_bytes, pin):
+            return reviewed_incremental_candidate(self.case.get, 214, raw, review_bytes, pin,
+                                                   D, self.case.snapshot, self.case.verify, lambda x: x)
+        result = run(reviewed, sha256(reviewed).hexdigest())
+        self.assertEqual(result["audit_mode"], "INCREMENTAL_IMMUTABLE_CANDIDATE")
+        self.assertFalse(result["incremental_baseline_authorized"])
+        self.assertEqual(run(reviewed, None)["fallback_reason"], "BASELINE_PROTECTED_REVIEW_PIN")
+        r = json.loads(reviewed)
+        r["main_sha"] = D
+        corrupt = canonical(r)
+        self.assertEqual(run(corrupt, sha256(corrupt).hexdigest())["fallback_reason"],
+                         "BASELINE_REVIEW_SNAPSHOT")
+
+    def test_native_check_and_workflow_drift_rejected(self):
+        original = self.get
+        def tampered(path):
+            value = original(path)
+            if path.startswith("/commits/") and "check-runs" in path:
+                value["check_runs"][0]["app"] = {"slug": "other"}
+            return value
+        self.get = tampered
+        with self.assertRaisesRegex(ValueError, "BASELINE_NATIVE_CHECK"):
+            self.review()
+        def bad_workflow(path):
+            if path.startswith("/contents/"):
+                return {"sha": D}
+            return original(path)
+        self.get = bad_workflow
+        with self.assertRaisesRegex(ValueError, "BASELINE_NATIVE_WORKFLOW"):
+            self.review()
