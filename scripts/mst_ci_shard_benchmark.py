@@ -15,6 +15,9 @@ import unittest
 PARTS = ("0", "1", "2", "3")
 WEIGHTS = Path("docs/MST_CI_SHARD_TIMINGS.json")
 OUT = Path("benchmark-out")
+ROLLING_PROFILE = Path("docs/MST_CI_ROLLING_PROFILE.json")
+ROLLING_DIGEST = "c897d28934ad09bcca85d8088b526611950bbe43dc627922d31d9573d70f73e7"
+STATIC_DIGEST = "7a7c0b04fc8761e0a0debbd029ac4da32d09f6e6d2db6a09e22fb33483ad2996"
 
 
 def require(condition, reason):
@@ -34,15 +37,27 @@ def flatten(suite):
             yield item
 
 
-def plan(groups, weights):
+def weights_for(version, path=WEIGHTS):
+    """Version-specific advisory timings; preserve legacy fallback for old inputs."""
+    data = json.loads(path.read_text())
+    weights = data.get("module_milliseconds_by_python", {}).get(version, data["module_milliseconds"])
+    require(isinstance(weights, dict) and all(
+        isinstance(name, str) and name and type(value) is int and value > 0
+        for name, value in weights.items()), "INVALID_TIMING_WEIGHTS")
+    return weights
+
+
+def plan(groups, weights, parts=PARTS):
     """Keep every module's fixture scope intact; stable LPT with unknown weights."""
-    loads = [0] * len(PARTS)
-    bins = {p: [] for p in PARTS}
+    require(tuple(parts) in (PARTS, tuple(str(i) for i in range(6)),
+                             tuple(str(i) for i in range(8))), "INVALID_PLANNING_PARTS")
+    loads = [0] * len(parts)
+    bins = {p: [] for p in parts}
     costs = {name: max(1, weights.get(name, 1000), len(ids))
              for name, ids in groups.items()}
     for name in sorted(groups, key=lambda n: (-costs[n], n)):
-        index = min(range(len(PARTS)), key=lambda i: (loads[i], i))
-        bins[PARTS[index]].append(name)
+        index = min(range(len(parts)), key=lambda i: (loads[i], i))
+        bins[parts[index]].append(name)
         loads[index] += costs[name]
     return bins, loads
 
@@ -151,10 +166,27 @@ def identity():
             "python": f"{sys.version_info.major}.{sys.version_info.minor}"}
 
 
-def run(part):
+def scheduling_plan(inventory, groups, expected, *, static_control=False):
+    """Pin local profile and fallback, independently reproducible by aggregate."""
+    from scripts.mst_ci_adaptive_consumer import prepare_plan, unique_json
+    fallback = json.loads(WEIGHTS.read_text(), object_pairs_hook=unique_json)["module_milliseconds"]
+    return prepare_plan(list(inventory), groups, expected, fallback, STATIC_DIGEST,
+                        candidate_path=None if static_control else ROLLING_PROFILE,
+                        expected_digest=None if static_control else ROLLING_DIGEST)
+
+
+def schedule_evidence(schedule):
+    return {"mode": schedule["mode"], "profile_sha256": schedule["profile_sha256"],
+            "selection_reason": schedule["selection_reason"],
+            "plan_receipt_sha256": digest(schedule),
+            "weights_sha256": digest(schedule["weights"])}
+
+
+def run(part, *, static_control=False):
     inventory, groups = discover()
-    weights = json.loads(WEIGHTS.read_text())["module_milliseconds"]
-    bins, loads = plan(groups, weights)
+    expected_identity = identity()
+    schedule = scheduling_plan(inventory, groups, expected_identity, static_control=static_control)
+    bins, loads = schedule["bins"], schedule["loads_ms"]
     assigned = set(inventory) if part == "serial" else {
         key for module in bins[part] for key in groups[module]}
     selected = [key for key in inventory if key in assigned]
@@ -170,7 +202,9 @@ def run(part):
             "MISSING_OR_EXTRA_TEST_OUTCOME")
     require(result.testsRun == len(selected), "TEST_COUNT_MISMATCH")
     OUT.mkdir(exist_ok=True)
-    receipt = {"identity": identity(), "part": part, "inventory": list(inventory),
+    require(identity() == expected_identity, "SCHEDULING_IDENTITY_DRIFT")
+    receipt = {"identity": expected_identity, "part": part, "inventory": list(inventory),
+               "schedule": schedule_evidence(schedule),
                "groups": groups, "bins": bins, "estimated_ms": loads,
                "plan_sha256": digest([groups, bins]), "selected": selected,
                "outcomes": result.outcomes, "elapsed_seconds": duration,
@@ -262,13 +296,15 @@ def main():
     sub = parser.add_subparsers(dest="action", required=True)
     run_parser = sub.add_parser("run")
     run_parser.add_argument("part", choices=("serial", *PARTS))
+    run_parser.add_argument("--static-control", action="store_true",
+                            help="Explicit diagnostic baseline; not Foundation acceptance")
     sub.add_parser("seal")
     check = sub.add_parser("compare")
     check.add_argument("version")
     check.add_argument("root", type=Path)
     args = parser.parse_args()
     if args.action == "run":
-        run(args.part)
+        run(args.part, static_control=args.static_control)
     elif args.action == "seal":
         seal()
     else:
