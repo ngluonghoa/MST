@@ -1,0 +1,54 @@
+name: MST V2 short evidence and worker preflight (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-adaptive-ci-v2-g60]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    name: V2 preflight (${{ matrix.python-version }})
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-adaptive-ci-v2-g60'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install exact Foundation dependencies
+        run: |
+          python -m pip install -e ".[custody]"
+          python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
+      - name: Run isolated V2 evidence regression and syntax checks
+        run: |
+          python -m unittest discover -s tests -p 'test_mst_ci_v2*.py' -v
+          python -m py_compile scripts/mst_ci_v2_*.py
+      - name: Download exact historical artifacts (read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.mst_ci_v2_fetch "$RUNNER_TEMP/mst-history"
+      - name: Rebuild all five plans from exact fresh discovery
+        run: |
+          for mode in rolling affinity hybrid six eight; do
+            python -m scripts.mst_ci_v2_worker preflight "$RUNNER_TEMP/mst-history" "$mode"
+          done
+          git diff --exit-code
+      - name: Check isolated worktree, local import and native V2 test runner
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/mst-canary" "$GITHUB_SHA"
+          (
+            cd "$RUNNER_TEMP/mst-canary"
+            export PYTHONPATH="$PWD/src:$PWD"
+            python -c 'from pathlib import Path; import swing_trading; assert Path(swing_trading.__file__).resolve().is_relative_to(Path.cwd() / "src")'
+            python -m unittest discover -s tests -p 'test_mst_ci_v2*.py' -v
+            git diff --exit-code
+          )
+          git worktree remove --force "$RUNNER_TEMP/mst-canary"
+          git diff --exit-code
