@@ -147,3 +147,33 @@ def tools_page(body: bytes, request_id: int) -> tuple[tuple[ListedTool,...],str|
         raise RuntimeDenied("TOOLS_CURSOR_INVALID")
     return tuple(result),cursor
 
+
+@dataclass(frozen=True)
+class ToolInventory:
+    tools: tuple[ListedTool,...]=()
+    cursors: tuple[str,...]=field(repr=False,default=())
+    pages: int=0
+    complete: bool=False
+
+
+def append_page(inventory: ToolInventory, body: bytes, request_id: int,
+                sent_cursor: str|None=None) -> ToolInventory:
+    if inventory.complete or inventory.pages>=5:
+        raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
+    expected=inventory.cursors[-1] if inventory.cursors else None
+    if sent_cursor!=expected:
+        raise RuntimeDenied("INVENTORY_CURSOR_MISMATCH")
+    tools,cursor=tools_page(body,request_id)
+    names={t.name for t in inventory.tools}
+    if any(t.name in names for t in tools) or len(inventory.tools)+len(tools)>250:
+        raise RuntimeDenied("INVENTORY_TOOL_LIMIT_OR_DUPLICATE")
+    if cursor is not None and cursor in inventory.cursors:
+        raise RuntimeDenied("INVENTORY_CURSOR_CYCLE")
+    return ToolInventory(inventory.tools+tools,inventory.cursors+((cursor,) if cursor else ()),inventory.pages+1,cursor is None)
+
+
+def list_request(session: LegacySession, request_id: int, inventory: ToolInventory) -> bytes:
+    if not session.capabilities.tools_supported or inventory.complete or inventory.pages>=5:
+        raise RuntimeDenied("INVENTORY_UNAVAILABLE")
+    return rpc_request(request_id,"tools/list",{"cursor":inventory.cursors[-1]} if inventory.cursors else {})
+
