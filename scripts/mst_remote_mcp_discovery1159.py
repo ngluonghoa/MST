@@ -135,3 +135,34 @@ def authorization_metadata(metadata: dict[str, object], issuer: str,
         raise DiscoveryError("AUTHORIZATION_ENDPOINT_COLLISION")
     return AuthorizationMetadata(issuer, authorization, token, registration)
 
+
+@dataclass(frozen=True)
+class AdvertisedCapabilities:
+    authorization_code: bool
+    pkce_s256: bool
+    dynamic_registration: bool
+    refresh_token: bool
+    public_client: bool
+
+
+def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
+    items = metadata.get(key)
+    if items is None:
+        return False
+    if (not isinstance(items, list) or any(not isinstance(item, str) for item in items)
+            or len(items) > 100):
+        raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    return value in items
+
+
+def advertised_capabilities(metadata: dict[str, object],
+                            endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
+    return AdvertisedCapabilities(
+        authorization_code=_advertised(metadata, "grant_types_supported", "authorization_code")
+            and _advertised(metadata, "response_types_supported", "code"),
+        pkce_s256=_advertised(metadata, "code_challenge_methods_supported", "S256"),
+        dynamic_registration=endpoints.registration_endpoint is not None,
+        refresh_token=_advertised(metadata, "grant_types_supported", "refresh_token"),
+        public_client=_advertised(metadata, "token_endpoint_auth_methods_supported", "none"),
+    )
+
