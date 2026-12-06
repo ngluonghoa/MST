@@ -73,3 +73,38 @@ def json_response(reply: ResponseEnvelope, request_id: int) -> bytes:
         raise HttpDenied("HTTP_JSON_REQUIRED")
     rpc_result(reply.body,request_id)
     return reply.body
+
+def sse_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    """Finite, closed body subset; no server requests, progress or resume."""
+    if response_media(reply)!="text/event-stream":
+        raise HttpDenied("HTTP_SSE_REQUIRED")
+    try:
+        text=reply.body.decode("utf-8").replace("\r\n","\n")
+    except UnicodeError:
+        raise HttpDenied("HTTP_SSE_DENIED") from None
+    if "\r" in text or not text.endswith("\n\n"):
+        raise HttpDenied("HTTP_SSE_DENIED")
+    lines=text.split("\n")
+    if len(lines)>256 or any(len(line)>32768 for line in lines):
+        raise HttpDenied("HTTP_SSE_DENIED")
+    result=None
+    data=[]
+    for line in lines:
+        if not line:
+            if data:
+                if result is not None:
+                    raise HttpDenied("HTTP_SSE_MULTIPLE_MESSAGES")
+                result="\n".join(data).encode("utf-8")
+                data=[]
+        elif line.startswith(":"):
+            continue
+        elif line.startswith("data:"):
+            value=line[5:]
+            data.append(value[1:] if value.startswith(" ") else value)
+        else:
+            # No event IDs, retry, unknown events or server-initiated messages.
+            raise HttpDenied("HTTP_SSE_FIELD_DENIED")
+    if result is None:
+        raise HttpDenied("HTTP_SSE_RESULT_REQUIRED")
+    rpc_result(result,request_id)
+    return result
