@@ -1,0 +1,3 @@
+# UTC-source V2 requalification — candidate only
+
+Exact accepted UTC source tree 3f5a1da3d14468172f873bc0a8ee989f487c9995, main 66caf5fee14e6ec94bbb75709592c29739a2b870. Original timing manifest and profile remain immutable. Explicit branch-only candidate permits historical timings as scheduling inputs only after exact source/ancestry/replay/fixture identity and clean checkout checks. Require complete same-run paired rolling/hybrid regression, raw context-aware coverage parity and aggregate verification before any reviewed promotion. Official V2 routing remains unchanged and selects rolling on UTC source evolution. No acceptance authority, no change to product source or official Hosted workflow. No functional credit.

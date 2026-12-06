@@ -16,6 +16,9 @@ HEX40 = re.compile(r"[0-9a-f]{40}")
 WORKFLOW = ".github/workflows/mst-cep002-incremental-candidate.yml"
 BRANCH = "engineering/mst-cep002-incremental-g60"
 WORKFLOW_BLOB = "511ed842e20969885240af6b92552303f6ebe7bf"
+V2_REFRESH_BRANCH = "engineering/mst-cep002-v2-baseline-g60"
+V2_REFRESH_WORKFLOW_BLOB = "5e85191cedc51eaaf10f7ff4c23dfb89413b1bff"
+BASELINE_ROUTES = {BRANCH: WORKFLOW_BLOB, V2_REFRESH_BRANCH: V2_REFRESH_WORKFLOW_BLOB}
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_UNPACKED = 64 * 1024 * 1024
 
@@ -45,13 +48,13 @@ def review_archive(get, archive, artifact_id, run_id, attempt, checkout, tree,
     run = get("/actions/runs/" + str(run_id))
     require(run.get("id") == run_id and type(run.get("run_attempt")) is int
             and run["run_attempt"] == attempt and run.get("head_sha") == checkout
-            and run.get("head_branch") == BRANCH and run.get("path") == WORKFLOW
+            and run.get("head_branch") in BASELINE_ROUTES and run.get("path") == WORKFLOW
             and run.get("event") == "push" and run.get("status") == "completed"
             and run.get("conclusion") == "success", "BASELINE_NATIVE_RUN")
     commit = get("/commits/" + checkout)
     require(commit.get("sha") == checkout and commit["commit"]["tree"]["sha"] == tree,
             "BASELINE_NATIVE_TREE")
-    require(get("/contents/" + WORKFLOW + "?ref=" + checkout).get("sha") == WORKFLOW_BLOB,
+    require(get("/contents/" + WORKFLOW + "?ref=" + checkout).get("sha") == BASELINE_ROUTES[run["head_branch"]],
             "BASELINE_NATIVE_WORKFLOW")
     jobs = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     expected = {"tests (3.11)", "tests (3.12)", "baseline"}
