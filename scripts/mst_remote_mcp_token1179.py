@@ -44,3 +44,19 @@ class TokenPolicy:
         if type(self.max_access_seconds) is not int or not 1 <= self.max_access_seconds <= 86400:
             raise TokenDenied("POLICY_INVALID")
 
+
+from scripts.mst_remote_mcp_oauth1169 import authorization_url, prepare_code_exchange, CodeExchangeIntent
+
+
+def scoped_authorization_url(policy: TokenPolicy, session: AuthorizationSession, now: datetime) -> str:
+    if session.client != policy.client:
+        raise TokenDenied("CLIENT_BINDING_MISMATCH")
+    return authorization_url(session,now)+"&"+urlencode({"scope":policy.requested_scopes})
+
+
+def scoped_code_exchange(policy: TokenPolicy, result: CallbackCode, now: datetime) -> CodeExchangeIntent:
+    if result.session.client != policy.client:
+        raise TokenDenied("CLIENT_BINDING_MISMATCH")
+    # RFC6749 authorization_code exchange has no scope parameter.
+    return prepare_code_exchange(result,now)
+
