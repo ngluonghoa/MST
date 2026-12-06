@@ -1,11 +1,18 @@
 name: Foundation CI constrained CPU proof (NO acceptance)
 on:
   push:
-    branches: [engineering/mst-v2-cpu-constrained-proof-g60]
+    # Official numeric Batch-native branches get full CI via pull_request.
+    # Keep staging (including corrected suffixes), ordinary branches, main and tags.
+    branches-ignore:
+      - 'batch-native/mst-[0-9]+-[0-9]+-[0-9]+-[0-9]+'
+    tags:
+      - '**'
+  pull_request:
 permissions:
   contents: read
 jobs:
   mode-preflight:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/engineering/mst-v2-cpu-constrained-proof-g60' && github.repository == 'ngluonghoa/MST' }}
     name: Exact V2 compatibility preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -351,7 +358,7 @@ jobs:
 
   postmain-status:
     name: Publish independently readable main-push CI status (NO release)
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ngluonghoa/MST' }}
+    if: ${{ false }}
     needs: [unittest, engineering-contracts]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -373,7 +380,7 @@ jobs:
   main-ci-diagnostic:
     name: Read-only diagnosis of exact main-push CI
     needs: [unittest, engineering-contracts]
-    if: ${{ github.event_name == 'pull_request' && github.repository == 'ngluonghoa/MST' }}
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
