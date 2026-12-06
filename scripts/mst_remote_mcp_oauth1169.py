@@ -38,3 +38,29 @@ def callback_uri(uri: str) -> str:
         raise OAuthDenied("CALLBACK_URI_DENIED")
     return uri
 
+
+_CLIENT_ID = re.compile(r"[A-Za-z0-9._~-]{1,256}")
+
+
+@dataclass(frozen=True)
+class PublicClient:
+    provider: str
+    resource: str
+    issuer: str
+    authorization_endpoint: str
+    token_endpoint: str
+    client_id: str = field(repr=False)
+    redirect_uri: str
+
+    def __post_init__(self) -> None:
+        p = remote_provider(self.provider)
+        if self.resource != p.resource:
+            raise OAuthDenied("CLIENT_RESOURCE_MISMATCH")
+        for url in (self.issuer, self.authorization_endpoint, self.token_endpoint):
+            require_provider_url(url, p)
+        if self.authorization_endpoint == self.token_endpoint:
+            raise OAuthDenied("CLIENT_ENDPOINT_COLLISION")
+        if not isinstance(self.client_id, str) or not _CLIENT_ID.fullmatch(self.client_id):
+            raise OAuthDenied("CLIENT_ID_DENIED")
+        callback_uri(self.redirect_uri)
+
