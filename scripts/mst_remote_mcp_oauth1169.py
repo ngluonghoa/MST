@@ -145,3 +145,27 @@ def authorization_url(session: AuthorizationSession, now: datetime) -> str:
     }
     return c.authorization_endpoint+"?"+urlencode(params)
 
+
+def callback_parameters(session: AuthorizationSession, received_uri: str) -> dict[str,str]:
+    if not isinstance(received_uri,str) or not received_uri.isascii() or len(received_uri)>8192:
+        raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
+    if any(ord(c)<=32 or ord(c)==127 for c in received_uri) or "#" in received_uri:
+        raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
+    origin,sep,query=received_uri.partition("?")
+    if origin!=session.client.redirect_uri or not sep or not query:
+        raise OAuthDenied("CALLBACK_IDENTITY_MISMATCH")
+    if re.search(r"%(?![0-9A-Fa-f]{2})",query):
+        raise OAuthDenied("CALLBACK_QUERY_DENIED")
+    try:
+        pairs=parse_qsl(query,keep_blank_values=True,strict_parsing=True,
+                        encoding="utf-8",errors="strict",max_num_fields=8)
+    except (ValueError,UnicodeError):
+        raise OAuthDenied("CALLBACK_QUERY_DENIED") from None
+    result={}
+    for k,v in pairs:
+        if (k in result or k not in {"state","code","iss","error","error_description","error_uri"}
+                or not v or not v.isascii() or any(ord(ch)<32 or ord(ch)==127 for ch in v)):
+            raise OAuthDenied("CALLBACK_QUERY_DENIED")
+        result[k]=v
+    return result
+
