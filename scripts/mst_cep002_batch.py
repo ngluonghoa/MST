@@ -366,10 +366,16 @@ SERIAL_WORKFLOW_BLOBS = frozenset((
     "138950bd3c7c06d60de6709976f9d7a00373e105",
 ))
 SHARDED_WORKFLOW_BLOB = "1470e1fb11ab7bb91cb3f7f3a1726af70e63b870"
+# Exact staged V2 workflow identity; no wildcard or changed historical schema.
+V2_WORKFLOW_BLOB = "de6a1ae4eeeebc36d45aa7ad2c715c0276d08658"
+V2_PREFLIGHT_JOB = "Exact V2 compatibility preflight"
 SHARDED_JOBS = REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB} | {
     f"Regression shard ({version} / {part})"
     for version in ("3.11", "3.12") for part in ("0", "1", "2", "3")
 } | {f"Reproducible wheel ({version})" for version in ("3.11", "3.12")}
+
+
+V2_JOBS = SHARDED_JOBS | {V2_PREFLIGHT_JOB}
 
 
 def workflow_schema(get, commit):
@@ -380,20 +386,23 @@ def workflow_schema(get, commit):
         return "LEGACY"
     if blob in SERIAL_WORKFLOW_BLOBS:
         return "SERIAL"
+    if blob == V2_WORKFLOW_BLOB:
+        return "V2"
     require(blob == SHARDED_WORKFLOW_BLOB, "CEP002_WORKFLOW_IDENTITY")
     return "SHARDED"
 
 
 def native_job_status(get, commit, run_id, schema, event):
     """Verify exact native jobs/checks including new same-attempt evidence."""
-    require(event in ("push", "pull_request") and schema in ("LEGACY", "SERIAL", "SHARDED"),
+    require(event in ("push", "pull_request") and schema in ("LEGACY", "SERIAL", "SHARDED", "V2"),
             "CEP002_NATIVE_SCHEMA_EVENT")
     required = (REQUIRED_JOBS if schema == "LEGACY" else
+                V2_JOBS if schema == "V2" else
                 SHARDED_JOBS if schema == "SHARDED" else
                 REQUIRED_JOBS | {PUBLISH_JOB, DIAGNOSTIC_JOB})
     payload = get(f"/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
     jobs = payload["jobs"]
-    if schema == "SHARDED":
+    if schema in ("SHARDED", "V2"):
         attempt = get(f"/actions/runs/{run_id}")["run_attempt"]
         require(positive(attempt) and all(type(j.get("run_attempt")) is int
                 and j["run_attempt"] == attempt for j in jobs),
@@ -518,9 +527,10 @@ def verify(get, state, records):
             require(comparison.get("status") == "ahead"
                     and comparison["merge_base_commit"]["sha"] == previous,
                     "CEP002_CHAIN_ANCESTRY")
-        if main_status(get, merge, main_run) == "SHARDED":
-            require(workflow_schema(get, head) == "SHARDED", "CEP002_PR_WORKFLOW_IDENTITY")
-            native_job_status(get, head, pr_run, "SHARDED", "pull_request")
+        schema = main_status(get, merge, main_run)
+        if schema in ("SHARDED", "V2"):
+            require(workflow_schema(get, head) == schema, "CEP002_PR_WORKFLOW_IDENTITY")
+            native_job_status(get, head, pr_run, schema, "pull_request")
         previous = merge
         seen_pr.add(pr_id)
         seen_runs.update((pr_run, main_run))

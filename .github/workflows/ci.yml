@@ -11,7 +11,46 @@ on:
 permissions:
   contents: read
 jobs:
+  mode-preflight:
+    name: Exact V2 compatibility preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      utc_base: ${{ steps.select.outputs.utc_base }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Select once before any regression execution
+        id: select
+        run: |
+          python -m scripts.mst_ci_v2_mode > /tmp/mst-v2-mode.log
+          cat /tmp/mst-v2-mode.log
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from scripts.mst_ci_v2_mode import workflow_outputs
+          prefix = "MST_V2_MODE_CANDIDATE "
+          line = Path("/tmp/mst-v2-mode.log").read_text().strip()
+          if not line.startswith(prefix):
+              raise ValueError("V2_MODE_RECEIPT")
+          data = json.loads(line[len(prefix):])
+          outputs = workflow_outputs(data, os.environ["GITHUB_SHA"],
+                                     subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for key, value in outputs.items():
+                  out.write(key + "=" + value + "\n")
+          PY
+
   regression-shard:
+    needs: mode-preflight
+    env:
+      MST_V2_FIXTURE_QUALIFICATION: '134149d93763068cd806da147cce241658cb5c4f'
     name: Regression shard (${{ matrix.python-version }} / ${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -24,6 +63,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: ${{ matrix.python-version }}
@@ -32,6 +72,7 @@ jobs:
           python -m pip install -e ".[custody]"
           python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
       - name: Run exact inventory under branch coverage
+        if: needs.mode-preflight.outputs.mode == 'rolling'
         env:
           COVERAGE_FILE: benchmark-out/.coverage
           COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
@@ -40,6 +81,7 @@ jobs:
           python -m coverage run -m scripts.mst_ci_shard_benchmark run '${{ matrix.part }}'
           python -m scripts.mst_ci_shard_benchmark seal
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.mode-preflight.outputs.mode == 'rolling'
         with:
           name: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-${{ matrix.part }}
           path: benchmark-out/
@@ -47,8 +89,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Require recognized global mode
+        env:
+          MODE: ${{ needs.mode-preflight.outputs.mode }}
+        run: |
+          case "$MODE" in rolling|hybrid) ;; *) exit 1;; esac
+      - name: Execute exact V2 isolated hybrid lanes
+        if: needs.mode-preflight.outputs.mode == 'hybrid'
+        env:
+          UTC_QUALIFIED_BASE: ${{ needs.mode-preflight.outputs.utc_base }}
+        run: |
+          if [ -n "$UTC_QUALIFIED_BASE" ]; then export MST_V2_UTC_CANDIDATE="$UTC_QUALIFIED_BASE"; fi
+          python -m scripts.mst_ci_v2_worker outer "$RUNNER_TEMP/mst-history" hybrid '${{ matrix.part }}' v2-out --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.mode-preflight.outputs.mode == 'hybrid'
+        with:
+          name: mst-v2-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-${{ matrix.part }}
+          path: v2-out/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
   unittest:
-    needs: regression-shard
+    needs: [mode-preflight, regression-shard, wheel-build]
+    env:
+      MST_V2_FIXTURE_QUALIFICATION: '134149d93763068cd806da147cce241658cb5c4f'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -59,6 +124,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python-version }}
@@ -66,21 +132,39 @@ jobs:
         run: |
           python -m pip install -e ".[custody]"
           python -m pip install coverage==7.10.7 hypothesis==6.142.4 setuptools==84.1.0 wheel==0.46.2 build==1.2.2
-      - name: Require pinned Hypothesis and run reproducible synthetic property and fuzz suites
-        run: |
-          python -m scripts.mst_ci_suites
-      - name: Compile Python
-        run: python -m compileall -q src tests
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.mode-preflight.outputs.mode == 'rolling'
         with:
           pattern: mst-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-*
           path: benchmark-input
       - name: Independently verify all regression occurrences and exact same-attempt coverage
+        if: needs.mode-preflight.outputs.mode == 'rolling'
         env:
           COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
         run: |
           python -m scripts.mst_ci_shard_shadow '${{ matrix.python-version }}' benchmark-input
           python -m coverage report --data-file .coverage-shadow
+          python -m scripts.mst_coverage_gate .ci-coverage.json
+      - name: Require recognized global mode
+        env:
+          MODE: ${{ needs.mode-preflight.outputs.mode }}
+        run: |
+          case "$MODE" in rolling|hybrid) ;; *) exit 1;; esac
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.mode-preflight.outputs.mode == 'hybrid'
+        with:
+          pattern: mst-v2-shadow-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.python-version }}-*
+          path: v2-input
+      - name: Independently verify V2 discovery, exact lanes and coverage
+        if: needs.mode-preflight.outputs.mode == 'hybrid'
+        env:
+          COVERAGE_RCFILE: scripts/mst_ci_shard_benchmark.coveragerc
+          UTC_QUALIFIED_BASE: ${{ needs.mode-preflight.outputs.utc_base }}
+        run: |
+          if [ -n "$UTC_QUALIFIED_BASE" ]; then export MST_V2_UTC_CANDIDATE="$UTC_QUALIFIED_BASE"; fi
+          python -m scripts.mst_ci_v2_collect '${{ matrix.python-version }}' v2-input v2-collected
+          python -m scripts.mst_ci_v2_foundation "$RUNNER_TEMP/mst-history" v2-collected hybrid --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de --combined .coverage-v2-verified --report .ci-coverage.json
+          python -m coverage report --data-file .coverage-v2-verified
           python -m scripts.mst_coverage_gate .ci-coverage.json
       - name: Preserve measured line and branch coverage (baseline, no invented threshold)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -124,6 +208,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - name: Require pinned Hypothesis and run reproducible synthetic property and fuzz suites
+        run: |
+          python -m scripts.mst_ci_suites
+      - name: Compile Python
+        run: python -m compileall -q src tests
 
   engineering-contracts:
     name: Contract, source-boundary and wheel checks
