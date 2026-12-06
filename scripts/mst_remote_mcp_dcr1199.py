@@ -98,3 +98,9 @@ def registered_client_id(obj: dict[str, object]) -> str:
     if any(k in obj for k in ("client_secret","client_secret_expires_at","registration_access_token","registration_client_uri")):
         raise RegistrationDenied("REGISTRATION_CREDENTIAL_UNSUPPORTED")
     return value
+
+def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
+    expected=registration_metadata(binding)
+    for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
+        if obj.get(key)!=expected[key]:
+            raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
