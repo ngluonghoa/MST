@@ -91,3 +91,45 @@ def pkce_challenge(verifier: str) -> str:
 def new_pkce_verifier() -> str:
     return secrets.token_urlsafe(32)
 
+
+_STATE = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+def _utc(value: datetime) -> datetime:
+    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+        raise OAuthDenied("UTC_CLOCK_REQUIRED")
+    return value
+
+
+@dataclass(frozen=True)
+class AuthorizationSession:
+    client: PublicClient
+    created_at: datetime
+    expires_at: datetime
+    state: str = field(repr=False)
+    verifier: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.client,PublicClient):
+            raise OAuthDenied("CLIENT_REQUIRED")
+        start,end=_utc(self.created_at),_utc(self.expires_at)
+        if not timedelta(seconds=1) <= end-start <= timedelta(minutes=10):
+            raise OAuthDenied("SESSION_TTL_DENIED")
+        if not isinstance(self.state,str) or not _STATE.fullmatch(self.state):
+            raise OAuthDenied("SESSION_STATE_DENIED")
+        pkce_challenge(self.verifier)
+        if hmac.compare_digest(self.state,self.verifier):
+            raise OAuthDenied("SESSION_SECRET_REUSE")
+
+
+def new_session(client: PublicClient, now: datetime, ttl_seconds: int=300) -> AuthorizationSession:
+    if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 600:
+        raise OAuthDenied("SESSION_TTL_DENIED")
+    return AuthorizationSession(client,_utc(now),now+timedelta(seconds=ttl_seconds),
+                                secrets.token_urlsafe(32),new_pkce_verifier())
+
+
+def require_live_session(session: AuthorizationSession, now: datetime) -> None:
+    if not session.created_at <= _utc(now) < session.expires_at:
+        raise OAuthDenied("SESSION_EXPIRED_OR_FUTURE")
+
