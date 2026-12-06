@@ -29,9 +29,9 @@ jobs:
       - name: Exact checkout and all Controller tests
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git hash-object .github/workflows/ci.yml)" = '1470e1fb11ab7bb91cb3f7f3a1726af70e63b870'
+          test "$(git hash-object .github/workflows/ci.yml)" = 'de6a1ae4eeeebc36d45aa7ad2c715c0276d08658'
           test "$(git hash-object .github/workflows/mst-cep002-hosted.yml)" = '235e477e87b07f7227780550f67c8db3f081adcd'
-          test "$(git hash-object scripts/mst_cep002_batch.py)" = '1d4626479b692c89ccfeacd6ff9bc903c0daeda6'
+          test "$(git hash-object scripts/mst_cep002_batch.py)" = '0ee7c8b2e94965aa4387bd15ef57aaf0b95ee813'
           python -W error::ResourceWarning -m unittest discover -s tests -p 'test_mst_cep002*.py' -v
           git diff --exit-code
   baseline:
