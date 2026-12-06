@@ -1,0 +1,40 @@
+"""Remote MCP OAuth preparation only; no network, credentials or storage."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+import base64
+import hashlib
+import hmac
+import re
+import secrets
+from urllib.parse import parse_qsl, urlencode, urlsplit
+from threading import Lock
+from scripts.mst_remote_mcp_discovery1159 import (
+    AuthorizationMetadata, AdvertisedCapabilities, remote_provider, require_provider_url,
+)
+
+
+class OAuthDenied(ValueError):
+    """Fixed diagnostic without secret content."""
+
+
+def callback_uri(uri: str) -> str:
+    if not isinstance(uri, str) or not uri.isascii() or len(uri) > 2048:
+        raise OAuthDenied("CALLBACK_URI_DENIED")
+    if any(ord(c) <= 32 or ord(c) == 127 for c in uri):
+        raise OAuthDenied("CALLBACK_URI_DENIED")
+    try:
+        parts = urlsplit(uri)
+        host = parts.hostname or ""
+    except ValueError:
+        raise OAuthDenied("CALLBACK_URI_DENIED") from None
+    labels = host.split(".")
+    if (parts.scheme != "https" or parts.netloc != host or len(labels) < 2
+            or not re.fullmatch(r"[a-z][a-z0-9-]*", labels[-1])
+            or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in labels)
+            or "?" in uri or "#" in uri
+            or parts.path == "/" or not re.fullmatch(r"/[A-Za-z0-9_./-]+", parts.path)
+            or "//" in parts.path or any(x in (".", "..") for x in parts.path.split("/"))):
+        raise OAuthDenied("CALLBACK_URI_DENIED")
+    return uri
+
