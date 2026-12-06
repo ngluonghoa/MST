@@ -78,3 +78,16 @@ def bind_public_client(provider: str, endpoints: AuthorizationMetadata,
                         endpoints.authorization_endpoint, endpoints.token_endpoint,
                         client_id, registered_redirect)
 
+
+_VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
+
+
+def pkce_challenge(verifier: str) -> str:
+    if not isinstance(verifier,str) or not _VERIFIER.fullmatch(verifier):
+        raise OAuthDenied("PKCE_VERIFIER_DENIED")
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+
+
+def new_pkce_verifier() -> str:
+    return secrets.token_urlsafe(32)
+
