@@ -165,3 +165,5 @@ class HostedWorkflowRouteTests(unittest.TestCase):
         self.assertNotIn("github.event.comment.body }}", workflow)
         self.assertNotIn("schedule:", workflow)
         self.assertNotIn("write\n", permission_block)
+
+# Isolated native V2 fallback qualification: deliberate comment-only pinned fixture drift; never merge.
