@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 import json
 import http.client
+import re
 from typing import Callable
 
 
@@ -49,6 +50,7 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
     except ValueError:
         raise DiscoveryError("URL_DENIED") from None
     if (parts.scheme != "https" or parts.netloc != provider.host
+            or not re.fullmatch(r"[A-Za-z0-9._~/-]*", parts.path)
             or parts.query or parts.fragment or "?" in value or "#" in value
             or any(ch in parts.path for ch in ("%", "\\", "//"))
             or any(seg in (".", "..") for seg in parts.path.split("/"))):
