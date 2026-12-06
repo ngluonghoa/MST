@@ -177,3 +177,26 @@ def list_request(session: LegacySession, request_id: int, inventory: ToolInvento
         raise RuntimeDenied("INVENTORY_UNAVAILABLE")
     return rpc_request(request_id,"tools/list",{"cursor":inventory.cursors[-1]} if inventory.cursors else {})
 
+
+from scripts.mst_remote_mcp_discovery1159 import remote_provider
+
+@dataclass(frozen=True)
+class ReviewedReadTool:
+    """Caller-reviewed offline contract, not proof of provider authorization."""
+    provider: str
+    name: str
+    schema_sha256: str
+
+    def __post_init__(self):
+        remote_provider(self.provider)
+        if not isinstance(self.name,str) or not _TOOL_NAME.fullmatch(self.name) or not isinstance(self.schema_sha256,str) or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
+            raise RuntimeDenied("REVIEWED_TOOL_INVALID")
+
+
+def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: ToolInventory) -> None:
+    if review.provider!=provider or not inventory.complete:
+        raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
+    matches=[t for t in inventory.tools if t.name==review.name]
+    if len(matches)!=1 or matches[0].schema_sha256!=review.schema_sha256:
+        raise RuntimeDenied("TOOL_SCHEMA_DRIFT")
+
