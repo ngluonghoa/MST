@@ -54,3 +54,32 @@ def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
     prefix = f"https://{provider.host}/.well-known/oauth-protected-resource"
     return (prefix + endpoint.path, prefix)
 
+
+_MAX_METADATA_BYTES = 65536
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise DiscoveryError("METADATA_DUPLICATE_KEY")
+        result[key] = value
+    return result
+
+
+def _invalid_constant(value: str) -> object:
+    raise DiscoveryError("METADATA_INVALID_JSON")
+
+
+def decode_metadata(body: bytes) -> dict[str, object]:
+    if not isinstance(body, bytes) or not 0 < len(body) <= _MAX_METADATA_BYTES:
+        raise DiscoveryError("METADATA_SIZE_DENIED")
+    try:
+        obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
+                         parse_constant=_invalid_constant)
+    except (UnicodeError, json.JSONDecodeError, RecursionError):
+        raise DiscoveryError("METADATA_INVALID_JSON") from None
+    if not isinstance(obj, dict):
+        raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    return obj
+
