@@ -200,3 +200,36 @@ def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: To
     if len(matches)!=1 or matches[0].schema_sha256!=review.schema_sha256:
         raise RuntimeDenied("TOOL_SCHEMA_DRIFT")
 
+
+_ARG=re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+
+@dataclass(frozen=True)
+class ArgumentRule:
+    name: str
+    kind: str
+    allowed: tuple[str|int,...]
+
+    def __post_init__(self):
+        if (not isinstance(self.name,str) or not _ARG.fullmatch(self.name) or self.kind not in ("string","integer")
+                or not isinstance(self.allowed,tuple) or not 1<=len(self.allowed)<=100):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+        typ=str if self.kind=="string" else int
+        if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+
+
+def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
+    if not isinstance(rules,tuple) or len(rules)>16 or any(not isinstance(r,ArgumentRule) for r in rules) or not isinstance(args,dict):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    names={r.name for r in rules}
+    if len(names)!=len(rules) or set(args)!=names:
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    result={}
+    for rule in rules:
+        v=args[rule.name]
+        typ=str if rule.kind=="string" else int
+        if type(v) is not typ or v not in rule.allowed:
+            raise RuntimeDenied("ARGUMENTS_DENIED")
+        result[rule.name]=v
+    return result
+
