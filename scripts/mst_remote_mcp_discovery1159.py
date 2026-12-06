@@ -210,6 +210,10 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             raise MetadataNotFound("METADATA_NOT_FOUND")
         if response.status != 200:
             raise DiscoveryError("METADATA_HTTP_DENIED")
+        headers = response.getheaders()
+        for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
+            if sum(name.lower() == key for name, _ in headers) > 1:
+                raise DiscoveryError("METADATA_CONTENT_DENIED")
         if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
                 != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
