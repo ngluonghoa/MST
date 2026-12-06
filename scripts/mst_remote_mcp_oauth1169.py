@@ -169,3 +169,32 @@ def callback_parameters(session: AuthorizationSession, received_uri: str) -> dic
         result[k]=v
     return result
 
+
+@dataclass(frozen=True)
+class CallbackCode:
+    session: AuthorizationSession
+    code: str = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.code,str) or not re.fullmatch(r"[!-~]{1,2048}",self.code):
+            raise OAuthDenied("CALLBACK_CODE_DENIED")
+
+
+def validate_callback(session: AuthorizationSession, received_uri: str, now: datetime,
+                      *, require_issuer: bool=True) -> CallbackCode:
+    require_live_session(session,now)
+    if type(require_issuer) is not bool:
+        raise OAuthDenied("ISSUER_POLICY_DENIED")
+    p=callback_parameters(session,received_uri)
+    if not hmac.compare_digest(p.get("state",""),session.state):
+        raise OAuthDenied("CALLBACK_STATE_MISMATCH")
+    if ("iss" in p and p["iss"]!=session.client.issuer) or (require_issuer and "iss" not in p):
+        raise OAuthDenied("CALLBACK_ISSUER_MISMATCH")
+    if "error" in p:
+        if "code" in p:
+            raise OAuthDenied("CALLBACK_RESULT_AMBIGUOUS")
+        raise OAuthDenied("AUTHORIZATION_NOT_GRANTED")
+    if "code" not in p or "error_description" in p or "error_uri" in p:
+        raise OAuthDenied("CALLBACK_RESULT_DENIED")
+    return CallbackCode(session,p["code"])
+
