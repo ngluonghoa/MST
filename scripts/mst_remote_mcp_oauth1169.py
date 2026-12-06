@@ -198,3 +198,19 @@ def validate_callback(session: AuthorizationSession, received_uri: str, now: dat
         raise OAuthDenied("CALLBACK_RESULT_DENIED")
     return CallbackCode(session,p["code"])
 
+
+class CallbackConsumer:
+    """Process-local one-shot latch only; not durable distributed replay protection."""
+    def __init__(self, session: AuthorizationSession) -> None:
+        self._session=session
+        self._lock=Lock()
+        self._consumed=False
+
+    def consume(self, received_uri: str, now: datetime, *, require_issuer: bool=True) -> CallbackCode:
+        with self._lock:
+            if self._consumed:
+                raise OAuthDenied("CALLBACK_ALREADY_CONSUMED")
+            result=validate_callback(self._session,received_uri,now,require_issuer=require_issuer)
+            self._consumed=True
+            return result
+
