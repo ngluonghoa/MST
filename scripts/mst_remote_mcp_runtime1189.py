@@ -233,3 +233,29 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
         result[rule.name]=v
     return result
 
+
+from datetime import datetime
+from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value
+
+@dataclass(frozen=True)
+class ReadCallIntent:
+    provider: str
+    resource: str
+    request_id: int
+    body: bytes=field(repr=False)
+    headers: tuple[tuple[str,str],...]=field(repr=False)
+
+
+def prepare_read_call(lease: TokenLease, session: LegacySession, review: ReviewedReadTool,
+                      inventory: ToolInventory, rules: tuple[ArgumentRule,...],
+                      args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
+    c=lease.policy.client
+    if not session.capabilities.tools_supported or session.capabilities.list_changed:
+        # No asynchronous invalidation support in this subset.
+        raise RuntimeDenied("TOOL_INVENTORY_MUTABILITY_UNVERIFIED")
+    require_reviewed_tool(review,c.provider,inventory)
+    body=rpc_request(request_id,"tools/call",{"name":review.name,"arguments":validate_arguments(rules,args)})
+    headers=legacy_headers(session)
+    headers["Authorization"]=bearer_value(lease,c,c.resource,now)
+    return ReadCallIntent(c.provider,c.resource,request_id,body,tuple(sorted(headers.items())))
+
