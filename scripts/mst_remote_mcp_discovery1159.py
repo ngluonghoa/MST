@@ -166,3 +166,34 @@ def advertised_capabilities(metadata: dict[str, object],
         public_client=_advertised(metadata, "token_endpoint_auth_methods_supported", "none"),
     )
 
+
+class MetadataNotFound(DiscoveryError):
+    """Explicit absent metadata, eligible for next discovery URL."""
+
+
+def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
+    """Only unauthenticated HTTPS GET, no credentials, redirects or proxy."""
+    parts = urlsplit(require_provider_url(url, provider))
+    if not parts.path.startswith("/.well-known/") and not parts.path.endswith(
+            "/.well-known/openid-configuration"):
+        raise DiscoveryError("METADATA_PATH_DENIED")
+    connection = http.client.HTTPSConnection(provider.host, timeout=8)
+    try:
+        connection.request("GET", parts.path, headers={
+            "Accept": "application/json", "Accept-Encoding": "identity",
+            "User-Agent": "MST-remote-mcp-discovery/1",
+        })
+        response = connection.getresponse()
+        if response.status in (404, 410):
+            raise MetadataNotFound("METADATA_NOT_FOUND")
+        if response.status != 200:
+            raise DiscoveryError("METADATA_HTTP_DENIED")
+        if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
+                != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        return decode_metadata(response.read(_MAX_METADATA_BYTES + 1))
+    except (OSError, http.client.HTTPException):
+        raise DiscoveryError("METADATA_TRANSPORT_UNAVAILABLE") from None
+    finally:
+        connection.close()
+
