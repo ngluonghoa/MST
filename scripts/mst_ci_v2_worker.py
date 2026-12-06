@@ -16,6 +16,7 @@ from scripts.mst_ci_v2_replay import replay, fresh_plan, load_json, hash_bytes, 
 from scripts.mst_ci_v2_runtime_input import runtime_history
 from scripts.mst_ci_v2_requalification import qualification_pins
 from scripts.mst_ci_v2_utc_candidate import timing_source
+from scripts.mst_ci_v2_dispatch import execution_width, execute_lanes, verify_execution
 
 MANIFEST = Path('docs/MST_CI_V2_EVIDENCE_PIN.json')
 MANIFEST_BLOB = '9b85ed077b679188e516a549d9ac82f27da7d614'
@@ -117,13 +118,12 @@ def run_outer(artifacts, mode, part, out, *, profile=None, profile_pin=None):
     expected,_ = layout(artifacts,mode,profile=profile,profile_pin=profile_pin)
     require(type(part) is int and 0 <= part < expected['shards'], 'OUTER_PART')
     workers = expected['workers']; cpu = evidence(); capacity = cpu['capacity']
-    if workers > 1:
-        require(capacity is not None and capacity >= workers,'WORKER_CPU_CAPACITY')
+    width = execution_width(workers, cpu)
     out.mkdir(parents=True,exist_ok=False)
     root = Path.cwd().resolve(); procs=[]; worktrees=[]
     with tempfile.TemporaryDirectory(prefix='mst-v2-worker-') as tmp:
         try:
-            for lane in range(part*workers,(part+1)*workers):
+            def spawn(lane):
                 checkout = Path(tmp)/str(lane)
                 subprocess.run(['git','worktree','add','--detach',str(checkout),expected['identity']['sha']],check=True,stdout=subprocess.DEVNULL)
                 worktrees.append(checkout)
@@ -132,9 +132,10 @@ def run_outer(artifacts, mode, part, out, *, profile=None, profile_pin=None):
                 args = [sys.executable,'-m','scripts.mst_ci_v2_worker','child',str(artifacts),mode,str(lane),str(out/str(lane))]
                 if profile is not None:
                     args.extend(['--profile',str(Path(profile).absolute()),'--profile-pin',profile_pin])
-                procs.append(subprocess.Popen(args,cwd=checkout,env=env))
-            failures = [p.wait() for p in procs]
-            require(not any(failures),'WORKER_EXIT')
+                proc = subprocess.Popen(args,cwd=checkout,env=env)
+                procs.append(proc)
+                return proc
+            execute_lanes(range(part*workers,(part+1)*workers), width, spawn)
         finally:
             for p in procs:
                 if p.poll() is None:
@@ -142,7 +143,7 @@ def run_outer(artifacts, mode, part, out, *, profile=None, profile_pin=None):
             for checkout in reversed(worktrees):
                 subprocess.run(['git','worktree','remove','--force',str(checkout)],check=True,stdout=subprocess.DEVNULL)
     require(Path.cwd().resolve()==root and not git('status','--porcelain','--untracked-files=no'),'PARENT_SOURCE_DRIFT')
-    (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'cpu_capacity':capacity,'cpu_evidence':cpu,'wall_seconds':time.perf_counter()-start},sort_keys=True))
+    (out/'outer.json').write_text(json.dumps({'identity':expected['identity'],'layout_sha256':digest(expected),'part':part,'workers':workers,'execution_workers':width,'cpu_capacity':capacity,'cpu_evidence':cpu,'wall_seconds':time.perf_counter()-start},sort_keys=True))
 
 
 def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None,verified_coverage=None):
@@ -155,7 +156,7 @@ def read_mode(artifacts,mode,root,*,profile=None,profile_pin=None,verified_cover
         require((folder/'outer.json').is_file() and not (folder/'outer.json').is_symlink(),'OUTER_RECEIPT_TYPE')
         p=load_json((folder/'outer.json').read_bytes())
         require(p['identity']==expected['identity'] and p['layout_sha256']==digest(expected) and p['part']==part and p['workers']==expected['workers'] and type(p['wall_seconds']) in (int,float) and math.isfinite(p['wall_seconds']) and p['wall_seconds']>0,'OUTER_IDENTITY')
-        require(p['cpu_capacity']==p['cpu_evidence']['capacity'] and (expected['workers']==1 or (type(p['cpu_capacity']) is int and p['cpu_capacity']>=expected['workers'])),'OUTER_CPU_EVIDENCE')
+        verify_execution(expected['workers'], p)
         outer.append(p['wall_seconds'])
         for lane in lanes:
             d=folder/str(lane)
