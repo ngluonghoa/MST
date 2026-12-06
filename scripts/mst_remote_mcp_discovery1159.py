@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 import json
+import http.client
+from typing import Callable
 
 
 class DiscoveryError(ValueError):
@@ -92,4 +94,14 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
             or not isinstance(servers[0], str)):
         raise DiscoveryError("ISSUER_SELECTION_UNVERIFIED")
     return require_provider_url(servers[0], provider)
+
+
+def issuer_metadata_urls(issuer: str, provider: RemoteProvider) -> tuple[str, ...]:
+    parts = urlsplit(require_provider_url(issuer, provider))
+    origin = f"https://{provider.host}"
+    path = parts.path.rstrip("/")
+    candidates = (origin + "/.well-known/oauth-authorization-server" + path,
+                  origin + "/.well-known/openid-configuration" + path,
+                  origin + path + "/.well-known/openid-configuration")
+    return tuple(dict.fromkeys(candidates))
 
