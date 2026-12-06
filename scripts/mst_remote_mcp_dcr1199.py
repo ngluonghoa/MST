@@ -52,3 +52,14 @@ class RedirectBinding:
         if not isinstance(self.policy, RegistrationPolicy):
             raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
         callback_uri(self.redirect_uri)
+
+def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
+    if not isinstance(binding, RedirectBinding):
+        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+    return {
+        "client_name": "MST",
+        "redirect_uris": [binding.redirect_uri],
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    }
