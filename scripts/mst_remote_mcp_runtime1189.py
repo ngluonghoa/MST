@@ -259,3 +259,20 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
     headers["Authorization"]=bearer_value(lease,c,c.resource,now)
     return ReadCallIntent(c.provider,c.resource,request_id,body,tuple(sorted(headers.items())))
 
+
+def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],dict[str,object]]:
+    """Caller-supplied response; no source semantics or transport authenticity proof."""
+    if not isinstance(intent,ReadCallIntent):
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
+    obj=rpc_result(body,intent.request_id)
+    error=obj.get("isError",False)
+    if type(error) is not bool or error:
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
+    data=obj.get("structuredContent")
+    if not isinstance(data,dict):
+        raise RuntimeDenied("STRUCTURED_RESULT_REQUIRED")
+    digest=hashlib.sha256(encode_message(data)).hexdigest()
+    return data,{"provider":intent.provider,"status":"CALLER_RESPONSE_UNVERIFIED",
+        "structured_sha256":digest,"transport_verified":False,"source_qualified":False,
+        "retention_authorized":False,"cache_publication_authorized":False,"trading_authorized":False}
+
