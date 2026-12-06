@@ -111,3 +111,27 @@ def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
         refresh=_token_string(obj["refresh_token"],bearer=False)
     return SecretTokens(access,refresh)
 
+
+def _utc(value: datetime) -> datetime:
+    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+        raise TokenDenied("TOKEN_CLOCK_DENIED")
+    return value
+
+
+def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datetime) -> datetime:
+    seconds=obj.get("expires_in")
+    if type(seconds) is not int or not 1 <= seconds <= policy.max_access_seconds:
+        raise TokenDenied("TOKEN_EXPIRY_DENIED")
+    try:
+        return _utc(received)+timedelta(seconds=seconds)
+    except OverflowError:
+        raise TokenDenied("TOKEN_EXPIRY_DENIED") from None
+
+
+def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[str]:
+    # Conservative first qualification requires explicit echo, not inferred scope.
+    granted=_scope_set(obj.get("scope"))
+    if granted != _scope_set(policy.requested_scopes):
+        raise TokenDenied("TOKEN_SCOPE_MISMATCH")
+    return granted
+
