@@ -181,3 +181,25 @@ def bearer_value(lease: TokenLease, client: PublicClient, target: str,
         raise TokenDenied("LEASE_UNUSABLE")
     return "Bearer "+lease.secrets.access_token
 
+
+@dataclass(frozen=True)
+class RefreshIntent:
+    endpoint: str
+    generation: int
+    body: bytes = field(repr=False)
+
+
+def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
+    """No transport; does not assert the server supports refresh or consent."""
+    if _utc(now) < lease.received_at:
+        raise TokenDenied("TOKEN_CLOCK_DENIED")
+    if not lease.policy.allow_refresh or lease.secrets.refresh_token is None:
+        raise TokenDenied("REFRESH_UNAVAILABLE")
+    c=lease.policy.client
+    body=urlencode({"grant_type":"refresh_token","refresh_token":lease.secrets.refresh_token,
+                    "client_id":c.client_id,"resource":c.resource,
+                    "scope":lease.policy.requested_scopes}).encode("ascii")
+    if len(body)>32768:
+        raise TokenDenied("REFRESH_FORM_TOO_LARGE")
+    return RefreshIntent(c.token_endpoint,lease.generation,body)
+
