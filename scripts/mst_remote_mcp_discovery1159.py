@@ -105,3 +105,33 @@ def issuer_metadata_urls(issuer: str, provider: RemoteProvider) -> tuple[str, ..
                   origin + path + "/.well-known/openid-configuration")
     return tuple(dict.fromkeys(candidates))
 
+
+@dataclass(frozen=True)
+class AuthorizationMetadata:
+    issuer: str
+    authorization_endpoint: str
+    token_endpoint: str
+    registration_endpoint: str | None
+
+
+def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvider) -> str:
+    value = metadata.get(key)
+    if not isinstance(value, str):
+        raise DiscoveryError("AUTHORIZATION_METADATA_INCOMPLETE")
+    return require_provider_url(value, provider)
+
+
+def authorization_metadata(metadata: dict[str, object], issuer: str,
+                           provider: RemoteProvider) -> AuthorizationMetadata:
+    require_provider_url(issuer, provider)
+    if metadata.get("issuer") != issuer:
+        raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
+    registration = None
+    if "registration_endpoint" in metadata:
+        registration = _required_url(metadata, "registration_endpoint", provider)
+    authorization = _required_url(metadata, "authorization_endpoint", provider)
+    token = _required_url(metadata, "token_endpoint", provider)
+    if len({authorization, token} | ({registration} if registration else set())) != (3 if registration else 2):
+        raise DiscoveryError("AUTHORIZATION_ENDPOINT_COLLISION")
+    return AuthorizationMetadata(issuer, authorization, token, registration)
+
