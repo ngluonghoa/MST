@@ -7,6 +7,7 @@ from scripts.mst_ci_v2_plan import require, fixture_guard
 from scripts.mst_ci_v2_replay import load_json, hash_bytes
 from scripts.mst_ci_v2_requalification import BASE, PATH, OLD, NEW, SOURCE, qualification_pins
 from scripts.mst_ci_v2_worker import MANIFEST, MANIFEST_BLOB, git
+from scripts.mst_ci_v2_utc_candidate import UTC_BASE, UTC_SOURCE, timing_source
 
 PROFILE = Path("docs/MST_CI_V2_TIMING_PROFILE.json")
 PROFILE_PIN = "25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de"
@@ -32,11 +33,11 @@ def choose(source, pins, committed):
                     re.fullmatch(r"[0-9a-f]{40}", entry[2]), "MODE_TREE_ENTRY")
         if entry is None or entry[2] != sha:
             drift.append(path)
-    if source != SOURCE:
+    if source not in (SOURCE, UTC_SOURCE):
         return {"mode": "rolling", "reason": "COMMITTED_SOURCE_EVOLUTION", "fixture_drift": drift}
     if drift:
         return {"mode": "rolling", "reason": "COMMITTED_FIXTURE_EVOLUTION", "fixture_drift": drift}
-    return {"mode": "hybrid", "reason": "EXACT_QUALIFIED_INPUT", "fixture_drift": []}
+    return {"mode": "hybrid", "reason": ("EXACT_UTC_QUALIFIED_CANDIDATE" if source == UTC_SOURCE else "EXACT_QUALIFIED_INPUT"), "fixture_drift": []}
 
 
 def committed_tests():
@@ -65,8 +66,11 @@ def preflight():
     source = git("rev-parse", "HEAD:src")
     decision = choose(source, manifest["test_blob_pins"], committed_tests())
     if decision["mode"] == "hybrid":
+        timing_tree = timing_source(source, manifest["source_tree"],
+                                    requested=UTC_BASE if source == UTC_SOURCE else None,
+                                    fixture_request=BASE, profile=PROFILE, git=git)
         pins = qualification_pins(manifest["test_blob_pins"], requested=BASE,
-                                 source_tree=source, git=git)
+                                 source_tree=timing_tree, git=git)
         fixture_guard(Path.cwd(), pins)
     return {**decision, "sha": git("rev-parse", "HEAD"), "tree": git("rev-parse", "HEAD^{tree}"),
             "acceptance_authority": False}
