@@ -214,3 +214,25 @@ class CallbackConsumer:
             self._consumed=True
             return result
 
+
+@dataclass(frozen=True)
+class CodeExchangeIntent:
+    endpoint: str
+    body: bytes = field(repr=False)
+    content_type: str = "application/x-www-form-urlencoded"
+
+
+def prepare_code_exchange(result: CallbackCode, now: datetime) -> CodeExchangeIntent:
+    """In-memory intent, not a POST or durable single-use exchange."""
+    if not isinstance(result,CallbackCode):
+        raise OAuthDenied("CALLBACK_CODE_REQUIRED")
+    s=result.session
+    require_live_session(s,now)
+    c=s.client
+    data=urlencode({"grant_type":"authorization_code","code":result.code,
+                    "redirect_uri":c.redirect_uri,"client_id":c.client_id,
+                    "code_verifier":s.verifier,"resource":c.resource}).encode("ascii")
+    if len(data)>8192:
+        raise OAuthDenied("EXCHANGE_FORM_TOO_LARGE")
+    return CodeExchangeIntent(c.token_endpoint,data)
+
