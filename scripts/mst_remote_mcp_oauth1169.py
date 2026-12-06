@@ -64,3 +64,17 @@ class PublicClient:
             raise OAuthDenied("CLIENT_ID_DENIED")
         callback_uri(self.redirect_uri)
 
+
+def bind_public_client(provider: str, endpoints: AuthorizationMetadata,
+                       capabilities: AdvertisedCapabilities, client_id: str,
+                       registered_redirect: str) -> PublicClient:
+    """Caller supplies independently verified registration; never registers."""
+    if not isinstance(capabilities, AdvertisedCapabilities) or not all(
+            getattr(capabilities, k) is True for k in (
+                "authorization_code", "pkce_s256", "public_client")):
+        raise OAuthDenied("PUBLIC_PKCE_CAPABILITY_UNVERIFIED")
+    p = remote_provider(provider)
+    return PublicClient(provider, p.resource, endpoints.issuer,
+                        endpoints.authorization_endpoint, endpoints.token_endpoint,
+                        client_id, registered_redirect)
+
