@@ -29,3 +29,21 @@ def remote_provider(name: str) -> RemoteProvider:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     return _PROVIDERS[name]
 
+
+def require_provider_url(value: str, provider: RemoteProvider) -> str:
+    """Conservative same-host policy; cross-host issuers require a reviewed pin."""
+    if not isinstance(value, str) or not value.isascii() or len(value) > 2048:
+        raise DiscoveryError("URL_DENIED")
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in value):
+        raise DiscoveryError("URL_DENIED")
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        raise DiscoveryError("URL_DENIED") from None
+    if (parts.scheme != "https" or parts.netloc != provider.host
+            or parts.query or parts.fragment or "?" in value or "#" in value
+            or any(ch in parts.path for ch in ("%", "\\", "//"))
+            or any(seg in (".", "..") for seg in parts.path.split("/"))):
+        raise DiscoveryError("URL_DENIED")
+    return value
+
