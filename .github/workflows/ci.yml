@@ -1,13 +1,7 @@
-name: Foundation CI
+name: Foundation CI constrained CPU proof (NO acceptance)
 on:
   push:
-    # Official numeric Batch-native branches get full CI via pull_request.
-    # Keep staging (including corrected suffixes), ordinary branches, main and tags.
-    branches-ignore:
-      - 'batch-native/mst-[0-9]+-[0-9]+-[0-9]+-[0-9]+'
-    tags:
-      - '**'
-  pull_request:
+    branches: [engineering/mst-v2-cpu-constrained-proof-g60]
 permissions:
   contents: read
 jobs:
@@ -40,6 +34,8 @@ jobs:
           if not line.startswith(prefix):
               raise ValueError("V2_MODE_RECEIPT")
           data = json.loads(line[len(prefix):])
+          if data.get("mode") != "hybrid":
+              raise ValueError("CONSTRAINED_PROOF_REQUIRES_HYBRID")
           outputs = workflow_outputs(data, os.environ["GITHUB_SHA"],
                                      subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip())
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
@@ -100,7 +96,16 @@ jobs:
           UTC_QUALIFIED_BASE: ${{ needs.mode-preflight.outputs.utc_base }}
         run: |
           if [ -n "$UTC_QUALIFIED_BASE" ]; then export MST_V2_UTC_CANDIDATE="$UTC_QUALIFIED_BASE"; fi
-          python -m scripts.mst_ci_v2_worker outer "$RUNNER_TEMP/mst-history" hybrid '${{ matrix.part }}' v2-out --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de
+          cpu="$(python -c 'import os; print(min(os.sched_getaffinity(0)))')"
+          taskset -c "$cpu" python -m scripts.mst_ci_v2_worker outer "$RUNNER_TEMP/mst-history" hybrid '${{ matrix.part }}' v2-out --profile docs/MST_CI_V2_TIMING_PROFILE.json --profile-pin 25cf6210e80851f655319d6755b380291edcbea063dc22cf73ba1d3b39f954de
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r = json.loads(Path("v2-out/outer.json").read_text())
+          if r["workers"] != 2 or r["execution_workers"] != 1 or r["cpu_evidence"]["affinity"] != 1 or r["cpu_capacity"] not in (0, 1):
+              raise ValueError("CONSTRAINED_CPU_PROOF")
+          print("MST_CONSTRAINED_CPU_PROOF", json.dumps(r, sort_keys=True))
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: needs.mode-preflight.outputs.mode == 'hybrid'
         with:
