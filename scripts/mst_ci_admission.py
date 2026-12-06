@@ -101,3 +101,122 @@ def cancellation_candidate(run: Run, *, current_branch_head: str | None,
             and exact_pr.status in _ACTIVE):
         return "REVIEW_DUPLICATE_PUSH"
     return "KEEP"
+
+
+@dataclass(frozen=True)
+class PRIdentity:
+    repo: str
+    number: int
+    workflow_id: int
+    workflow_blob: str
+    head: str
+    base: str
+    tested_sha: str
+
+    def valid(self) -> bool:
+        return (self.repo == REPO and _positive(self.number)
+                and _positive(self.workflow_id) and self.workflow_blob == WORKFLOW_BLOB
+                and all(_valid_sha(v) for v in (self.head, self.base, self.tested_sha)))
+
+
+def _positive(value: object) -> bool:
+    return type(value) is int and value > 0
+
+
+def _valid_sha(value: object) -> bool:
+    return isinstance(value,str) and _SHA.fullmatch(value) is not None
+
+
+@dataclass(frozen=True)
+class PRRun:
+    repo: str
+    number: int
+    workflow_id: int
+    workflow_blob: str
+    run_id: int
+    attempt: int
+    event: str
+    head: str
+    base: str
+    tested_sha: str
+    status: str
+
+    def valid(self) -> bool:
+        return (self.repo == REPO and self.workflow_blob == WORKFLOW_BLOB
+                and all(_positive(v) for v in (self.number,self.workflow_id,self.run_id,self.attempt))
+                and all(_valid_sha(v) for v in (self.head,self.base,self.tested_sha)))
+
+
+def staging_advice(checkpoints: int, *, eligible_scope_complete: bool,
+                   short_scope_reason: str | None = None) -> str:
+    """Publication advice only; exact chain validation remains separate."""
+    if type(checkpoints) is not int or checkpoints < 0 or type(eligible_scope_complete) is not bool:
+        raise ValueError("CI_ADMISSION_SCOPE")
+    if short_scope_reason is not None and (not isinstance(short_scope_reason,str)
+                                           or not short_scope_reason.strip()):
+        raise ValueError("CI_ADMISSION_SHORT_SCOPE")
+    if not eligible_scope_complete or checkpoints == 0:
+        return "STAGE_WITHOUT_PR"
+    return "PUBLISH_GROUP_ONCE" if checkpoints >= 10 or short_scope_reason else "STAGE_WITHOUT_PR"
+
+
+def queue_advice(current: PRIdentity, runs: tuple[PRRun,...], *,
+                 inventory_complete: bool = False,
+                 protected_ids: frozenset[int] = frozenset()) -> tuple[dict[str,object],...]:
+    """Classify same-PR CI only. No cancellation or acceptance authority.
+
+    Caller attests exact native inventory, tested synthetic merge identity,
+    required checks, receipt/proof dependencies and current PR state.
+    Unknown and inconsistent identity fails closed. A replacement is not
+    evidence of success, and a changed base is not a redundant run.
+    """
+    if not isinstance(current,PRIdentity) or not current.valid():
+        raise ValueError("CI_ADMISSION_PR_IDENTITY")
+    if type(inventory_complete) is not bool or not isinstance(protected_ids,frozenset) or any(
+            not _positive(i) for i in protected_ids):
+        raise ValueError("CI_ADMISSION_INVENTORY")
+    if not isinstance(runs,tuple) or any(not isinstance(r,PRRun) for r in runs):
+        raise ValueError("CI_ADMISSION_RUNS")
+    identities = [(r.repo,r.run_id,r.attempt) for r in runs
+                  if isinstance(r.repo,str) and _positive(r.run_id) and _positive(r.attempt)]
+    if len(identities) != len(set(identities)):
+        raise ValueError("CI_ADMISSION_DUPLICATE_RUN")
+    # Different attempts may coexist in evidence, but must agree on immutable
+    # identity. Do not infer the currently required attempt by ordering.
+    by_id = {}
+    for r in runs:
+        if r.valid():
+            key = (r.repo,r.run_id)
+            identity = (r.number,r.workflow_id,r.workflow_blob,r.event,r.head,r.base,r.tested_sha)
+            if key in by_id and by_id[key] != identity:
+                raise ValueError("CI_ADMISSION_CONFLICTING_RUN")
+            by_id[key] = identity
+
+    def same_pr(r):
+        return (r.valid() and r.event == "pull_request" and r.number == current.number
+                and r.workflow_id == current.workflow_id and r.workflow_blob == current.workflow_blob)
+
+    def exact(r):
+        return same_pr(r) and (r.head,r.base,r.tested_sha) == (current.head,current.base,current.tested_sha)
+
+    active = [r for r in runs if exact(r) and isinstance(r.status,str) and r.status in _ACTIVE]
+    rows = []
+    for r in runs:
+        if not same_pr(r) or not isinstance(r.status,str):
+            reason = "PROTECT_OTHER_OR_UNVERIFIED"
+        elif r.status == "completed":
+            reason = "PRESERVE_HISTORICAL_EVIDENCE"
+        elif r.run_id in protected_ids:
+            reason = "PROTECT_REQUIRED_OR_PINNED"
+        elif not inventory_complete or r.status not in _ACTIVE:
+            reason = "PROTECT_UNVERIFIED_INVENTORY"
+        elif exact(r):
+            reason = ("REVIEW_EXACT_DUPLICATES_KEEP_REQUIRED_CHECKS"
+                      if len({a.run_id for a in active}) > 1 else "PROTECT_CURRENT_EXACT")
+        elif r.base == current.base and r.head != current.head and active:
+            reason = "REVIEW_SUPERSEDED_HEAD"
+        else:
+            reason = "PROTECT_UNVERIFIED_OR_BASE_CHANGED"
+        rows.append({"run_id":r.run_id,"attempt":r.attempt,"advice":reason,
+                     "cancel_authorized":False})
+    return tuple(rows)
