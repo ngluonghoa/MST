@@ -60,3 +60,17 @@ def scoped_code_exchange(policy: TokenPolicy, result: CallbackCode, now: datetim
     # RFC6749 authorization_code exchange has no scope parameter.
     return prepare_code_exchange(result,now)
 
+
+def token_response(body: bytes) -> dict[str, object]:
+    try:
+        obj=decode_metadata(body)
+    except DiscoveryError:
+        raise TokenDenied("TOKEN_RESPONSE_INVALID") from None
+    if "error" in obj:
+        if any(k in obj for k in ("access_token","refresh_token","token_type")):
+            raise TokenDenied("TOKEN_RESPONSE_AMBIGUOUS")
+        raise TokenDenied("TOKEN_GRANT_DENIED")
+    if "access_token" not in obj or "token_type" not in obj:
+        raise TokenDenied("TOKEN_RESPONSE_INCOMPLETE")
+    return obj
+
