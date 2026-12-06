@@ -31,3 +31,23 @@ Review artifact metadata and original bytes verified separately. Measured
 request-count savings are not a wall-clock SLA. Foundation workflow and
 product source remain unchanged. Rollback is a protected revert PR with
 normal CI; explicit full audit remains available throughout.
+
+## Hosted-first operational policy — owner approved 2026-12-06 ICT
+
+DEC-MST-HOSTED-FIRST-002 is active in the canonical MST Master Handoff and
+supersedes all earlier mandatory or conditional local Controller invocation.
+Use the existing exact owner-only Ledger #214 comment
+`MST-CEP-002 AUDIT REQUEST` for a fresh current-snapshot native audit when
+no verified matching audit or eligible in-flight request exists. Approved
+incremental runtime is the default; explicit full and automatic full fallback
+remain intact. If the owner comment route is unavailable, use authorized native
+manual dispatch where possible, otherwise equivalent live Connector Audit.
+Do not attempt, install or troubleshoot a local CLI as an operational
+prerequisite, fallback or gate. Missing local tooling is not a blocker.
+The Controller module, CLI entrypoint, hosted workflow and tests remain intact;
+optional developer-local tests are not operational audit evidence. Verify exact
+native event, SHA/tree, run/attempt/jobs/logs/artifacts and current mutable
+receipt/PR/CI evidence; independently verify revision-guarded canonical Docs.
+Preserve Batch-native receipts, QA, protected main, BCG, consistency-only PRE-END
+and measurement-only per-turn gate. No audit or gate is permission to stop.
+No new governance gate, background task, functional credit or MFX change.
