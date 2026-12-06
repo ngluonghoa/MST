@@ -183,3 +183,29 @@ def accept_initialized(bound: BoundSession, request: WireRequest, reply: Respons
     _check_session_reply(bound,reply)
     notification_response(reply)
     return BoundSession(bound.lease,bound.session,bound.last_id,True)
+
+@dataclass(frozen=True)
+class PendingList:
+    bound: BoundSession = field(repr=False)
+    inventory: ToolInventory = field(repr=False)
+    request_id: int
+    request: WireRequest = field(repr=False)
+
+
+def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int, now: datetime) -> PendingList:
+    if (not isinstance(bound,BoundSession) or not bound.ready
+            or type(request_id) is not int or request_id!=bound.last_id+1
+            or not isinstance(inventory,ToolInventory) or bound.session.capabilities.list_changed):
+        raise HttpDenied("HTTP_LIST_STATE_DENIED")
+    return PendingList(bound,inventory,request_id,_wire(bound.lease,list_request(bound.session,request_id,inventory),now,bound.session))
+
+
+def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) -> tuple[BoundSession,ToolInventory]:
+    if not isinstance(pending,PendingList) or pending!=prepare_list(pending.bound,pending.inventory,pending.request_id,now):
+        raise HttpDenied("HTTP_LIST_BINDING_DENIED")
+    bound=pending.bound
+    _check_session_reply(bound,reply)
+    body=rpc_response(reply,pending.request_id)
+    cursor=pending.inventory.cursors[-1] if pending.inventory.cursors else None
+    inventory=append_page(pending.inventory,body,pending.request_id,cursor)
+    return BoundSession(bound.lease,bound.session,pending.request_id,True),inventory
