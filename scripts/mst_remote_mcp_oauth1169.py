@@ -133,3 +133,15 @@ def require_live_session(session: AuthorizationSession, now: datetime) -> None:
     if not session.created_at <= _utc(now) < session.expires_at:
         raise OAuthDenied("SESSION_EXPIRED_OR_FUTURE")
 
+
+def authorization_url(session: AuthorizationSession, now: datetime) -> str:
+    """Explicit caller invocation; never opens or logs a URL."""
+    require_live_session(session,now)
+    c=session.client
+    params={
+        "response_type":"code", "client_id":c.client_id, "redirect_uri":c.redirect_uri,
+        "state":session.state, "code_challenge":pkce_challenge(session.verifier),
+        "code_challenge_method":"S256", "resource":c.resource,
+    }
+    return c.authorization_endpoint+"?"+urlencode(params)
+
