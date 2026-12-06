@@ -181,6 +181,8 @@ class MetadataNotFound(DiscoveryError):
 
 def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
     """Only unauthenticated HTTPS GET, no credentials, redirects or proxy."""
+    if not isinstance(provider, RemoteProvider) or provider != discovery_provider(provider.name):
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     parts = urlsplit(require_provider_url(url, provider))
     if not parts.path.startswith("/.well-known/") and not parts.path.endswith(
             "/.well-known/openid-configuration"):
