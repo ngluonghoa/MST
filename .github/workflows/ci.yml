@@ -358,7 +358,7 @@ jobs:
 
   postmain-status:
     name: Publish independently readable main-push CI status (NO release)
-    if: ${{ false }}
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ngluonghoa/MST' }}
     needs: [unittest, engineering-contracts]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -380,7 +380,7 @@ jobs:
   main-ci-diagnostic:
     name: Read-only diagnosis of exact main-push CI
     needs: [unittest, engineering-contracts]
-    if: ${{ false }}
+    if: ${{ github.event_name == 'pull_request' && github.repository == 'ngluonghoa/MST' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
