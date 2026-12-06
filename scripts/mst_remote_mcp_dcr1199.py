@@ -63,3 +63,16 @@ def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
     }
+
+@dataclass(frozen=True)
+class RegistrationIntent:
+    binding: RedirectBinding
+    endpoint: str
+    body: bytes = field(repr=False)
+    content_type: str = "application/json"
+
+def prepare_registration(binding: RedirectBinding) -> RegistrationIntent:
+    body = json.dumps(registration_metadata(binding), sort_keys=True, separators=(",", ":")).encode("ascii")
+    if len(body)>8192:
+        raise RegistrationDenied("REGISTRATION_BODY_DENIED")
+    return RegistrationIntent(binding, binding.policy.endpoints.registration_endpoint, body)
