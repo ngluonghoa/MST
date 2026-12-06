@@ -104,3 +104,13 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         if obj.get(key)!=expected[key]:
             raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+
+def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
+    """Offline parser: caller bytes do not attest transport provenance."""
+    if not isinstance(intent,RegistrationIntent) or intent!=prepare_registration(intent.binding):
+        raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
+    obj=registration_response(status,content_type,body)
+    client_id=registered_client_id(obj)
+    validate_registration_echo(intent.binding,obj)
+    policy=intent.binding.policy
+    return bind_public_client(policy.provider,policy.endpoints,policy.capabilities,client_id,intent.binding.redirect_uri)
