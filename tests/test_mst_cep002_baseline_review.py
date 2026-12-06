@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from scripts.mst_cep002_baseline_review import (review_archive, verify_docs, DOCS,
                                                WORKFLOW, BRANCH, WORKFLOW_BLOB,
+                                               V2_REFRESH_BRANCH, V2_REFRESH_WORKFLOW_BLOB,
                                                reviewed_incremental_candidate)
 from scripts.mst_cep002_incremental import canonical
 import test_mst_cep002_incremental as fixture
@@ -70,6 +71,24 @@ class BaselineReviewTests(unittest.TestCase):
         self.assertEqual(r["baseline_sha256"], self.pin)
         self.assertFalse(r["incremental_baseline_authorized"])
         self.assertFalse(r["acceptance_authority"])
+
+    def test_exact_v2_refresh_route_accepts_only_corrected_blob(self):
+        self.run["head_branch"] = V2_REFRESH_BRANCH
+        original = self.get
+        def route(path):
+            if path.startswith("/contents/"):
+                return {"sha": V2_REFRESH_WORKFLOW_BLOB}
+            return original(path)
+        self.assertEqual(V2_REFRESH_WORKFLOW_BLOB, "fc6d1fb9af1d801021b32b6f9aec63aceddc6857")
+        self.get = route
+        self.review()
+        def stale_route(path):
+            if path.startswith("/contents/"):
+                return {"sha": "5e85191cedc51eaaf10f7ff4c23dfb89413b1bff"}
+            return original(path)
+        self.get = stale_route
+        with self.assertRaisesRegex(ValueError, "BASELINE_NATIVE_WORKFLOW"):
+            self.review()
 
     def test_failed_run_wrong_attempt_and_job_rejected(self):
         self.run["conclusion"] = "failure"

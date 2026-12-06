@@ -9,9 +9,9 @@ import subprocess
 import zipfile
 
 REVIEW_FILE = Path('docs/MST_CEP002_BASELINE_REVIEW_CANDIDATE.json')
-# Independently verified original comparison artifact 15933369853. A protected
-# integration PR and independent Main QA are required before official activation.
-REVIEW_PIN = '35d8ce39297dfdd84cb02279a7ce7a7a564c1a1314caf5d106107b8e3be8616c'
+# Independently verified original refresh artifact 15978917247; protected
+# integration PR and independent Main QA required before activation.
+REVIEW_PIN = 'd81d27fba24c87ea6f96b785e75b30dde0bf2d6205cb7fe25891639e51b55e75'
 MAX_ARCHIVE = 32 * 1024 * 1024
 VERIFIER_PATHS = ('scripts/mst_cep002_batch.py', 'scripts/mst_cep002_hosted.py',
                   'scripts/mst_cep002_transport.py', 'scripts/mst_cep002_incremental.py')
