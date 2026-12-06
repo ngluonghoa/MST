@@ -25,6 +25,7 @@ class AdmissionTests(unittest.TestCase):
         c=self.chain()
         self.assertEqual(validate_batch(sh(1),sh(19),1209,1218,c),sh(11))
         for bad in (replace(c[0],subject="MST §1209: wrong"),replace(c[0],tests=()),
+                    replace(c[0],subject="§1209 implementation\nsecond line"),
                     replace(c[0],tree=sh(19)),replace(c[0],parent=sh(99))):
             with self.assertRaises(ValueError):
                 validate_batch(sh(1),sh(19),1209,1218,(bad,)+c[1:])

@@ -50,7 +50,7 @@ def validate_batch(base: str, base_tree: str, first: int, last: int,
                 or not isinstance(c.sha,str) or not _SHA.fullmatch(c.sha) or c.sha in seen
                 or c.parent != previous or not isinstance(c.tree,str) or not _SHA.fullmatch(c.tree)
                 or c.tree == previous_tree or not isinstance(c.subject,str)
-                or not c.subject.startswith(f"§{number} ") or "\\n" in c.subject
+                or not c.subject.startswith(f"§{number} ") or c.subject.splitlines() != [c.subject]
                 or not isinstance(c.tests,tuple) or not c.tests
                 or any(not isinstance(t,str) or not t.strip() for t in c.tests)):
             raise ValueError("CI_ADMISSION_COMMIT_CHAIN")
