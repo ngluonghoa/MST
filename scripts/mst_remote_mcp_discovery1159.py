@@ -47,3 +47,10 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
         raise DiscoveryError("URL_DENIED")
     return value
 
+
+def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
+    """Try path-specific metadata before the root fallback."""
+    endpoint = urlsplit(require_provider_url(provider.resource, provider))
+    prefix = f"https://{provider.host}/.well-known/oauth-protected-resource"
+    return (prefix + endpoint.path, prefix)
+
