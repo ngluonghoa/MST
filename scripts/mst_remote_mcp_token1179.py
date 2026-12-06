@@ -74,3 +74,40 @@ def token_response(body: bytes) -> dict[str, object]:
         raise TokenDenied("TOKEN_RESPONSE_INCOMPLETE")
     return obj
 
+
+_BEARER = re.compile(r"[A-Za-z0-9._~+/-]{1,8192}={0,8}")
+_REFRESH = re.compile(r"[!-~]{1,8192}")
+
+
+def _token_string(value: object, *, bearer: bool) -> str:
+    pattern=_BEARER if bearer else _REFRESH
+    if not isinstance(value,str) or not pattern.fullmatch(value):
+        raise TokenDenied("TOKEN_VALUE_INVALID")
+    return value
+
+
+@dataclass(frozen=True)
+class SecretTokens:
+    access_token: str = field(repr=False)
+    refresh_token: str | None = field(repr=False, default=None)
+
+    def __post_init__(self) -> None:
+        _token_string(self.access_token,bearer=True)
+        if self.refresh_token is not None:
+            _token_string(self.refresh_token,bearer=False)
+            if hmac.compare_digest(self.access_token,self.refresh_token):
+                raise TokenDenied("TOKEN_ROLE_COLLISION")
+
+
+def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
+    kind=obj.get("token_type")
+    if not isinstance(kind,str) or kind.lower() != "bearer":
+        raise TokenDenied("TOKEN_TYPE_DENIED")
+    access=_token_string(obj.get("access_token"),bearer=True)
+    refresh=None
+    if "refresh_token" in obj:
+        if not policy.allow_refresh:
+            raise TokenDenied("REFRESH_NOT_APPROVED")
+        refresh=_token_string(obj["refresh_token"],bearer=False)
+    return SecretTokens(access,refresh)
+
