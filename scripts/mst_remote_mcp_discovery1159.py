@@ -197,3 +197,58 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
     finally:
         connection.close()
 
+
+MetadataReader = Callable[[str, RemoteProvider], dict[str, object]]
+
+
+def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
+                    reader: MetadataReader) -> dict[str, object]:
+    for url in urls:
+        try:
+            return reader(url, provider)
+        except MetadataNotFound:
+            continue
+    raise DiscoveryError("METADATA_NOT_FOUND")
+
+
+def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dict[str, object]:
+    """Emit only fixed statuses and flags, never remote bodies, URLs or tokens."""
+    report: dict[str, object] = {
+        "provider": name if name in ("SSI", "DNSE", "VCBS") else "UNKNOWN",
+        "status": "HOLD", "authenticated": False, "live_market_data_read": False,
+        "retention_authorized": False, "cache_publication_authorized": False,
+        "trading_authorized": False,
+    }
+    try:
+        p = remote_provider(name)
+        resource = _first_metadata(resource_metadata_urls(p), p, reader)
+        issuer = resource_issuer(resource, p)
+        metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
+        endpoints = authorization_metadata(metadata, issuer, p)
+        caps = advertised_capabilities(metadata, endpoints)
+    except DiscoveryError as exc:
+        # Only internally emitted fixed codes are exposed; injected errors are untrusted.
+        allowed = {"PROVIDER_ENDPOINT_UNVERIFIED", "URL_DENIED", "METADATA_NOT_FOUND",
+                   "METADATA_DUPLICATE_KEY", "METADATA_INVALID_JSON", "METADATA_SIZE_DENIED",
+                   "METADATA_OBJECT_REQUIRED", "RESOURCE_IDENTITY_MISMATCH",
+                   "ISSUER_SELECTION_UNVERIFIED", "AUTHORIZATION_METADATA_INCOMPLETE",
+                   "ISSUER_IDENTITY_MISMATCH", "AUTHORIZATION_ENDPOINT_COLLISION",
+                   "AUTHORIZATION_CAPABILITY_INVALID", "METADATA_PATH_DENIED",
+                   "METADATA_HTTP_DENIED", "METADATA_CONTENT_DENIED", "METADATA_TRANSPORT_UNAVAILABLE"}
+        code = str(exc)
+        report["reason"] = code if code in allowed else "DISCOVERY_UNVERIFIED"
+        return report
+    report["status"] = "METADATA_ONLY_UNVERIFIED"
+    report["advertised"] = vars(caps)
+    return report
+
+
+def main() -> None:
+    print(json.dumps({"schema":"mst.remote_mcp.discovery.v1",
+                      "providers":[discover_provider(n) for n in ("SSI","DNSE","VCBS")]},
+                     sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
+
