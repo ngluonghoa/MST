@@ -108,3 +108,14 @@ def sse_response(reply: ResponseEnvelope, request_id: int) -> bytes:
         raise HttpDenied("HTTP_SSE_RESULT_REQUIRED")
     rpc_result(result,request_id)
     return result
+
+def rpc_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    if response_media(reply)=="application/json":
+        return json_response(reply,request_id)
+    return sse_response(reply,request_id)
+
+
+def notification_response(reply: ResponseEnvelope) -> None:
+    validate_framing(reply)
+    if reply.status!=202 or reply.body:
+        raise HttpDenied("HTTP_NOTIFICATION_DENIED")
