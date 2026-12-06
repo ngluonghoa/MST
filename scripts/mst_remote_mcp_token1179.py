@@ -135,3 +135,36 @@ def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[st
         raise TokenDenied("TOKEN_SCOPE_MISMATCH")
     return granted
 
+
+@dataclass(frozen=True)
+class TokenLease:
+    policy: TokenPolicy
+    received_at: datetime
+    expires_at: datetime
+    scopes: frozenset[str]
+    generation: int
+    secrets: SecretTokens = field(repr=False)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.policy,TokenPolicy) or not isinstance(self.secrets,SecretTokens):
+            raise TokenDenied("LEASE_INVALID")
+        if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
+            raise TokenDenied("LEASE_LIFETIME_DENIED")
+        if not isinstance(self.scopes,frozenset) or self.scopes != _scope_set(self.policy.requested_scopes):
+            raise TokenDenied("TOKEN_SCOPE_MISMATCH")
+        if type(self.generation) is not int or self.generation < 0:
+            raise TokenDenied("LEASE_GENERATION_DENIED")
+        if self.secrets.refresh_token is not None and not self.policy.allow_refresh:
+            raise TokenDenied("REFRESH_NOT_APPROVED")
+
+
+def initial_lease(policy: TokenPolicy, result: CallbackCode, body: bytes,
+                  received: datetime) -> TokenLease:
+    """Parse caller-supplied bytes, not proof of trusted endpoint response."""
+    if result.session.client != policy.client:
+        raise TokenDenied("CLIENT_BINDING_MISMATCH")
+    require_live_session(result.session,received)
+    obj=token_response(body)
+    return TokenLease(policy,received,validated_expiry(obj,policy,received),
+                      validated_scopes(obj,policy),0,extract_tokens(obj,policy))
+
