@@ -55,3 +55,35 @@ def rpc_result(body: bytes, request_id: int) -> dict[str,object]:
         raise RuntimeDenied("RESPONSE_INVALID")
     return result
 
+_LEGACY_VERSIONS=frozenset({"2025-03-26","2025-06-18","2025-11-25"})
+
+
+def initialize_request(request_id: int, version: str) -> bytes:
+    if not isinstance(version,str) or version not in _LEGACY_VERSIONS:
+        raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
+    return rpc_request(request_id,"initialize",{"protocolVersion":version,"capabilities":{},
+        "clientInfo":{"name":"MST","version":"1"}})
+
+
+@dataclass(frozen=True)
+class LegacyCapabilities:
+    version: str
+    tools_supported: bool
+    list_changed: bool
+
+
+def initialize_result(body: bytes, request_id: int, expected_version: str) -> LegacyCapabilities:
+    if not isinstance(expected_version,str) or expected_version not in _LEGACY_VERSIONS:
+        raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
+    obj=rpc_result(body,request_id)
+    if obj.get("protocolVersion")!=expected_version:
+        raise RuntimeDenied("PROTOCOL_VERSION_MISMATCH")
+    caps=obj.get("capabilities")
+    server=obj.get("serverInfo")
+    if not isinstance(caps,dict) or not isinstance(server,dict) or any(not isinstance(server.get(k),str) or not server[k] for k in ("name","version")):
+        raise RuntimeDenied("INITIALIZE_INVALID")
+    tools=caps.get("tools")
+    if tools is not None and (not isinstance(tools,dict) or type(tools.get("listChanged",False)) is not bool):
+        raise RuntimeDenied("INITIALIZE_INVALID")
+    return LegacyCapabilities(expected_version,isinstance(tools,dict),bool(tools.get("listChanged",False)) if isinstance(tools,dict) else False)
+
