@@ -130,3 +130,31 @@ class RegistrationReceipt:
 def registration_receipt(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> RegistrationReceipt:
     client=registered_client(intent,status,content_type,body)
     return RegistrationReceipt(client.provider,client.resource,hashlib.sha256(intent.body).hexdigest())
+
+class RegistrationGuard:
+    """Process-local one-use latch; no durable storage, retry or network."""
+    def __init__(self,binding: RedirectBinding):
+        self._intent=prepare_registration(binding)
+        self._lock=Lock()
+        self._started=False
+        self._finished=False
+
+    def begin(self) -> RegistrationIntent:
+        with self._lock:
+            if self._started:
+                raise RegistrationDenied("REGISTRATION_ALREADY_STARTED")
+            self._started=True
+            return self._intent
+
+    def complete(self,intent: RegistrationIntent,status: int,content_type: str,body: bytes) -> PublicClient:
+        with self._lock:
+            if not self._started or self._finished or intent is not self._intent:
+                raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
+            self._finished=True
+            return registered_client(intent,status,content_type,body)
+
+    def abandon_ambiguous(self,intent: RegistrationIntent) -> None:
+        with self._lock:
+            if not self._started or self._finished or intent is not self._intent:
+                raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
+            self._finished=True
