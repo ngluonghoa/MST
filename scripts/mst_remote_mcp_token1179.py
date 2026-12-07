@@ -218,3 +218,45 @@ def rotated_lease(old: TokenLease, intent: RefreshIntent, body: bytes,
     return TokenLease(old.policy,received,validated_expiry(obj,old.policy,received),
                       validated_scopes(obj,old.policy),old.generation+1,new_secrets)
 
+
+from threading import Lock
+
+
+class InMemoryRefreshGuard:
+    """One in-flight refresh per instance; never persist or retry ambiguity.
+
+    Not a durable CAS, distributed lock, secret vault or live transport.
+    """
+    def __init__(self, lease: TokenLease) -> None:
+        self._lock=Lock()
+        self._lease=lease
+        self._pending: RefreshIntent | None=None
+        self._held=False
+
+    def begin(self, now: datetime) -> RefreshIntent:
+        with self._lock:
+            if self._held or self._pending is not None:
+                raise TokenDenied("REFRESH_GUARD_HOLD")
+            self._pending=prepare_refresh(self._lease,now)
+            return self._pending
+
+    def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> TokenLease:
+        with self._lock:
+            if self._held or self._pending is None or intent is not self._pending:
+                raise TokenDenied("REFRESH_GUARD_HOLD")
+            try:
+                self._lease=rotated_lease(self._lease,intent,body,now)
+            except BaseException:
+                self._held=True
+                self._pending=None
+                raise
+            self._pending=None
+            return self._lease
+
+    def abandon_ambiguous(self, intent: RefreshIntent) -> None:
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise TokenDenied("REFRESH_GUARD_HOLD")
+            self._held=True
+            self._pending=None
+
