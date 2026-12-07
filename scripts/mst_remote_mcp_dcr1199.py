@@ -76,3 +76,16 @@ def prepare_registration(binding: RedirectBinding) -> RegistrationIntent:
     if len(body)>8192:
         raise RegistrationDenied("REGISTRATION_BODY_DENIED")
     return RegistrationIntent(binding, binding.policy.endpoints.registration_endpoint, body)
+
+def registration_response(status: int, content_type: str, body: bytes) -> dict[str, object]:
+    if type(status) is not int or status != 201:
+        raise RegistrationDenied("REGISTRATION_STATUS_DENIED")
+    if not isinstance(content_type,str) or content_type.split(";")[0].strip().lower()!="application/json":
+        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED")
+    try:
+        obj=decode_metadata(body)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID") from None
+    if "error" in obj or "error_description" in obj:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
+    return obj
