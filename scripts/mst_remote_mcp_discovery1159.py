@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 import json
 import http.client
+import re
+import math
 from typing import Callable
 
 
@@ -26,11 +28,17 @@ _PROVIDERS = {
 
 
 def remote_provider(name: str) -> RemoteProvider:
-    """DNSE remains unqualified until an official remote URL is verified."""
+    """Authorization/runtime registry; DNSE remains unqualified for these operations."""
     if name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     return _PROVIDERS[name]
 
+
+def discovery_provider(name: str) -> RemoteProvider:
+    """Public metadata only: official DNSE guide confirms URL, not issuer or credentials."""
+    if name == "DNSE":
+        return RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn")
+    return remote_provider(name)
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
     """Conservative same-host policy; cross-host issuers require a reviewed pin."""
@@ -43,6 +51,7 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
     except ValueError:
         raise DiscoveryError("URL_DENIED") from None
     if (parts.scheme != "https" or parts.netloc != provider.host
+            or not re.fullmatch(r"[A-Za-z0-9._~/-]*", parts.path)
             or parts.query or parts.fragment or "?" in value or "#" in value
             or any(ch in parts.path for ch in ("%", "\\", "//"))
             or any(seg in (".", "..") for seg in parts.path.split("/"))):
@@ -73,13 +82,22 @@ def _invalid_constant(value: str) -> object:
     raise DiscoveryError("METADATA_INVALID_JSON")
 
 
+def _finite_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise DiscoveryError("METADATA_INVALID_JSON")
+    return result
+
+
 def decode_metadata(body: bytes) -> dict[str, object]:
     if not isinstance(body, bytes) or not 0 < len(body) <= _MAX_METADATA_BYTES:
         raise DiscoveryError("METADATA_SIZE_DENIED")
     try:
         obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
-                         parse_constant=_invalid_constant)
-    except (UnicodeError, json.JSONDecodeError, RecursionError):
+                         parse_constant=_invalid_constant, parse_float=_finite_float)
+    except DiscoveryError:
+        raise
+    except (UnicodeError, ValueError, RecursionError):
         raise DiscoveryError("METADATA_INVALID_JSON") from None
     if not isinstance(obj, dict):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
@@ -149,17 +167,19 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
     items = metadata.get(key)
     if items is None:
         return False
-    if (not isinstance(items, list) or any(not isinstance(item, str) for item in items)
-            or len(items) > 100):
+    if (not isinstance(items, list) or any(not isinstance(item, str) or not 1 <= len(item) <= 256
+                or not re.fullmatch(r"[!-~]+", item) for item in items)
+            or len(items) > 100 or len(set(items)) != len(items)):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     return value in items
 
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
+    code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
+    code_response = _advertised(metadata, "response_types_supported", "code")
     return AdvertisedCapabilities(
-        authorization_code=_advertised(metadata, "grant_types_supported", "authorization_code")
-            and _advertised(metadata, "response_types_supported", "code"),
+        authorization_code=code_grant and code_response,
         pkce_s256=_advertised(metadata, "code_challenge_methods_supported", "S256"),
         dynamic_registration=endpoints.registration_endpoint is not None,
         refresh_token=_advertised(metadata, "grant_types_supported", "refresh_token"),
@@ -173,9 +193,11 @@ class MetadataNotFound(DiscoveryError):
 
 def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
     """Only unauthenticated HTTPS GET, no credentials, redirects or proxy."""
+    if not isinstance(provider, RemoteProvider) or provider != discovery_provider(provider.name):
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     parts = urlsplit(require_provider_url(url, provider))
-    if not parts.path.startswith("/.well-known/") and not parts.path.endswith(
-            "/.well-known/openid-configuration"):
+    if not (re.fullmatch(r"/\.well-known/(?:oauth-protected-resource|oauth-authorization-server|openid-configuration)(?:/[A-Za-z0-9._~/-]+)?", parts.path)
+            or re.fullmatch(r"/[A-Za-z0-9._~/-]+/\.well-known/openid-configuration", parts.path)):
         raise DiscoveryError("METADATA_PATH_DENIED")
     connection = http.client.HTTPSConnection(provider.host, timeout=8)
     try:
@@ -188,10 +210,28 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             raise MetadataNotFound("METADATA_NOT_FOUND")
         if response.status != 200:
             raise DiscoveryError("METADATA_HTTP_DENIED")
+        headers = response.getheaders()
+        for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
+            if sum(name.lower() == key for name, _ in headers) > 1:
+                raise DiscoveryError("METADATA_CONTENT_DENIED")
         if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
                 != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
-        return decode_metadata(response.read(_MAX_METADATA_BYTES + 1))
+        length = response.getheader("Content-Length", None)
+        transfer = response.getheader("Transfer-Encoding", None)
+        if transfer is not None and (transfer.lower() != "chunked" or length is not None):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        expected = None
+        if length is not None:
+            if not re.fullmatch(r"[0-9]{1,6}", length):
+                raise DiscoveryError("METADATA_CONTENT_DENIED")
+            expected = int(length)
+            if not 0 < expected <= _MAX_METADATA_BYTES:
+                raise DiscoveryError("METADATA_SIZE_DENIED")
+        body = response.read(_MAX_METADATA_BYTES + 1)
+        if expected is not None and len(body) != expected:
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        return decode_metadata(body)
     except (OSError, http.client.HTTPException):
         raise DiscoveryError("METADATA_TRANSPORT_UNAVAILABLE") from None
     finally:
@@ -220,10 +260,16 @@ def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dic
         "trading_authorized": False,
     }
     try:
-        p = remote_provider(name)
+        p = discovery_provider(name)
         resource = _first_metadata(resource_metadata_urls(p), p, reader)
         issuer = resource_issuer(resource, p)
         metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
+        if metadata.get("issuer") != issuer:
+            candidate = metadata.get("issuer")
+            if isinstance(candidate, str) and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):
+                report["issuer_mismatch_category"] = "TRAILING_SLASH_VARIANT"
+            else:
+                report["issuer_mismatch_category"] = "OTHER_OR_MISSING"
         endpoints = authorization_metadata(metadata, issuer, p)
         caps = advertised_capabilities(metadata, endpoints)
     except DiscoveryError as exc:
