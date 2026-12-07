@@ -89,3 +89,12 @@ def registration_response(status: int, content_type: str, body: bytes) -> dict[s
     if "error" in obj or "error_description" in obj:
         raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
     return obj
+
+def registered_client_id(obj: dict[str, object]) -> str:
+    value=obj.get("client_id")
+    if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
+        raise RegistrationDenied("REGISTRATION_CLIENT_ID_DENIED")
+    # This subset cannot safely retain or use confidential or management credentials.
+    if any(k in obj for k in ("client_secret","client_secret_expires_at","registration_access_token","registration_client_uri")):
+        raise RegistrationDenied("REGISTRATION_CREDENTIAL_UNSUPPORTED")
+    return value
