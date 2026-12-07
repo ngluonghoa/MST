@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+from hashlib import sha256 as sha256_digest
 from http.client import HTTPSConnection, HTTPException
 
 REPO = "ngluonghoa/MST"
@@ -115,20 +116,87 @@ def group_items(record, first):
     return items
 
 
-def verify_group_chain(get, items, base, head):
+# Owner-approved G61 historical reconciliation. The exception is confined to
+# the original receipt, PR, ten immutable commit identities and original titles.
+# Never generalize this to a second prefix convention.
+G61_RECEIPT_ID = 7459784012
+G61_RECORD_SHA256 = "79db1572660f070675968d179e0a75bff0cd321ef7259c40d693f91bd848817c"
+G61_BATCH = "MST-508-001"
+G61_PR = 363
+G61_BASE = "ffbef8324830aeb4eda5509dd82fa3a235d71f61"
+G61_HEAD = "c511c8bbf143615b652b1e14b60689cc04454158"
+G61_COMMITS = (
+    (1159, "faa2c2167bd5fd75d497cedabf630d0fab78ece3",
+     "MST §1159: pin documented remote provider endpoints",
+     "3a4d68897fd19b0a353434566c33460f67ad98a6"),
+    (1160, "1ffea156229b94b0f1c45b43b21f2be977153d7a",
+     "MST §1160: enforce provider-scoped HTTPS discovery URLs",
+     "be659484555bbabcef54b8aa34ea6e8fd70a51a4"),
+    (1161, "92a13662a5a77a5402a3989d5d0b249c1bf77278",
+     "MST §1161: derive RFC9728 protected resource metadata candidates",
+     "c95ad602b7d664b548deac09556f8da67a699ed9"),
+    (1162, "a91bec3cb8f6b4dfbe5702ac50323bd284a47343",
+     "MST §1162: reject ambiguous or oversized discovery JSON",
+     "a049973e6aa236a0f49f829adc9c6ae768613815"),
+    (1163, "97ce41f923963c2830da94af88e8993ca31415bd",
+     "MST §1163: bind protected resource metadata to exact provider identity",
+     "bfffb34da5826f5573e8e8aec5e30bc73f2bbc8d"),
+    (1164, "e2fe607459e4272409a2ab65b763bd0c8e6ebfab",
+     "MST §1164: derive bound OAuth and OIDC issuer discovery locations",
+     "dbc4f9d96d126fb381ad2ec24632706f8db7a93d"),
+    (1165, "35ee88be9355923f4d8c5985374871cdd1296c76",
+     "MST §1165: validate issuer-bound authorization endpoint metadata",
+     "d4727b74da980e80fe15f695469ebe58d36cdd09"),
+    (1166, "1d61fecd8586a157a43486bb80211ef37a3d3c6b",
+     "MST §1166: classify explicitly advertised PKCE registration and refresh capability",
+     "0770e1781c3ca1f8132af2c4d8ad7259175853c4"),
+    (1167, "508b6f94c823ee0154b473b9cf171834251a8989",
+     "MST §1167: add bounded no-redirect metadata-only HTTPS transport",
+     "fb3a307c5349468a7af3de7b24b5e87d282e671f"),
+    (1168, "c511c8bbf143615b652b1e14b60689cc04454158",
+     "MST §1168: compose safe per-provider discovery receipt and manual Cloud probe",
+     "1722d3fd083d36dd11bc6c0fc8e98dd3a73cf90f"),
+)
+
+
+def g61_record_matches(record):
+    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True, allow_nan=False).encode("ascii")
+    return sha256_digest(canonical).hexdigest() == G61_RECORD_SHA256
+
+
+def validate_g61_receipt_comment(issue_number, batch_id, comment_id, record):
+    # Existing non-G61 records are unaffected. A copied/mutated G61 receipt
+    # cannot activate the exception, even if the same historical SHA is cited.
+    if comment_id == G61_RECEIPT_ID or record.get("pr") == G61_PR:
+        require(issue_number == 214 and batch_id == G61_BATCH
+                and comment_id == G61_RECEIPT_ID and g61_record_matches(record),
+                "CEP002_G61_RECEIPT_IDENTITY")
+
+
+def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
+    historical = record is not None and record.get("pr") == G61_PR
+    if historical:
+        require(batch_id == G61_BATCH and base == G61_BASE and head == G61_HEAD
+                and items == record["checkpoints"] and g61_record_matches(record),
+                "CEP002_G61_RECEIPT_IDENTITY")
     previous = base
     parent_tree = get("/commits/" + base)["commit"]["tree"]["sha"]
-    for item in items:
+    for index, item in enumerate(items):
         commit = get("/commits/" + item["commit"])
         tree = commit["commit"]["tree"]["sha"]
+        subject = commit["commit"]["message"].splitlines()[0]
+        if historical:
+            expected = G61_COMMITS[index]
+            subject_ok = (item["checkpoint"], item["commit"], subject, tree) == expected
+        else:
+            subject_ok = subject.startswith(f"§{item['checkpoint']} ")
         require(commit.get("sha") == item["commit"]
                 and [p["sha"] for p in commit["parents"]] == [previous]
-                and commit["commit"]["message"].splitlines()[0].startswith(
-                    f"§{item['checkpoint']} ")
+                and subject_ok
                 and sha(tree) and tree != parent_tree, "CEP002_GROUP_COMMIT_CHAIN")
         previous, parent_tree = item["commit"], tree
     require(previous == head, "CEP002_GROUP_HEAD")
-
 
 # Owner-approved parked historical drafts only; a reopened ready PR is active.
 PARKED_DRAFTS = frozenset((8, 17, 18, 19, 20, 22, 23, 24, 25))
@@ -302,6 +370,8 @@ def ledger_snapshot(get, issue_number):
                         and payload["batch_id"] == state["batch_id"]
                         and isinstance(payload["record"], dict)
                         and set(payload["record"]) == GROUP_FIELDS, "CEP002_GROUP_RECEIPT")
+                validate_g61_receipt_comment(issue_number, state["batch_id"],
+                                             comment.get("id"), payload["record"])
                 records.append(payload["record"])
                 continue
             if body.startswith(TURN_START):
@@ -511,7 +581,7 @@ def verify(get, state, records):
         head, base = pr["head"]["sha"], pr["base"]["sha"]
         require(sha(head) and sha(base), "CEP002_PR_SHA")
         if grouped:
-            verify_group_chain(get, items, base, head)
+            verify_group_chain(get, items, base, head, batch_id=state['batch_id'], record=record)
         successful_run(get, pr_run, "pull_request", head)
         successful_run(get, main_run, "push", merge)
         commit = get("/commits/" + merge)
