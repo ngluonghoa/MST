@@ -38,3 +38,21 @@ class ResponseEnvelope:
                     or not isinstance(pair[1],str) or len(pair[1])>4096
                     or not re.fullmatch(r"[ -~]*",pair[1])):
                 raise HttpDenied("HTTP_HEADER_DENIED")
+
+def response_header(reply: ResponseEnvelope, name: str) -> str | None:
+    matches=[value for key,value in reply.headers if key.lower()==name.lower()]
+    if len(matches)>1:
+        raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
+    return matches[0] if matches else None
+
+
+def validate_framing(reply: ResponseEnvelope) -> None:
+    length=response_header(reply,"Content-Length")
+    transfer=response_header(reply,"Transfer-Encoding")
+    encoding=response_header(reply,"Content-Encoding")
+    if encoding not in (None,"identity"):
+        raise HttpDenied("HTTP_ENCODING_DENIED")
+    if transfer is not None and (transfer.lower()!="chunked" or length is not None):
+        raise HttpDenied("HTTP_FRAMING_DENIED")
+    if length is not None and (not re.fullmatch(r"[0-9]{1,6}",length) or int(length)!=len(reply.body)):
+        raise HttpDenied("HTTP_FRAMING_DENIED")
