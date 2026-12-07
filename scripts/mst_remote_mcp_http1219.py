@@ -148,3 +148,25 @@ class PendingInitialize:
 def prepare_initialize(lease: TokenLease, request_id: int, now: datetime) -> PendingInitialize:
     # One explicitly selected legacy protocol; no automatic downgrade.
     return PendingInitialize(lease,request_id,_wire(lease,initialize_request(request_id,"2025-11-25"),now))
+
+@dataclass(frozen=True)
+class BoundSession:
+    lease: TokenLease = field(repr=False)
+    session: LegacySession = field(repr=False)
+    last_id: int
+    ready: bool=False
+
+
+def accept_initialize(pending: PendingInitialize, reply: ResponseEnvelope, now: datetime) -> BoundSession:
+    if not isinstance(pending,PendingInitialize) or pending!=prepare_initialize(pending.lease,pending.request_id,now):
+        raise HttpDenied("HTTP_INITIALIZE_BINDING_DENIED")
+    body=rpc_response(reply,pending.request_id)
+    caps=initialize_result(body,pending.request_id,"2025-11-25")
+    session=LegacySession(caps,response_header(reply,"Mcp-Session-Id"))
+    return BoundSession(pending.lease,session,pending.request_id)
+
+
+def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
+    received=response_header(reply,"Mcp-Session-Id")
+    if received is not None and received!=bound.session.session_id:
+        raise HttpDenied("HTTP_SESSION_MISMATCH")
