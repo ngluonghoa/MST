@@ -175,9 +175,10 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
+    code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
+    code_response = _advertised(metadata, "response_types_supported", "code")
     return AdvertisedCapabilities(
-        authorization_code=_advertised(metadata, "grant_types_supported", "authorization_code")
-            and _advertised(metadata, "response_types_supported", "code"),
+        authorization_code=code_grant and code_response,
         pkce_s256=_advertised(metadata, "code_challenge_methods_supported", "S256"),
         dynamic_registration=endpoints.registration_endpoint is not None,
         refresh_token=_advertised(metadata, "grant_types_supported", "refresh_token"),
