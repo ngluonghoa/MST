@@ -56,3 +56,20 @@ def validate_framing(reply: ResponseEnvelope) -> None:
         raise HttpDenied("HTTP_FRAMING_DENIED")
     if length is not None and (not re.fullmatch(r"[0-9]{1,6}",length) or int(length)!=len(reply.body)):
         raise HttpDenied("HTTP_FRAMING_DENIED")
+
+def response_media(reply: ResponseEnvelope) -> str:
+    validate_framing(reply)
+    if reply.status != 200:
+        raise HttpDenied("HTTP_RPC_STATUS_DENIED")
+    raw=response_header(reply,"Content-Type")
+    media=raw.split(";",1)[0].strip().lower() if raw is not None else ""
+    if media not in ("application/json","text/event-stream"):
+        raise HttpDenied("HTTP_RPC_MEDIA_DENIED")
+    return media
+
+
+def json_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    if response_media(reply)!="application/json":
+        raise HttpDenied("HTTP_JSON_REQUIRED")
+    rpc_result(reply.body,request_id)
+    return reply.body
