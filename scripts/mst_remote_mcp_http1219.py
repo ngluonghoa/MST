@@ -209,3 +209,41 @@ def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) ->
     cursor=pending.inventory.cursors[-1] if pending.inventory.cursors else None
     inventory=append_page(pending.inventory,body,pending.request_id,cursor)
     return BoundSession(bound.lease,bound.session,pending.request_id,True),inventory
+
+class InventoryGuard:
+    """Single process, one pending exact list request; no live dispatch or authority."""
+    def __init__(self,bound: BoundSession):
+        if not isinstance(bound,BoundSession) or not bound.ready:
+            raise HttpDenied("HTTP_SESSION_STATE_DENIED")
+        self._bound=bound
+        self._inventory=ToolInventory()
+        self._pending: PendingList | None=None
+        self._held=False
+        self._lock=Lock()
+
+    def begin(self,now: datetime) -> PendingList:
+        with self._lock:
+            if self._held or self._pending is not None or self._inventory.complete:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
+            return self._pending
+
+    def complete(self,pending: PendingList,reply: ResponseEnvelope,now: datetime) -> ToolInventory:
+        with self._lock:
+            if self._held or self._pending is None or pending is not self._pending:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            try:
+                self._bound,self._inventory=accept_list(pending,reply,now)
+            except BaseException:
+                self._held=True
+                self._pending=None
+                raise
+            self._pending=None
+            return self._inventory
+
+    def abandon_ambiguous(self,pending: PendingList) -> None:
+        with self._lock:
+            if self._pending is None or pending is not self._pending:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._held=True
+            self._pending=None
