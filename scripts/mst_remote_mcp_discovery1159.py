@@ -26,11 +26,17 @@ _PROVIDERS = {
 
 
 def remote_provider(name: str) -> RemoteProvider:
-    """DNSE remains unqualified until an official remote URL is verified."""
+    """Authorization/runtime registry; DNSE remains unqualified for these operations."""
     if name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     return _PROVIDERS[name]
 
+
+def discovery_provider(name: str) -> RemoteProvider:
+    """Public metadata only: official DNSE guide confirms URL, not issuer or credentials."""
+    if name == "DNSE":
+        return RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn")
+    return remote_provider(name)
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
     """Conservative same-host policy; cross-host issuers require a reviewed pin."""
@@ -220,7 +226,7 @@ def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dic
         "trading_authorized": False,
     }
     try:
-        p = remote_provider(name)
+        p = discovery_provider(name)
         resource = _first_metadata(resource_metadata_urls(p), p, reader)
         issuer = resource_issuer(resource, p)
         metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
