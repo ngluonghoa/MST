@@ -42,3 +42,13 @@ class RegistrationPolicy:
             getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
+
+@dataclass(frozen=True)
+class RedirectBinding:
+    policy: RegistrationPolicy
+    redirect_uri: str
+
+    def __post_init__(self):
+        if not isinstance(self.policy, RegistrationPolicy):
+            raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
+        callback_uri(self.redirect_uri)
