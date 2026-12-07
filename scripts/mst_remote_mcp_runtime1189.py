@@ -1,0 +1,278 @@
+"""Offline MCP legacy JSON-RPC intent and validation, no network or persistence."""
+from __future__ import annotations
+from dataclasses import dataclass, field
+import hashlib
+import json
+import re
+from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
+
+
+class RuntimeDenied(ValueError):
+    """Fixed non-sensitive diagnostic."""
+
+
+def encode_message(obj: dict[str, object]) -> bytes:
+    try:
+        if not isinstance(obj,dict):
+            raise ValueError
+        body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
+    except (ValueError,TypeError,RecursionError):
+        raise RuntimeDenied("MESSAGE_INVALID") from None
+    if not 0 < len(body) <= 65536:
+        raise RuntimeDenied("MESSAGE_SIZE_DENIED")
+    return body
+
+
+def decode_message(body: bytes) -> dict[str,object]:
+    try:
+        return decode_metadata(body)
+    except DiscoveryError:
+        raise RuntimeDenied("MESSAGE_INVALID") from None
+
+_METHODS=frozenset({"initialize","tools/list","tools/call"})
+
+
+def rpc_request(request_id: int, method: str, params: dict[str,object]) -> bytes:
+    if type(request_id) is not int or not 1 <= request_id <= 2**31-1:
+        raise RuntimeDenied("REQUEST_ID_DENIED")
+    if not isinstance(method,str) or method not in _METHODS or not isinstance(params,dict):
+        raise RuntimeDenied("METHOD_DENIED")
+    return encode_message({"jsonrpc":"2.0","id":request_id,"method":method,"params":params})
+
+
+def rpc_result(body: bytes, request_id: int) -> dict[str,object]:
+    if type(request_id) is not int or not 1 <= request_id <= 2**31-1:
+        raise RuntimeDenied("REQUEST_ID_DENIED")
+    obj=decode_message(body)
+    if obj.get("jsonrpc")!="2.0" or type(obj.get("id")) is not int or obj["id"]!=request_id:
+        raise RuntimeDenied("RESPONSE_ID_MISMATCH")
+    if "error" in obj:
+        if set(obj)!={"jsonrpc","id","error"}:
+            raise RuntimeDenied("RESPONSE_INVALID")
+        raise RuntimeDenied("REMOTE_RPC_ERROR")
+    result=obj.get("result")
+    if set(obj)!={"jsonrpc","id","result"} or not isinstance(result,dict):
+        raise RuntimeDenied("RESPONSE_INVALID")
+    return result
+
+_LEGACY_VERSIONS=frozenset({"2025-03-26","2025-06-18","2025-11-25"})
+
+
+def initialize_request(request_id: int, version: str) -> bytes:
+    if not isinstance(version,str) or version not in _LEGACY_VERSIONS:
+        raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
+    return rpc_request(request_id,"initialize",{"protocolVersion":version,"capabilities":{},
+        "clientInfo":{"name":"MST","version":"1"}})
+
+
+@dataclass(frozen=True)
+class LegacyCapabilities:
+    version: str
+    tools_supported: bool
+    list_changed: bool
+
+
+def initialize_result(body: bytes, request_id: int, expected_version: str) -> LegacyCapabilities:
+    if not isinstance(expected_version,str) or expected_version not in _LEGACY_VERSIONS:
+        raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
+    obj=rpc_result(body,request_id)
+    if obj.get("protocolVersion")!=expected_version:
+        raise RuntimeDenied("PROTOCOL_VERSION_MISMATCH")
+    caps=obj.get("capabilities")
+    server=obj.get("serverInfo")
+    if not isinstance(caps,dict) or not isinstance(server,dict) or any(not isinstance(server.get(k),str) or not server[k] for k in ("name","version")):
+        raise RuntimeDenied("INITIALIZE_INVALID")
+    tools=caps.get("tools")
+    if tools is not None and (not isinstance(tools,dict) or type(tools.get("listChanged",False)) is not bool):
+        raise RuntimeDenied("INITIALIZE_INVALID")
+    return LegacyCapabilities(expected_version,isinstance(tools,dict),bool(tools.get("listChanged",False)) if isinstance(tools,dict) else False)
+
+_SESSION=re.compile(r"[!-~]{1,256}")
+
+
+@dataclass(frozen=True)
+class LegacySession:
+    capabilities: LegacyCapabilities
+    session_id: str | None=field(repr=False,default=None)
+
+    def __post_init__(self):
+        if (not isinstance(self.capabilities,LegacyCapabilities)
+                or self.capabilities.version not in _LEGACY_VERSIONS
+                or type(self.capabilities.tools_supported) is not bool
+                or type(self.capabilities.list_changed) is not bool):
+            raise RuntimeDenied("SESSION_INVALID")
+        if self.session_id is not None and (not isinstance(self.session_id,str) or not _SESSION.fullmatch(self.session_id)):
+            raise RuntimeDenied("SESSION_ID_DENIED")
+
+
+def initialized_notification(session: LegacySession) -> bytes:
+    if not isinstance(session,LegacySession):
+        raise RuntimeDenied("SESSION_INVALID")
+    return encode_message({"jsonrpc":"2.0","method":"notifications/initialized"})
+
+
+def legacy_headers(session: LegacySession) -> dict[str,str]:
+    headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
+             "MCP-Protocol-Version":session.capabilities.version}
+    if session.session_id is not None:
+        headers["Mcp-Session-Id"]=session.session_id
+    return headers
+
+_TOOL_NAME=re.compile(r"[A-Za-z0-9_.-]{1,128}")
+
+
+@dataclass(frozen=True)
+class ListedTool:
+    name: str
+    schema_sha256: str
+
+
+def tools_page(body: bytes, request_id: int) -> tuple[tuple[ListedTool,...],str|None]:
+    obj=rpc_result(body,request_id)
+    tools=obj.get("tools")
+    if not isinstance(tools,list) or len(tools)>100:
+        raise RuntimeDenied("TOOLS_PAGE_INVALID")
+    seen=set()
+    result=[]
+    for t in tools:
+        if not isinstance(t,dict) or not isinstance(t.get("name"),str) or not _TOOL_NAME.fullmatch(t["name"]) or t["name"] in seen:
+            raise RuntimeDenied("TOOL_IDENTITY_INVALID")
+        schema=t.get("inputSchema")
+        if not isinstance(schema,dict) or schema.get("type")!="object":
+            raise RuntimeDenied("TOOL_SCHEMA_INVALID")
+        seen.add(t["name"])
+        result.append(ListedTool(t["name"],hashlib.sha256(encode_message(schema)).hexdigest()))
+    cursor=obj.get("nextCursor")
+    if cursor is not None and (not isinstance(cursor,str) or not re.fullmatch(r"[!-~]{1,512}",cursor)):
+        raise RuntimeDenied("TOOLS_CURSOR_INVALID")
+    return tuple(result),cursor
+
+
+@dataclass(frozen=True)
+class ToolInventory:
+    tools: tuple[ListedTool,...]=()
+    cursors: tuple[str,...]=field(repr=False,default=())
+    pages: int=0
+    complete: bool=False
+
+
+def append_page(inventory: ToolInventory, body: bytes, request_id: int,
+                sent_cursor: str|None=None) -> ToolInventory:
+    if inventory.complete or inventory.pages>=5:
+        raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
+    expected=inventory.cursors[-1] if inventory.cursors else None
+    if sent_cursor!=expected:
+        raise RuntimeDenied("INVENTORY_CURSOR_MISMATCH")
+    tools,cursor=tools_page(body,request_id)
+    names={t.name for t in inventory.tools}
+    if any(t.name in names for t in tools) or len(inventory.tools)+len(tools)>250:
+        raise RuntimeDenied("INVENTORY_TOOL_LIMIT_OR_DUPLICATE")
+    if cursor is not None and cursor in inventory.cursors:
+        raise RuntimeDenied("INVENTORY_CURSOR_CYCLE")
+    return ToolInventory(inventory.tools+tools,inventory.cursors+((cursor,) if cursor else ()),inventory.pages+1,cursor is None)
+
+
+def list_request(session: LegacySession, request_id: int, inventory: ToolInventory) -> bytes:
+    if not session.capabilities.tools_supported or inventory.complete or inventory.pages>=5:
+        raise RuntimeDenied("INVENTORY_UNAVAILABLE")
+    return rpc_request(request_id,"tools/list",{"cursor":inventory.cursors[-1]} if inventory.cursors else {})
+
+
+from scripts.mst_remote_mcp_discovery1159 import remote_provider
+
+@dataclass(frozen=True)
+class ReviewedReadTool:
+    """Caller-reviewed offline contract, not proof of provider authorization."""
+    provider: str
+    name: str
+    schema_sha256: str
+
+    def __post_init__(self):
+        remote_provider(self.provider)
+        if not isinstance(self.name,str) or not _TOOL_NAME.fullmatch(self.name) or not isinstance(self.schema_sha256,str) or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
+            raise RuntimeDenied("REVIEWED_TOOL_INVALID")
+
+
+def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: ToolInventory) -> None:
+    if review.provider!=provider or not inventory.complete:
+        raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
+    matches=[t for t in inventory.tools if t.name==review.name]
+    if len(matches)!=1 or matches[0].schema_sha256!=review.schema_sha256:
+        raise RuntimeDenied("TOOL_SCHEMA_DRIFT")
+
+
+_ARG=re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+
+@dataclass(frozen=True)
+class ArgumentRule:
+    name: str
+    kind: str
+    allowed: tuple[str|int,...]
+
+    def __post_init__(self):
+        if (not isinstance(self.name,str) or not _ARG.fullmatch(self.name) or self.kind not in ("string","integer")
+                or not isinstance(self.allowed,tuple) or not 1<=len(self.allowed)<=100):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+        typ=str if self.kind=="string" else int
+        if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+
+
+def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
+    if not isinstance(rules,tuple) or len(rules)>16 or any(not isinstance(r,ArgumentRule) for r in rules) or not isinstance(args,dict):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    names={r.name for r in rules}
+    if len(names)!=len(rules) or set(args)!=names:
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    result={}
+    for rule in rules:
+        v=args[rule.name]
+        typ=str if rule.kind=="string" else int
+        if type(v) is not typ or v not in rule.allowed:
+            raise RuntimeDenied("ARGUMENTS_DENIED")
+        result[rule.name]=v
+    return result
+
+
+from datetime import datetime
+from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value
+
+@dataclass(frozen=True)
+class ReadCallIntent:
+    provider: str
+    resource: str
+    request_id: int
+    body: bytes=field(repr=False)
+    headers: tuple[tuple[str,str],...]=field(repr=False)
+
+
+def prepare_read_call(lease: TokenLease, session: LegacySession, review: ReviewedReadTool,
+                      inventory: ToolInventory, rules: tuple[ArgumentRule,...],
+                      args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
+    c=lease.policy.client
+    if not session.capabilities.tools_supported or session.capabilities.list_changed:
+        # No asynchronous invalidation support in this subset.
+        raise RuntimeDenied("TOOL_INVENTORY_MUTABILITY_UNVERIFIED")
+    require_reviewed_tool(review,c.provider,inventory)
+    body=rpc_request(request_id,"tools/call",{"name":review.name,"arguments":validate_arguments(rules,args)})
+    headers=legacy_headers(session)
+    headers["Authorization"]=bearer_value(lease,c,c.resource,now)
+    return ReadCallIntent(c.provider,c.resource,request_id,body,tuple(sorted(headers.items())))
+
+
+def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],dict[str,object]]:
+    """Caller-supplied response; no source semantics or transport authenticity proof."""
+    if not isinstance(intent,ReadCallIntent):
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
+    obj=rpc_result(body,intent.request_id)
+    error=obj.get("isError",False)
+    if type(error) is not bool or error:
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
+    data=obj.get("structuredContent")
+    if not isinstance(data,dict):
+        raise RuntimeDenied("STRUCTURED_RESULT_REQUIRED")
+    digest=hashlib.sha256(encode_message(data)).hexdigest()
+    return data,{"provider":intent.provider,"status":"CALLER_RESPONSE_UNVERIFIED",
+        "structured_sha256":digest,"transport_verified":False,"source_qualified":False,
+        "retention_authorized":False,"cache_publication_authorized":False,"trading_authorized":False}
+
