@@ -1,0 +1,249 @@
+"""Bounded legacy MCP HTTP response and request-binding candidate.
+
+No network dispatch, credentials storage, actual provider rights or SSE reconnect.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+import re
+from threading import Lock
+
+from scripts.mst_remote_mcp_discovery1159 import remote_provider
+from scripts.mst_remote_mcp_runtime1189 import (
+    LegacySession, ToolInventory, initialize_request, initialize_result,
+    initialized_notification, legacy_headers, list_request, append_page, rpc_result,
+)
+from scripts.mst_remote_mcp_token1179 import TokenLease, bearer_value
+
+
+class HttpDenied(ValueError):
+    """Fixed, redacted diagnostic."""
+
+
+@dataclass(frozen=True)
+class ResponseEnvelope:
+    status: int
+    headers: tuple[tuple[str,str], ...] = field(repr=False)
+    body: bytes = field(repr=False)
+
+    def __post_init__(self):
+        if (type(self.status) is not int or not 100 <= self.status <= 599
+                or not isinstance(self.headers,tuple) or len(self.headers)>64
+                or not isinstance(self.body,bytes) or len(self.body)>65536):
+            raise HttpDenied("HTTP_ENVELOPE_DENIED")
+        for pair in self.headers:
+            if (not isinstance(pair,tuple) or len(pair)!=2
+                    or not isinstance(pair[0],str) or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
+                    or not isinstance(pair[1],str) or len(pair[1])>4096
+                    or not re.fullmatch(r"[ -~]*",pair[1])):
+                raise HttpDenied("HTTP_HEADER_DENIED")
+
+def response_header(reply: ResponseEnvelope, name: str) -> str | None:
+    matches=[value for key,value in reply.headers if key.lower()==name.lower()]
+    if len(matches)>1:
+        raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
+    return matches[0] if matches else None
+
+
+def validate_framing(reply: ResponseEnvelope) -> None:
+    length=response_header(reply,"Content-Length")
+    transfer=response_header(reply,"Transfer-Encoding")
+    encoding=response_header(reply,"Content-Encoding")
+    if encoding not in (None,"identity"):
+        raise HttpDenied("HTTP_ENCODING_DENIED")
+    if transfer is not None and (transfer.lower()!="chunked" or length is not None):
+        raise HttpDenied("HTTP_FRAMING_DENIED")
+    if length is not None and (not re.fullmatch(r"[0-9]{1,6}",length) or int(length)!=len(reply.body)):
+        raise HttpDenied("HTTP_FRAMING_DENIED")
+
+def response_media(reply: ResponseEnvelope) -> str:
+    validate_framing(reply)
+    if reply.status != 200:
+        raise HttpDenied("HTTP_RPC_STATUS_DENIED")
+    raw=response_header(reply,"Content-Type")
+    media=raw.split(";",1)[0].strip().lower() if raw is not None else ""
+    if media not in ("application/json","text/event-stream"):
+        raise HttpDenied("HTTP_RPC_MEDIA_DENIED")
+    return media
+
+
+def json_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    if response_media(reply)!="application/json":
+        raise HttpDenied("HTTP_JSON_REQUIRED")
+    rpc_result(reply.body,request_id)
+    return reply.body
+
+def sse_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    """Finite, closed body subset; no server requests, progress or resume."""
+    if response_media(reply)!="text/event-stream":
+        raise HttpDenied("HTTP_SSE_REQUIRED")
+    try:
+        text=reply.body.decode("utf-8").replace("\r\n","\n")
+    except UnicodeError:
+        raise HttpDenied("HTTP_SSE_DENIED") from None
+    if "\r" in text or not text.endswith("\n\n"):
+        raise HttpDenied("HTTP_SSE_DENIED")
+    lines=text.split("\n")
+    if len(lines)>256 or any(len(line)>32768 for line in lines):
+        raise HttpDenied("HTTP_SSE_DENIED")
+    result=None
+    data=[]
+    for line in lines:
+        if not line:
+            if data:
+                if result is not None:
+                    raise HttpDenied("HTTP_SSE_MULTIPLE_MESSAGES")
+                result="\n".join(data).encode("utf-8")
+                data=[]
+        elif line.startswith(":"):
+            continue
+        elif line.startswith("data:"):
+            value=line[5:]
+            data.append(value[1:] if value.startswith(" ") else value)
+        else:
+            # No event IDs, retry, unknown events or server-initiated messages.
+            raise HttpDenied("HTTP_SSE_FIELD_DENIED")
+    if result is None:
+        raise HttpDenied("HTTP_SSE_RESULT_REQUIRED")
+    rpc_result(result,request_id)
+    return result
+
+def rpc_response(reply: ResponseEnvelope, request_id: int) -> bytes:
+    if response_media(reply)=="application/json":
+        return json_response(reply,request_id)
+    return sse_response(reply,request_id)
+
+
+def notification_response(reply: ResponseEnvelope) -> None:
+    validate_framing(reply)
+    if reply.status!=202 or reply.body:
+        raise HttpDenied("HTTP_NOTIFICATION_DENIED")
+
+@dataclass(frozen=True)
+class WireRequest:
+    resource: str
+    body: bytes = field(repr=False)
+    headers: tuple[tuple[str,str],...] = field(repr=False)
+
+
+def _wire(lease: TokenLease, body: bytes, now: datetime, session: LegacySession | None=None) -> WireRequest:
+    c=lease.policy.client
+    provider=remote_provider(c.provider)
+    if c.resource!=provider.resource:
+        raise HttpDenied("HTTP_RESOURCE_DENIED")
+    headers=legacy_headers(session) if session is not None else {
+        "Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+    headers["Authorization"]=bearer_value(lease,c,provider.resource,now)
+    return WireRequest(provider.resource,body,tuple(sorted(headers.items())))
+
+
+@dataclass(frozen=True)
+class PendingInitialize:
+    lease: TokenLease = field(repr=False)
+    request_id: int
+    request: WireRequest = field(repr=False)
+
+
+def prepare_initialize(lease: TokenLease, request_id: int, now: datetime) -> PendingInitialize:
+    # One explicitly selected legacy protocol; no automatic downgrade.
+    return PendingInitialize(lease,request_id,_wire(lease,initialize_request(request_id,"2025-11-25"),now))
+
+@dataclass(frozen=True)
+class BoundSession:
+    lease: TokenLease = field(repr=False)
+    session: LegacySession = field(repr=False)
+    last_id: int
+    ready: bool=False
+
+
+def accept_initialize(pending: PendingInitialize, reply: ResponseEnvelope, now: datetime) -> BoundSession:
+    if not isinstance(pending,PendingInitialize) or pending!=prepare_initialize(pending.lease,pending.request_id,now):
+        raise HttpDenied("HTTP_INITIALIZE_BINDING_DENIED")
+    body=rpc_response(reply,pending.request_id)
+    caps=initialize_result(body,pending.request_id,"2025-11-25")
+    session=LegacySession(caps,response_header(reply,"Mcp-Session-Id"))
+    return BoundSession(pending.lease,session,pending.request_id)
+
+
+def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
+    received=response_header(reply,"Mcp-Session-Id")
+    if received is not None and received!=bound.session.session_id:
+        raise HttpDenied("HTTP_SESSION_MISMATCH")
+
+def prepare_initialized(bound: BoundSession, now: datetime) -> WireRequest:
+    if not isinstance(bound,BoundSession) or bound.ready:
+        raise HttpDenied("HTTP_SESSION_STATE_DENIED")
+    return _wire(bound.lease,initialized_notification(bound.session),now,bound.session)
+
+
+def accept_initialized(bound: BoundSession, request: WireRequest, reply: ResponseEnvelope, now: datetime) -> BoundSession:
+    if request!=prepare_initialized(bound,now):
+        raise HttpDenied("HTTP_NOTIFICATION_BINDING_DENIED")
+    _check_session_reply(bound,reply)
+    notification_response(reply)
+    return BoundSession(bound.lease,bound.session,bound.last_id,True)
+
+@dataclass(frozen=True)
+class PendingList:
+    bound: BoundSession = field(repr=False)
+    inventory: ToolInventory = field(repr=False)
+    request_id: int
+    request: WireRequest = field(repr=False)
+
+
+def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int, now: datetime) -> PendingList:
+    if (not isinstance(bound,BoundSession) or not bound.ready
+            or type(request_id) is not int or request_id!=bound.last_id+1
+            or not isinstance(inventory,ToolInventory) or bound.session.capabilities.list_changed):
+        raise HttpDenied("HTTP_LIST_STATE_DENIED")
+    return PendingList(bound,inventory,request_id,_wire(bound.lease,list_request(bound.session,request_id,inventory),now,bound.session))
+
+
+def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) -> tuple[BoundSession,ToolInventory]:
+    if not isinstance(pending,PendingList) or pending!=prepare_list(pending.bound,pending.inventory,pending.request_id,now):
+        raise HttpDenied("HTTP_LIST_BINDING_DENIED")
+    bound=pending.bound
+    _check_session_reply(bound,reply)
+    body=rpc_response(reply,pending.request_id)
+    cursor=pending.inventory.cursors[-1] if pending.inventory.cursors else None
+    inventory=append_page(pending.inventory,body,pending.request_id,cursor)
+    return BoundSession(bound.lease,bound.session,pending.request_id,True),inventory
+
+class InventoryGuard:
+    """Single process, one pending exact list request; no live dispatch or authority."""
+    def __init__(self,bound: BoundSession):
+        if not isinstance(bound,BoundSession) or not bound.ready:
+            raise HttpDenied("HTTP_SESSION_STATE_DENIED")
+        self._bound=bound
+        self._inventory=ToolInventory()
+        self._pending: PendingList | None=None
+        self._held=False
+        self._lock=Lock()
+
+    def begin(self,now: datetime) -> PendingList:
+        with self._lock:
+            if self._held or self._pending is not None or self._inventory.complete:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
+            return self._pending
+
+    def complete(self,pending: PendingList,reply: ResponseEnvelope,now: datetime) -> ToolInventory:
+        with self._lock:
+            if self._held or self._pending is None or pending is not self._pending:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            try:
+                self._bound,self._inventory=accept_list(pending,reply,now)
+            except BaseException:
+                self._held=True
+                self._pending=None
+                raise
+            self._pending=None
+            return self._inventory
+
+    def abandon_ambiguous(self,pending: PendingList) -> None:
+        with self._lock:
+            if self._pending is None or pending is not self._pending:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._held=True
+            self._pending=None
