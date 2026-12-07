@@ -119,3 +119,32 @@ def notification_response(reply: ResponseEnvelope) -> None:
     validate_framing(reply)
     if reply.status!=202 or reply.body:
         raise HttpDenied("HTTP_NOTIFICATION_DENIED")
+
+@dataclass(frozen=True)
+class WireRequest:
+    resource: str
+    body: bytes = field(repr=False)
+    headers: tuple[tuple[str,str],...] = field(repr=False)
+
+
+def _wire(lease: TokenLease, body: bytes, now: datetime, session: LegacySession | None=None) -> WireRequest:
+    c=lease.policy.client
+    provider=remote_provider(c.provider)
+    if c.resource!=provider.resource:
+        raise HttpDenied("HTTP_RESOURCE_DENIED")
+    headers=legacy_headers(session) if session is not None else {
+        "Content-Type":"application/json","Accept":"application/json, text/event-stream"}
+    headers["Authorization"]=bearer_value(lease,c,provider.resource,now)
+    return WireRequest(provider.resource,body,tuple(sorted(headers.items())))
+
+
+@dataclass(frozen=True)
+class PendingInitialize:
+    lease: TokenLease = field(repr=False)
+    request_id: int
+    request: WireRequest = field(repr=False)
+
+
+def prepare_initialize(lease: TokenLease, request_id: int, now: datetime) -> PendingInitialize:
+    # One explicitly selected legacy protocol; no automatic downgrade.
+    return PendingInitialize(lease,request_id,_wire(lease,initialize_request(request_id,"2025-11-25"),now))
