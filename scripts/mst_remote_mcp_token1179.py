@@ -203,3 +203,18 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
         raise TokenDenied("REFRESH_FORM_TOO_LARGE")
     return RefreshIntent(c.token_endpoint,lease.generation,body)
 
+
+def rotated_lease(old: TokenLease, intent: RefreshIntent, body: bytes,
+                  received: datetime) -> TokenLease:
+    if not isinstance(intent,RefreshIntent) or intent != prepare_refresh(old,received):
+        raise TokenDenied("REFRESH_INTENT_MISMATCH")
+    obj=token_response(body)
+    new_secrets=extract_tokens(obj,old.policy)
+    if (new_secrets.refresh_token is None or old.secrets.refresh_token is None
+            or hmac.compare_digest(new_secrets.refresh_token,old.secrets.refresh_token)
+            or hmac.compare_digest(new_secrets.access_token,old.secrets.refresh_token)
+            or hmac.compare_digest(new_secrets.refresh_token,old.secrets.access_token)):
+        raise TokenDenied("REFRESH_ROTATION_UNVERIFIED")
+    return TokenLease(old.policy,received,validated_expiry(obj,old.policy,received),
+                      validated_scopes(obj,old.policy),old.generation+1,new_secrets)
+
