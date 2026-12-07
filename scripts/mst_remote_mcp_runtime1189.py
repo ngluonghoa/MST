@@ -118,3 +118,32 @@ def legacy_headers(session: LegacySession) -> dict[str,str]:
         headers["Mcp-Session-Id"]=session.session_id
     return headers
 
+_TOOL_NAME=re.compile(r"[A-Za-z0-9_.-]{1,128}")
+
+
+@dataclass(frozen=True)
+class ListedTool:
+    name: str
+    schema_sha256: str
+
+
+def tools_page(body: bytes, request_id: int) -> tuple[tuple[ListedTool,...],str|None]:
+    obj=rpc_result(body,request_id)
+    tools=obj.get("tools")
+    if not isinstance(tools,list) or len(tools)>100:
+        raise RuntimeDenied("TOOLS_PAGE_INVALID")
+    seen=set()
+    result=[]
+    for t in tools:
+        if not isinstance(t,dict) or not isinstance(t.get("name"),str) or not _TOOL_NAME.fullmatch(t["name"]) or t["name"] in seen:
+            raise RuntimeDenied("TOOL_IDENTITY_INVALID")
+        schema=t.get("inputSchema")
+        if not isinstance(schema,dict) or schema.get("type")!="object":
+            raise RuntimeDenied("TOOL_SCHEMA_INVALID")
+        seen.add(t["name"])
+        result.append(ListedTool(t["name"],hashlib.sha256(encode_message(schema)).hexdigest()))
+    cursor=obj.get("nextCursor")
+    if cursor is not None and (not isinstance(cursor,str) or not re.fullmatch(r"[!-~]{1,512}",cursor)):
+        raise RuntimeDenied("TOOLS_CURSOR_INVALID")
+    return tuple(result),cursor
+
