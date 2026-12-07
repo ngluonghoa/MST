@@ -1,0 +1,160 @@
+"""VCBS dynamic client registration offline contract; no network or authority."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import hashlib
+import json
+import re
+from threading import Lock
+
+from scripts.mst_remote_mcp_discovery1159 import (
+    AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
+    remote_provider, require_provider_url,
+)
+from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
+
+
+class RegistrationDenied(ValueError):
+    """Fixed diagnostic only."""
+
+
+@dataclass(frozen=True)
+class RegistrationPolicy:
+    """Caller-reviewed metadata, never proof of consent or endpoint ownership."""
+    provider: str
+    endpoints: AuthorizationMetadata
+    capabilities: AdvertisedCapabilities
+
+    def __post_init__(self):
+        if self.provider != "VCBS" or not isinstance(self.endpoints, AuthorizationMetadata):
+            raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
+        p = remote_provider(self.provider)
+        e = self.endpoints
+        for url in (e.issuer, e.authorization_endpoint, e.token_endpoint, e.registration_endpoint):
+            try:
+                require_provider_url(url, p)
+            except DiscoveryError:
+                raise RegistrationDenied("REGISTRATION_ENDPOINT_DENIED") from None
+        if len({e.authorization_endpoint, e.token_endpoint, e.registration_endpoint}) != 3:
+            raise RegistrationDenied("REGISTRATION_ENDPOINT_COLLISION")
+        c = self.capabilities
+        if not isinstance(c, AdvertisedCapabilities) or not all(
+            getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
+        ):
+            raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
+
+@dataclass(frozen=True)
+class RedirectBinding:
+    policy: RegistrationPolicy
+    redirect_uri: str
+
+    def __post_init__(self):
+        if not isinstance(self.policy, RegistrationPolicy):
+            raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
+        callback_uri(self.redirect_uri)
+
+def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
+    if not isinstance(binding, RedirectBinding):
+        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+    return {
+        "client_name": "MST",
+        "redirect_uris": [binding.redirect_uri],
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    }
+
+@dataclass(frozen=True)
+class RegistrationIntent:
+    binding: RedirectBinding
+    endpoint: str
+    body: bytes = field(repr=False)
+    content_type: str = "application/json"
+
+def prepare_registration(binding: RedirectBinding) -> RegistrationIntent:
+    body = json.dumps(registration_metadata(binding), sort_keys=True, separators=(",", ":")).encode("ascii")
+    if len(body)>8192:
+        raise RegistrationDenied("REGISTRATION_BODY_DENIED")
+    return RegistrationIntent(binding, binding.policy.endpoints.registration_endpoint, body)
+
+def registration_response(status: int, content_type: str, body: bytes) -> dict[str, object]:
+    if type(status) is not int or status != 201:
+        raise RegistrationDenied("REGISTRATION_STATUS_DENIED")
+    if not isinstance(content_type,str) or content_type.split(";")[0].strip().lower()!="application/json":
+        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED")
+    try:
+        obj=decode_metadata(body)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID") from None
+    if "error" in obj or "error_description" in obj:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
+    return obj
+
+def registered_client_id(obj: dict[str, object]) -> str:
+    value=obj.get("client_id")
+    if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
+        raise RegistrationDenied("REGISTRATION_CLIENT_ID_DENIED")
+    # This subset cannot safely retain or use confidential or management credentials.
+    if any(k in obj for k in ("client_secret","client_secret_expires_at","registration_access_token","registration_client_uri")):
+        raise RegistrationDenied("REGISTRATION_CREDENTIAL_UNSUPPORTED")
+    return value
+
+def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
+    expected=registration_metadata(binding)
+    for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
+        if obj.get(key)!=expected[key]:
+            raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+
+def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
+    """Offline parser: caller bytes do not attest transport provenance."""
+    if not isinstance(intent,RegistrationIntent) or intent!=prepare_registration(intent.binding):
+        raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
+    obj=registration_response(status,content_type,body)
+    client_id=registered_client_id(obj)
+    validate_registration_echo(intent.binding,obj)
+    policy=intent.binding.policy
+    return bind_public_client(policy.provider,policy.endpoints,policy.capabilities,client_id,intent.binding.redirect_uri)
+
+@dataclass(frozen=True)
+class RegistrationReceipt:
+    provider: str
+    resource: str
+    request_sha256: str
+    status: str = "OFFLINE_RESPONSE_VALIDATED"
+    authenticated: bool = False
+    live_market_data_read: bool = False
+    retention_authorized: bool = False
+    cache_publication_authorized: bool = False
+    trading_authorized: bool = False
+
+def registration_receipt(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> RegistrationReceipt:
+    client=registered_client(intent,status,content_type,body)
+    return RegistrationReceipt(client.provider,client.resource,hashlib.sha256(intent.body).hexdigest())
+
+class RegistrationGuard:
+    """Process-local one-use latch; no durable storage, retry or network."""
+    def __init__(self,binding: RedirectBinding):
+        self._intent=prepare_registration(binding)
+        self._lock=Lock()
+        self._started=False
+        self._finished=False
+
+    def begin(self) -> RegistrationIntent:
+        with self._lock:
+            if self._started:
+                raise RegistrationDenied("REGISTRATION_ALREADY_STARTED")
+            self._started=True
+            return self._intent
+
+    def complete(self,intent: RegistrationIntent,status: int,content_type: str,body: bytes) -> PublicClient:
+        with self._lock:
+            if not self._started or self._finished or intent is not self._intent:
+                raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
+            self._finished=True
+            return registered_client(intent,status,content_type,body)
+
+    def abandon_ambiguous(self,intent: RegistrationIntent) -> None:
+        with self._lock:
+            if not self._started or self._finished or intent is not self._intent:
+                raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
+            self._finished=True
