@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import json
 import http.client
 import re
+import math
 from typing import Callable
 
 
@@ -81,13 +82,22 @@ def _invalid_constant(value: str) -> object:
     raise DiscoveryError("METADATA_INVALID_JSON")
 
 
+def _finite_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise DiscoveryError("METADATA_INVALID_JSON")
+    return result
+
+
 def decode_metadata(body: bytes) -> dict[str, object]:
     if not isinstance(body, bytes) or not 0 < len(body) <= _MAX_METADATA_BYTES:
         raise DiscoveryError("METADATA_SIZE_DENIED")
     try:
         obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
-                         parse_constant=_invalid_constant)
-    except (UnicodeError, json.JSONDecodeError, RecursionError):
+                         parse_constant=_invalid_constant, parse_float=_finite_float)
+    except DiscoveryError:
+        raise
+    except (UnicodeError, ValueError, RecursionError):
         raise DiscoveryError("METADATA_INVALID_JSON") from None
     if not isinstance(obj, dict):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
