@@ -217,7 +217,21 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
                 != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
-        return decode_metadata(response.read(_MAX_METADATA_BYTES + 1))
+        length = response.getheader("Content-Length", None)
+        transfer = response.getheader("Transfer-Encoding", None)
+        if transfer is not None and (transfer.lower() != "chunked" or length is not None):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        expected = None
+        if length is not None:
+            if not re.fullmatch(r"[0-9]{1,6}", length):
+                raise DiscoveryError("METADATA_CONTENT_DENIED")
+            expected = int(length)
+            if not 0 < expected <= _MAX_METADATA_BYTES:
+                raise DiscoveryError("METADATA_SIZE_DENIED")
+        body = response.read(_MAX_METADATA_BYTES + 1)
+        if expected is not None and len(body) != expected:
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        return decode_metadata(body)
     except (OSError, http.client.HTTPException):
         raise DiscoveryError("METADATA_TRANSPORT_UNAVAILABLE") from None
     finally:
