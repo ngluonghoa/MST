@@ -10,6 +10,7 @@ class MetadataTransportTests(unittest.TestCase):
         conn = factory.return_value
         response = conn.getresponse.return_value
         response.status = 200
+        response.getheaders.return_value = [("Content-Type", "application/json")]
         response.getheader.side_effect = lambda key, default: "application/json" if key=="Content-Type" else default
         response.read.return_value = b'{"x":1}'
         url = "https://mcp.ssi.com.vn/.well-known/oauth-protected-resource"
