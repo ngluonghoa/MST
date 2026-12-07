@@ -196,8 +196,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
     if not isinstance(provider, RemoteProvider) or provider != discovery_provider(provider.name):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     parts = urlsplit(require_provider_url(url, provider))
-    if not parts.path.startswith("/.well-known/") and not parts.path.endswith(
-            "/.well-known/openid-configuration"):
+    if not (re.fullmatch(r"/\.well-known/(?:oauth-protected-resource|oauth-authorization-server|openid-configuration)(?:/[A-Za-z0-9._~/-]+)?", parts.path)
+            or re.fullmatch(r"/[A-Za-z0-9._~/-]+/\.well-known/openid-configuration", parts.path)):
         raise DiscoveryError("METADATA_PATH_DENIED")
     connection = http.client.HTTPSConnection(provider.host, timeout=8)
     try:
