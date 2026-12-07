@@ -114,3 +114,19 @@ def registered_client(intent: RegistrationIntent, status: int, content_type: str
     validate_registration_echo(intent.binding,obj)
     policy=intent.binding.policy
     return bind_public_client(policy.provider,policy.endpoints,policy.capabilities,client_id,intent.binding.redirect_uri)
+
+@dataclass(frozen=True)
+class RegistrationReceipt:
+    provider: str
+    resource: str
+    request_sha256: str
+    status: str = "OFFLINE_RESPONSE_VALIDATED"
+    authenticated: bool = False
+    live_market_data_read: bool = False
+    retention_authorized: bool = False
+    cache_publication_authorized: bool = False
+    trading_authorized: bool = False
+
+def registration_receipt(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> RegistrationReceipt:
+    client=registered_client(intent,status,content_type,body)
+    return RegistrationReceipt(client.provider,client.resource,hashlib.sha256(intent.body).hexdigest())
