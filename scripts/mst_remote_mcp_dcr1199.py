@@ -1,0 +1,44 @@
+"""VCBS dynamic client registration offline contract; no network or authority."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import hashlib
+import json
+import re
+from threading import Lock
+
+from scripts.mst_remote_mcp_discovery1159 import (
+    AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
+    remote_provider, require_provider_url,
+)
+from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
+
+
+class RegistrationDenied(ValueError):
+    """Fixed diagnostic only."""
+
+
+@dataclass(frozen=True)
+class RegistrationPolicy:
+    """Caller-reviewed metadata, never proof of consent or endpoint ownership."""
+    provider: str
+    endpoints: AuthorizationMetadata
+    capabilities: AdvertisedCapabilities
+
+    def __post_init__(self):
+        if self.provider != "VCBS" or not isinstance(self.endpoints, AuthorizationMetadata):
+            raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
+        p = remote_provider(self.provider)
+        e = self.endpoints
+        for url in (e.issuer, e.authorization_endpoint, e.token_endpoint, e.registration_endpoint):
+            try:
+                require_provider_url(url, p)
+            except DiscoveryError:
+                raise RegistrationDenied("REGISTRATION_ENDPOINT_DENIED") from None
+        if len({e.authorization_endpoint, e.token_endpoint, e.registration_endpoint}) != 3:
+            raise RegistrationDenied("REGISTRATION_ENDPOINT_COLLISION")
+        c = self.capabilities
+        if not isinstance(c, AdvertisedCapabilities) or not all(
+            getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
+        ):
+            raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
