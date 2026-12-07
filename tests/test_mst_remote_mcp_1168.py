@@ -25,6 +25,7 @@ class DiscoveryReceiptTests(unittest.TestCase):
     def test_no_unknown_provider_or_secret_error(self):
         def reader(url,p):
             raise DiscoveryError("sensitive remote text")
-        self.assertEqual(discover_provider("DNSE",reader)["reason"],"PROVIDER_ENDPOINT_UNVERIFIED")
+        self.assertEqual(discover_provider("UNKNOWN",reader)["reason"],"PROVIDER_ENDPOINT_UNVERIFIED")
+        self.assertEqual(discover_provider("DNSE",reader)["reason"],"DISCOVERY_UNVERIFIED")
         self.assertEqual(discover_provider("SSI",reader)["reason"],"DISCOVERY_UNVERIFIED")
 
