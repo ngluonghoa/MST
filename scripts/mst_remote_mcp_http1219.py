@@ -170,3 +170,16 @@ def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
     received=response_header(reply,"Mcp-Session-Id")
     if received is not None and received!=bound.session.session_id:
         raise HttpDenied("HTTP_SESSION_MISMATCH")
+
+def prepare_initialized(bound: BoundSession, now: datetime) -> WireRequest:
+    if not isinstance(bound,BoundSession) or bound.ready:
+        raise HttpDenied("HTTP_SESSION_STATE_DENIED")
+    return _wire(bound.lease,initialized_notification(bound.session),now,bound.session)
+
+
+def accept_initialized(bound: BoundSession, request: WireRequest, reply: ResponseEnvelope, now: datetime) -> BoundSession:
+    if request!=prepare_initialized(bound,now):
+        raise HttpDenied("HTTP_NOTIFICATION_BINDING_DENIED")
+    _check_session_reply(bound,reply)
+    notification_response(reply)
+    return BoundSession(bound.lease,bound.session,bound.last_id,True)
