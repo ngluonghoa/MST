@@ -87,3 +87,34 @@ def initialize_result(body: bytes, request_id: int, expected_version: str) -> Le
         raise RuntimeDenied("INITIALIZE_INVALID")
     return LegacyCapabilities(expected_version,isinstance(tools,dict),bool(tools.get("listChanged",False)) if isinstance(tools,dict) else False)
 
+_SESSION=re.compile(r"[!-~]{1,256}")
+
+
+@dataclass(frozen=True)
+class LegacySession:
+    capabilities: LegacyCapabilities
+    session_id: str | None=field(repr=False,default=None)
+
+    def __post_init__(self):
+        if (not isinstance(self.capabilities,LegacyCapabilities)
+                or self.capabilities.version not in _LEGACY_VERSIONS
+                or type(self.capabilities.tools_supported) is not bool
+                or type(self.capabilities.list_changed) is not bool):
+            raise RuntimeDenied("SESSION_INVALID")
+        if self.session_id is not None and (not isinstance(self.session_id,str) or not _SESSION.fullmatch(self.session_id)):
+            raise RuntimeDenied("SESSION_ID_DENIED")
+
+
+def initialized_notification(session: LegacySession) -> bytes:
+    if not isinstance(session,LegacySession):
+        raise RuntimeDenied("SESSION_INVALID")
+    return encode_message({"jsonrpc":"2.0","method":"notifications/initialized"})
+
+
+def legacy_headers(session: LegacySession) -> dict[str,str]:
+    headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
+             "MCP-Protocol-Version":session.capabilities.version}
+    if session.session_id is not None:
+        headers["Mcp-Session-Id"]=session.session_id
+    return headers
+
