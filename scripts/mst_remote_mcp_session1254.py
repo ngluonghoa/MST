@@ -240,3 +240,18 @@ class ObservedRuntime:
             if self._pending is None or pending is not self._pending:
                 raise ObservedRuntimeDenied("RUNTIME_PENDING_DENIED")
             self._terminal("HELD")
+
+    def close(self) -> None:
+        """Local reference disposal only; not token revocation or secure erasure."""
+        with self._lock:
+            if self._phase not in ("HELD", "RESULT", "CLOSED"):
+                self._terminal("CLOSED")
+
+    def status(self) -> dict[str, object]:
+        """Fixed lifecycle diagnostics, never tokens, URLs, session IDs or remote data."""
+        with self._lock:
+            return {"phase": self._phase, "pending": self._pending is not None,
+                    "authenticated": False, "live_market_data_read": False,
+                    "transport_verified": False, "source_qualified": False,
+                    "retention_authorized": False, "cache_publication_authorized": False,
+                    "trading_authorized": False}
