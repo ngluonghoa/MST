@@ -279,3 +279,14 @@ class ObservedRefreshGuard:
 
     def abandon_ambiguous(self, intent: RefreshIntent) -> None:
         self._guard.abandon_ambiguous(intent)
+
+from scripts.mst_remote_mcp_http1219 import PendingInitialize, prepare_initialize
+
+def observed_initialize(value: ObservedLease, request_id: int, now: datetime) -> PendingInitialize:
+    """Wire-intent only. Caller responses, credentials and rights are not verified."""
+    v = require_observed_lease(value)
+    o = v.policy.registered.qualification.observed
+    p = prepare_initialize(v.lease, request_id, now)
+    if p.request.resource != discovery_provider(o.provider).resource:
+        raise ObservedDenied("OBSERVED_INITIALIZE_DENIED")
+    return p
