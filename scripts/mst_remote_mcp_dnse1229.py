@@ -96,3 +96,23 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
             or q.capabilities != AdvertisedCapabilities(True,True,True,True,True)):
         raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
     return RedirectBinding(RegistrationPolicy("DNSE",q.endpoints,q.capabilities,allow_refresh),redirect_uri)
+
+from scripts.mst_remote_mcp_token1179 import (
+    TokenPolicy, TokenLease, initial_lease, scoped_authorization_url,
+    scoped_code_exchange, InMemoryRefreshGuard,
+)
+from scripts.mst_remote_mcp_oauth1169 import (
+    AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
+)
+
+def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
+                            status: int, content_type: str, body: bytes, *,
+                            requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
+    """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
+    if not isinstance(intent, RegistrationIntent):
+        raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
+    expected = registration_binding(q,intent.binding.redirect_uri,allow_refresh=allow_refresh)
+    if intent != prepare_registration(expected):
+        raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
+    client = registered_client(intent,status,content_type,body)
+    return TokenPolicy(client,requested_scopes,allow_refresh)
