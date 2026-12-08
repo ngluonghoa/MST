@@ -121,3 +121,26 @@ def verify_bundle(body:bytes,run:int,attempt:int,checkout:str) -> tuple:
             or len(b["providers"])!=len(_PROVIDERS)):
         raise EvidenceDenied("METADATA_BUNDLE_DENIED")
     return tuple(verify_receipt(r,n) for n,r in zip(_PROVIDERS,b["providers"]))
+
+def main() -> None:
+    import os
+    from pathlib import Path
+    if (os.environ.get("GITHUB_REPOSITORY")!="ngluonghoa/MST"
+            or os.environ.get("GITHUB_REPOSITORY_ID")!="1450356304"
+            or os.environ.get("GITHUB_EVENT_NAME")!="workflow_dispatch"
+            or os.environ.get("GITHUB_REF")!="refs/heads/main"):
+        raise EvidenceDenied("METADATA_HOSTED_CONTEXT_DENIED")
+    try:
+        run=int(os.environ["GITHUB_RUN_ID"])
+        attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
+        checkout=os.environ["GITHUB_SHA"]
+    except (ValueError,KeyError):
+        raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED") from None
+    body=canonical_bytes(build_bundle(run,attempt,checkout))
+    verify_bundle(body,run,attempt,checkout)
+    with Path("mst-public-mcp-metadata.json").open("xb") as f:
+        f.write(body)
+    print("Public metadata evidence exported; no authentication or market data.")
+
+if __name__=="__main__":
+    main()
