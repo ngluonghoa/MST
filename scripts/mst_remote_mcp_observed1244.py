@@ -120,3 +120,40 @@ def observed_registration(q: QualifiedMetadata, redirect_uri: str, *,
         raise ObservedDenied("OBSERVED_REFRESH_DENIED")
     return RedirectBinding(RegistrationPolicy(o.provider, o.endpoints, o.capabilities,
                                               allow_refresh), redirect_uri)
+
+@dataclass(frozen=True)
+class ObservedClient:
+    qualification: QualifiedMetadata
+    intent: RegistrationIntent = field(repr=False)
+    client: PublicClient = field(repr=False)
+
+def require_client(c: ObservedClient) -> ObservedClient:
+    if not isinstance(c, ObservedClient) or not isinstance(c.intent, RegistrationIntent):
+        raise ObservedDenied("OBSERVED_CLIENT_DENIED")
+    q = require_qualified(c.qualification)
+    b = observed_registration(q, c.intent.binding.redirect_uri,
+                              allow_refresh=c.intent.binding.policy.allow_refresh)
+    o = q.observed
+    if (c.intent != prepare_registration(b) or not isinstance(c.client, PublicClient)
+            or (c.client.provider, c.client.resource, c.client.issuer,
+                c.client.authorization_endpoint, c.client.token_endpoint, c.client.redirect_uri) !=
+               (o.provider, discovery_provider(o.provider).resource, o.endpoints.issuer,
+                o.endpoints.authorization_endpoint, o.endpoints.token_endpoint, b.redirect_uri)):
+        raise ObservedDenied("OBSERVED_CLIENT_DENIED")
+    return c
+
+class ObservedRegistrationGuard:
+    """One-use offline response parser; caller bytes do not attest registration."""
+    def __init__(self, q: QualifiedMetadata, redirect_uri: str, *, allow_refresh: bool = False):
+        self._q = require_qualified(q)
+        self._guard = RegistrationGuard(observed_registration(q, redirect_uri, allow_refresh=allow_refresh))
+
+    def begin(self) -> RegistrationIntent:
+        return self._guard.begin()
+
+    def complete(self, intent: RegistrationIntent, status: int, media: str, body: bytes) -> ObservedClient:
+        c = self._guard.complete(intent, status, media, body)
+        return require_client(ObservedClient(self._q, intent, c))
+
+    def abandon_ambiguous(self, intent: RegistrationIntent) -> None:
+        self._guard.abandon_ambiguous(intent)
