@@ -258,3 +258,24 @@ class ObservedCodeGuard:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._closed = True
             self._pending = None
+
+class ObservedRefreshGuard:
+    """Preserve observed provider binding across one-use offline rotation."""
+    def __init__(self, value: ObservedLease):
+        value = require_observed_lease(value)
+        p = value.policy
+        o = p.registered.qualification.observed
+        if (o.provider != "DNSE" or not o.capabilities.refresh_token
+                or not p.policy.allow_refresh or value.lease.secrets.refresh_token is None):
+            raise ObservedDenied("OBSERVED_REFRESH_DENIED")
+        self._p = p
+        self._guard = InMemoryRefreshGuard(value.lease)
+
+    def begin(self, now: datetime) -> RefreshIntent:
+        return self._guard.begin(now)
+
+    def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
+        return require_observed_lease(ObservedLease(self._p, self._guard.complete(intent, body, now)))
+
+    def abandon_ambiguous(self, intent: RefreshIntent) -> None:
+        self._guard.abandon_ambiguous(intent)
