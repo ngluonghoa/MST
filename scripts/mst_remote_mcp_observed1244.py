@@ -105,3 +105,18 @@ def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
     return qualify_observed(q.observed, q.observed.resource_url, q.resource,
                             q.observed.authorization_url, q.authorization)
+
+from scripts.mst_remote_mcp_dcr1199 import (
+    RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
+    prepare_registration,
+)
+from scripts.mst_remote_mcp_oauth1169 import PublicClient
+
+def observed_registration(q: QualifiedMetadata, redirect_uri: str, *,
+                          allow_refresh: bool = False) -> RedirectBinding:
+    o = require_qualified(q).observed
+    if (type(allow_refresh) is not bool or
+            (allow_refresh and (o.provider != "DNSE" or not o.capabilities.refresh_token))):
+        raise ObservedDenied("OBSERVED_REFRESH_DENIED")
+    return RedirectBinding(RegistrationPolicy(o.provider, o.endpoints, o.capabilities,
+                                              allow_refresh), redirect_uri)
