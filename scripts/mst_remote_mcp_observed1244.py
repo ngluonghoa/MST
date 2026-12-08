@@ -157,3 +157,29 @@ class ObservedRegistrationGuard:
 
     def abandon_ambiguous(self, intent: RegistrationIntent) -> None:
         self._guard.abandon_ambiguous(intent)
+
+from scripts.mst_remote_mcp_token1179 import (
+    TokenPolicy, TokenLease, scoped_authorization_url, scoped_code_exchange,
+    initial_lease, InMemoryRefreshGuard, RefreshIntent,
+)
+from scripts.mst_remote_mcp_oauth1169 import (
+    AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
+)
+
+@dataclass(frozen=True)
+class ObservedTokenPolicy:
+    registered: ObservedClient
+    policy: TokenPolicy = field(repr=False)
+
+def observed_token_policy(c: ObservedClient, requested_scopes: str, *,
+                          max_access_seconds: int = 3600) -> ObservedTokenPolicy:
+    c = require_client(c)
+    return ObservedTokenPolicy(c, TokenPolicy(c.client, requested_scopes,
+                               c.intent.binding.policy.allow_refresh, max_access_seconds))
+
+def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
+    if (not isinstance(p, ObservedTokenPolicy) or not isinstance(p.policy, TokenPolicy)
+            or p != observed_token_policy(p.registered, p.policy.requested_scopes,
+                                          max_access_seconds=p.policy.max_access_seconds)):
+        raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
+    return p
