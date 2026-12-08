@@ -64,3 +64,31 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
 def canonical_bytes(obj: dict) -> bytes:
     return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
                       allow_nan=False).encode("ascii")
+
+def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
+    try:
+        r,a=selected_public_metadata(name,reader)
+        projection=public_projection(name,r,a)
+    except (DiscoveryError,EvidenceDenied):
+        # No remote error text, URLs, body, or credentials in a failed report.
+        return {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}
+    return {"projection":projection,"projection_sha256":hashlib.sha256(canonical_bytes(projection)).hexdigest()}
+
+def verify_receipt(receipt: dict, name: str) -> dict:
+    """Structural/digest check, not an attestation of caller-provided provenance."""
+    if not isinstance(receipt,dict):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
+        return receipt
+    if set(receipt)!={"projection","projection_sha256"} or not isinstance(receipt["projection"],dict):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    p=receipt["projection"]
+    try:
+        expected=public_projection(name,SelectedMetadata(p["resource_url"],p["resource"]),
+                                   SelectedMetadata(p["authorization_url"],p["authorization"]))
+        digest=hashlib.sha256(canonical_bytes(expected)).hexdigest()
+    except (DiscoveryError,EvidenceDenied,KeyError,TypeError,AttributeError,ValueError):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
+    if canonical_bytes(p)!=canonical_bytes(expected) or receipt["projection_sha256"]!=digest:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    return p
