@@ -176,3 +176,17 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
             self._closed = True
             self._pending = None
+
+def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
+    """Refresh only if the observed capability, endpoints and lease all agree."""
+    if not isinstance(lease,TokenLease) or not lease.policy.allow_refresh:
+        raise QualificationDenied("DNSE_REFRESH_DENIED")
+    c = lease.policy.client
+    b = registration_binding(q,c.redirect_uri,allow_refresh=True)
+    e = b.policy.endpoints
+    if (c.provider != "DNSE" or c.resource != discovery_provider("DNSE").resource
+            or (c.issuer,c.authorization_endpoint,c.token_endpoint) !=
+               (e.issuer,e.authorization_endpoint,e.token_endpoint)
+            or lease.secrets.refresh_token is None):
+        raise QualificationDenied("DNSE_REFRESH_BINDING_DENIED")
+    return InMemoryRefreshGuard(lease)
