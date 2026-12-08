@@ -54,3 +54,28 @@ def dnse_observation(run: int, job: int, checkout: str, body: bytes) -> Discover
             or any(caps[k] is not True for k in _CAPS)):
         raise QualificationDenied("DNSE_CAPABILITY_UNVERIFIED")
     return DiscoveryObservation(run, job, checkout, AdvertisedCapabilities(**caps))
+
+@dataclass(frozen=True)
+class DnseQualification:
+    observation: DiscoveryObservation
+    endpoints: AuthorizationMetadata
+    capabilities: AdvertisedCapabilities
+
+def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authorization: bytes) -> DnseQualification:
+    """Require freshly supplied raw metadata; this does not authenticate its transport."""
+    if (not isinstance(observation, DiscoveryObservation)
+            or (observation.run, observation.job, observation.checkout) !=
+            (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
+            or observation.capabilities != AdvertisedCapabilities(True, True, True, True, True)):
+        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    p = discovery_provider("DNSE")
+    try:
+        issuer = resource_issuer(decode_metadata(resource), p)
+        raw = decode_metadata(authorization)
+        endpoints = authorization_metadata(raw, issuer, p)
+        caps = advertised_capabilities(raw, endpoints)
+    except DiscoveryError:
+        raise QualificationDenied("DNSE_METADATA_DENIED") from None
+    if caps != observation.capabilities:
+        raise QualificationDenied("DNSE_CAPABILITY_DRIFT")
+    return DnseQualification(observation, endpoints, caps)
