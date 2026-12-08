@@ -144,3 +144,26 @@ class ObservedRuntime:
             p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
             self._pending = p
             return p
+
+    def complete_list(self, pending: PendingList, reply: ResponseEnvelope,
+                      now: datetime) -> ToolInventory:
+        with self._lock:
+            if self._phase not in ("READY", "PAGING"):
+                raise ObservedRuntimeDenied("RUNTIME_PHASE_DENIED")
+            self._match(self._phase, pending)
+            try:
+                v = self._live(now)
+                if pending.bound is not self._bound or pending.inventory is not self._inventory:
+                    raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT")
+                bound, inventory = accept_list(pending, reply, now)
+                if (bound.lease is not v.lease or not bound.ready
+                        or (not inventory.complete and inventory.pages >= 5)):
+                    raise ObservedRuntimeDenied("RUNTIME_INVENTORY_HOLD")
+                self._bound = bound
+                self._inventory = inventory
+                self._pending = None
+                self._phase = "INVENTORY" if inventory.complete else "PAGING"
+                return inventory
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_LIST_DENIED") from None
