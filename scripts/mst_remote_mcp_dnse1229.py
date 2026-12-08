@@ -116,3 +116,22 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
     client = registered_client(intent,status,content_type,body)
     return TokenPolicy(client,requested_scopes,allow_refresh)
+
+@dataclass(frozen=True)
+class AuthorizationIntent:
+    policy: TokenPolicy
+    session: AuthorizationSession = field(repr=False)
+    url: str = field(repr=False)
+
+def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
+                               ttl_seconds: int = 300) -> AuthorizationIntent:
+    if not isinstance(policy,TokenPolicy) or policy.client.provider != "DNSE":
+        raise QualificationDenied("DNSE_TOKEN_POLICY_DENIED")
+    s = new_session(policy.client,now,ttl_seconds)
+    return AuthorizationIntent(policy,s,scoped_authorization_url(policy,s,now))
+
+def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> None:
+    if (not isinstance(intent,AuthorizationIntent)
+            or intent.policy.client.provider != "DNSE"
+            or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
+        raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
