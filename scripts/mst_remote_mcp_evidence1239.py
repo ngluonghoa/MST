@@ -37,3 +37,30 @@ def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
     # Enforce same host and exact issuer before returning.
     authorization_metadata(auth.metadata,issuer,p)
     return resource,auth
+
+def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetadata) -> dict:
+    """Whitelist only public, verified URL fields and normalized advertised capabilities."""
+    p=discovery_provider(name)
+    issuer=resource_issuer(resource.metadata,p)
+    e=authorization_metadata(auth.metadata,issuer,p)
+    c=advertised_capabilities(auth.metadata,e)
+    if resource.url not in resource_metadata_urls(p) or auth.url not in issuer_metadata_urls(issuer,p):
+        raise EvidenceDenied("METADATA_SOURCE_DENIED")
+    a={"issuer":e.issuer,"authorization_endpoint":e.authorization_endpoint,
+       "token_endpoint":e.token_endpoint,
+       "grant_types_supported":(["authorization_code"] if c.authorization_code else [])+
+                               (["refresh_token"] if c.refresh_token else []),
+       "response_types_supported":["code"] if c.authorization_code else [],
+       "code_challenge_methods_supported":["S256"] if c.pkce_s256 else [],
+       "token_endpoint_auth_methods_supported":["none"] if c.public_client else []}
+    if e.registration_endpoint is not None:
+        a["registration_endpoint"]=e.registration_endpoint
+    return {"provider":name,"status":"PUBLIC_METADATA_ONLY",
+            "resource_url":resource.url,"authorization_url":auth.url,
+            "resource":{"resource":p.resource,"authorization_servers":[issuer]},
+            "authorization":a,"authenticated":False,"live_market_data_read":False,
+            "retention_authorized":False,"cache_publication_authorized":False,"trading_authorized":False}
+
+def canonical_bytes(obj: dict) -> bytes:
+    return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
+                      allow_nan=False).encode("ascii")
