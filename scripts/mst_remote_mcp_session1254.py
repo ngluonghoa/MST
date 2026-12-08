@@ -134,3 +134,13 @@ class ObservedRuntime:
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_NOTIFICATION_DENIED") from None
+
+    def begin_list(self, now: datetime) -> PendingList:
+        with self._lock:
+            self._expect("READY", "PAGING")
+            self._live(now)
+            if self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
+            self._pending = p
+            return p
