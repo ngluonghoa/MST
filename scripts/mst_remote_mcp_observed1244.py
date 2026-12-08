@@ -47,3 +47,34 @@ def require_bundle(bundle: ObservedBundle) -> ObservedBundle:
     if not isinstance(bundle, ObservedBundle):
         raise ObservedDenied("OBSERVED_BUNDLE_DENIED")
     return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
+
+@dataclass(frozen=True)
+class ObservedProvider:
+    bundle: ObservedBundle = field(repr=False)
+    provider: str
+    resource_url: str
+    authorization_url: str
+    endpoints: AuthorizationMetadata
+    capabilities: AdvertisedCapabilities
+    projection_sha256: str
+
+def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
+    checked = require_bundle(bundle)
+    if name not in ("DNSE", "VCBS"):
+        raise ObservedDenied("OBSERVED_PROVIDER_HOLD")
+    rows = verify_bundle(checked.body, RUN, 1, CHECKOUT)
+    p = rows[1 if name == "DNSE" else 2]
+    if p.get("provider") != name or p.get("status") != "PUBLIC_METADATA_ONLY":
+        raise ObservedDenied("OBSERVED_PROVIDER_HOLD")
+    provider = discovery_provider(name)
+    issuer = resource_issuer(p["resource"], provider)
+    endpoints = authorization_metadata(p["authorization"], issuer, provider)
+    caps = advertised_capabilities(p["authorization"], endpoints)
+    return ObservedProvider(checked, name, p["resource_url"], p["authorization_url"],
+                            endpoints, caps, sha256(canonical_bytes(p)).hexdigest())
+
+def require_provider(observed: ObservedProvider) -> ObservedProvider:
+    if (not isinstance(observed, ObservedProvider)
+            or observed != observed_provider(observed.bundle, observed.provider)):
+        raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
+    return observed
