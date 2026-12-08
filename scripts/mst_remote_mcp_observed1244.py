@@ -202,3 +202,59 @@ def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
     p = require_token_policy(a.policy)
     if a.url != scoped_authorization_url(p.policy, a.session, now):
         raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
+
+@dataclass(frozen=True)
+class ObservedLease:
+    policy: ObservedTokenPolicy
+    lease: TokenLease = field(repr=False)
+
+def require_observed_lease(value: ObservedLease) -> ObservedLease:
+    if not isinstance(value, ObservedLease) or not isinstance(value.lease, TokenLease):
+        raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    p = require_token_policy(value.policy)
+    if value.lease.policy != p.policy:
+        raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    return value
+
+@dataclass(frozen=True)
+class ObservedPendingCode:
+    callback: CallbackCode = field(repr=False)
+    exchange: CodeExchangeIntent = field(repr=False)
+
+class ObservedCodeGuard:
+    """Offline one-use latch; no dispatch and no response transport attestation."""
+    def __init__(self, a: ObservedAuthorization, now: datetime):
+        require_authorization(a, now)
+        self._a = a
+        self._consumer = CallbackConsumer(a.session)
+        self._pending: ObservedPendingCode | None = None
+        self._closed = False
+        self._lock = Lock()
+
+    def begin(self, callback: str, now: datetime) -> ObservedPendingCode:
+        with self._lock:
+            if self._closed or self._pending is not None:
+                raise ObservedDenied("OBSERVED_CODE_HOLD")
+            require_authorization(self._a, now)
+            c = self._consumer.consume(callback, now, require_issuer=True)
+            self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
+            return self._pending
+
+    def complete(self, pending: ObservedPendingCode, body: bytes, now: datetime) -> ObservedLease:
+        with self._lock:
+            if self._closed or self._pending is None or pending is not self._pending:
+                raise ObservedDenied("OBSERVED_CODE_HOLD")
+            self._closed = True
+            self._pending = None
+            require_authorization(self._a, now)
+            p = self._a.policy
+            if pending.exchange != scoped_code_exchange(p.policy, pending.callback, now):
+                raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
+            return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
+
+    def abandon_ambiguous(self, pending: ObservedPendingCode) -> None:
+        with self._lock:
+            if self._closed or self._pending is None or pending is not self._pending:
+                raise ObservedDenied("OBSERVED_CODE_HOLD")
+            self._closed = True
+            self._pending = None
