@@ -106,3 +106,31 @@ class ObservedRuntime:
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_INITIALIZE_DENIED") from None
+
+    def begin_notification(self, now: datetime) -> WireRequest:
+        with self._lock:
+            self._expect("INITIALIZED")
+            self._live(now)
+            if self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            p = prepare_initialized(self._bound, now)
+            self._pending = p
+            return p
+
+    def complete_notification(self, pending: WireRequest, reply: ResponseEnvelope,
+                              now: datetime) -> None:
+        with self._lock:
+            self._match("INITIALIZED", pending)
+            try:
+                v = self._live(now)
+                if self._bound is None:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                bound = accept_initialized(self._bound, pending, reply, now)
+                if bound.lease is not v.lease or not bound.ready:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                self._bound = bound
+                self._pending = None
+                self._phase = "READY"
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_NOTIFICATION_DENIED") from None
