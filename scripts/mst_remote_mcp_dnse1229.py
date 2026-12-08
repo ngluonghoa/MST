@@ -79,3 +79,20 @@ def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authori
     if caps != observation.capabilities:
         raise QualificationDenied("DNSE_CAPABILITY_DRIFT")
     return DnseQualification(observation, endpoints, caps)
+
+from scripts.mst_remote_mcp_dcr1199 import (
+    RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
+    prepare_registration, registered_client,
+)
+
+def registration_binding(q: DnseQualification, redirect_uri: str, *,
+                         allow_refresh: bool = False) -> RedirectBinding:
+    """Explicit policy, no network or approval claim."""
+    if (not isinstance(q, DnseQualification)
+            or not isinstance(q.observation, DiscoveryObservation)
+            or (q.observation.run,q.observation.job,q.observation.checkout) !=
+               (DISCOVERY_RUN,DISCOVERY_JOB,DISCOVERY_CHECKOUT)
+            or q.capabilities != q.observation.capabilities
+            or q.capabilities != AdvertisedCapabilities(True,True,True,True,True)):
+        raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
+    return RedirectBinding(RegistrationPolicy("DNSE",q.endpoints,q.capabilities,allow_refresh),redirect_uri)
