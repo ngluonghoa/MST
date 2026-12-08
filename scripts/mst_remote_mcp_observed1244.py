@@ -183,3 +183,22 @@ def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
                                           max_access_seconds=p.policy.max_access_seconds)):
         raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
     return p
+
+@dataclass(frozen=True)
+class ObservedAuthorization:
+    policy: ObservedTokenPolicy
+    session: AuthorizationSession = field(repr=False)
+    url: str = field(repr=False)
+
+def observed_authorization(p: ObservedTokenPolicy, now: datetime, *,
+                           ttl_seconds: int = 300) -> ObservedAuthorization:
+    p = require_token_policy(p)
+    s = new_session(p.policy.client, now, ttl_seconds)
+    return ObservedAuthorization(p, s, scoped_authorization_url(p.policy, s, now))
+
+def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
+    if not isinstance(a, ObservedAuthorization):
+        raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
+    p = require_token_policy(a.policy)
+    if a.url != scoped_authorization_url(p.policy, a.session, now):
+        raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
