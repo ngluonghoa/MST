@@ -8,7 +8,7 @@ class RemoteProviderTests(unittest.TestCase):
         self.assertEqual(remote_provider("VCBS").resource, "https://ai.vcbs.com.vn/api/mcp")
 
     def test_unverified_provider(self):
-        for name in ("DNSE", "ssi", "UNKNOWN"):
+        for name in ("dnse", "ssi", "UNKNOWN"):
             with self.assertRaisesRegex(DiscoveryError, "PROVIDER_ENDPOINT_UNVERIFIED"):
                 remote_provider(name)
 

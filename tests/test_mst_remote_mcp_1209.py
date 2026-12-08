@@ -9,8 +9,17 @@ class DNSEDiscoveryTests(unittest.TestCase):
         p=discovery_provider("DNSE")
         self.assertEqual(p.resource,"https://mcp.dnse.com.vn/mcp")
         self.assertEqual(p.host,"mcp.dnse.com.vn")
-        with self.assertRaises(DiscoveryError):
-            remote_provider("DNSE")
+        # G68 permits a pinned offline intent, not a live MCP dispatch.
+        from unittest.mock import patch
+        from scripts.mst_remote_mcp_discovery1159 import fetch_metadata
+        self.assertEqual(remote_provider("DNSE"), p)
+        for name in ("dnse", "UNKNOWN"):
+            with self.assertRaises(DiscoveryError):
+                remote_provider(name)
+        with patch("scripts.mst_remote_mcp_discovery1159.http.client.HTTPSConnection") as factory:
+            with self.assertRaisesRegex(DiscoveryError, "^METADATA_PATH_DENIED$"):
+                fetch_metadata(p.resource, p)
+            factory.assert_not_called()
         with self.assertRaises(DiscoveryError):
             require_provider_url("https://evil.example/mcp",p)
 

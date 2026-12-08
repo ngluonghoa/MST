@@ -23,21 +23,20 @@ class RemoteProvider:
 
 _PROVIDERS = {
     "SSI": RemoteProvider("SSI", "https://mcp.ssi.com.vn/mcp", "mcp.ssi.com.vn"),
+    "DNSE": RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn"),
     "VCBS": RemoteProvider("VCBS", "https://ai.vcbs.com.vn/api/mcp", "ai.vcbs.com.vn"),
 }
 
 
 def remote_provider(name: str) -> RemoteProvider:
-    """Authorization/runtime registry; DNSE remains unqualified for these operations."""
+    """Offline request-intent registry; no live provider authorization."""
     if name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     return _PROVIDERS[name]
 
 
 def discovery_provider(name: str) -> RemoteProvider:
-    """Public metadata only: official DNSE guide confirms URL, not issuer or credentials."""
-    if name == "DNSE":
-        return RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn")
+    """Public metadata endpoint registry; no credentials or dispatch."""
     return remote_provider(name)
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
