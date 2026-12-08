@@ -1,0 +1,56 @@
+"""DNSE public-discovery-bound offline qualification; never dispatch or grant authority."""
+from dataclasses import dataclass, field
+from datetime import datetime
+from threading import Lock
+from scripts.mst_remote_mcp_discovery1159 import (
+    AdvertisedCapabilities, AuthorizationMetadata, decode_metadata, DiscoveryError,
+    discovery_provider, resource_issuer, authorization_metadata, advertised_capabilities,
+)
+
+class QualificationDenied(ValueError):
+    """Fixed diagnostic, never remote response text."""
+
+DISCOVERY_RUN = 47874269270
+DISCOVERY_JOB = 146821653133
+DISCOVERY_CHECKOUT = "76e69ddae524593cf1dc59cd9ce0e423d57766cb"
+_FLAGS = ("authenticated", "live_market_data_read", "retention_authorized",
+          "cache_publication_authorized", "trading_authorized")
+_CAPS = ("authorization_code", "dynamic_registration", "pkce_s256",
+         "public_client", "refresh_token")
+
+@dataclass(frozen=True)
+class DiscoveryObservation:
+    run: int
+    job: int
+    checkout: str
+    capabilities: AdvertisedCapabilities
+    # These fields describe public metadata only, not authenticated qualification.
+    authenticated: bool = field(default=False, init=False)
+    trading_authorized: bool = field(default=False, init=False)
+
+def dnse_observation(run: int, job: int, checkout: str, body: bytes) -> DiscoveryObservation:
+    """Parse the independently inspected sanitized run; caller bytes are not attestation."""
+    if (type(run) is not int or type(job) is not int
+            or (run, job, checkout) != (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)):
+        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    try:
+        obj = decode_metadata(body)
+    except DiscoveryError:
+        raise QualificationDenied("DISCOVERY_REPORT_DENIED") from None
+    rows = obj.get("providers")
+    if (set(obj) != {"schema", "providers"} or obj["schema"] != "mst.remote_mcp.discovery.v1"
+            or not isinstance(rows, list) or len(rows) != 3):
+        raise QualificationDenied("DISCOVERY_REPORT_DENIED")
+    expected = ("SSI", "DNSE", "VCBS")
+    for name, row in zip(expected, rows):
+        if (not isinstance(row, dict) or row.get("provider") != name
+                or any(row.get(k) is not False for k in _FLAGS)):
+            raise QualificationDenied("DISCOVERY_REPORT_DENIED")
+    dnse = rows[1]
+    caps = dnse.get("advertised")
+    if (dnse.get("status") != "METADATA_ONLY_UNVERIFIED"
+            or set(dnse) != {"provider", "status", "advertised", *_FLAGS}
+            or not isinstance(caps, dict) or set(caps) != set(_CAPS)
+            or any(caps[k] is not True for k in _CAPS)):
+        raise QualificationDenied("DNSE_CAPABILITY_UNVERIFIED")
+    return DiscoveryObservation(run, job, checkout, AdvertisedCapabilities(**caps))
