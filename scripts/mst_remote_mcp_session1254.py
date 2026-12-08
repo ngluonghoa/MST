@@ -192,3 +192,20 @@ class ObservedRuntime:
             self._review = review
             self._phase = "REVIEWED"
             return review
+
+    def begin_read(self, review: RuntimeReview, args: dict[str, object],
+                   now: datetime) -> ReadCallIntent:
+        with self._lock:
+            self._expect("REVIEWED")
+            v = self._live(now)
+            if (self._review is None or review is not self._review or self._bound is None
+                    or review.inventory_sha256 != self._inventory_digest()
+                    or review.provider != v.lease.policy.client.provider):
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
+            p = prepare_read_call(v.lease, self._bound.session, review.tool,
+                                  self._inventory, review.rules, args,
+                                  self._bound.last_id + 1, now)
+            if p.resource != v.lease.policy.client.resource or p.provider != review.provider:
+                raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+            self._pending = p
+            return p
