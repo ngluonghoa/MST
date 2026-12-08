@@ -92,3 +92,32 @@ def verify_receipt(receipt: dict, name: str) -> dict:
     if canonical_bytes(p)!=canonical_bytes(expected) or receipt["projection_sha256"]!=digest:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     return p
+
+_PROVIDERS=("SSI","DNSE","VCBS")
+_SCHEMA="mst.public_mcp.metadata.v1"
+
+def _identity(run:int,attempt:int,checkout:str) -> None:
+    if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
+            or not isinstance(checkout,str) or not re.fullmatch(r"[0-9a-f]{40}",checkout)
+            or checkout=="0"*40):
+        raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")
+
+def build_bundle(run:int,attempt:int,checkout:str,reader:MetadataReader=fetch_metadata) -> dict:
+    _identity(run,attempt,checkout)
+    return {"schema":_SCHEMA,"run":run,"attempt":attempt,"checkout":checkout,
+            "providers":[metadata_receipt(n,reader) for n in _PROVIDERS],
+            "acceptance_authority":False}
+
+def verify_bundle(body:bytes,run:int,attempt:int,checkout:str) -> tuple:
+    _identity(run,attempt,checkout)
+    try:
+        b=decode_metadata(body)
+    except DiscoveryError:
+        raise EvidenceDenied("METADATA_BUNDLE_DENIED") from None
+    if (set(b)!={"schema","run","attempt","checkout","providers","acceptance_authority"}
+            or b["schema"]!=_SCHEMA or type(b["run"]) is not int or type(b["attempt"]) is not int
+            or (b["run"],b["attempt"],b["checkout"])!=(run,attempt,checkout)
+            or b["acceptance_authority"] is not False or not isinstance(b["providers"],list)
+            or len(b["providers"])!=len(_PROVIDERS)):
+        raise EvidenceDenied("METADATA_BUNDLE_DENIED")
+    return tuple(verify_receipt(r,n) for n,r in zip(_PROVIDERS,b["providers"]))
