@@ -135,3 +135,44 @@ def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> 
             or intent.policy.client.provider != "DNSE"
             or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
         raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
+
+@dataclass(frozen=True)
+class PendingCodeExchange:
+    result: CallbackCode = field(repr=False)
+    exchange: CodeExchangeIntent = field(repr=False)
+
+class DnseCodeGuard:
+    """Single-process one-use exchange intent and response binding, no POST."""
+    def __init__(self, intent: AuthorizationIntent, now: datetime):
+        require_authorization_intent(intent,now)
+        self._intent = intent
+        self._consumer = CallbackConsumer(intent.session)
+        self._pending = None
+        self._closed = False
+        self._lock = Lock()
+
+    def begin(self, callback: str, now: datetime) -> PendingCodeExchange:
+        with self._lock:
+            if self._closed or self._pending is not None:
+                raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
+            require_authorization_intent(self._intent,now)
+            result = self._consumer.consume(callback,now,require_issuer=True)
+            self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
+            return self._pending
+
+    def complete(self, pending: PendingCodeExchange, body: bytes, now: datetime) -> TokenLease:
+        with self._lock:
+            if self._closed or self._pending is None or pending is not self._pending:
+                raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
+            self._closed = True
+            self._pending = None
+            if pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now):
+                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+            return initial_lease(self._intent.policy,pending.result,body,now)
+
+    def abandon_ambiguous(self, pending: PendingCodeExchange) -> None:
+        with self._lock:
+            if self._closed or self._pending is None or pending is not self._pending:
+                raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
+            self._closed = True
+            self._pending = None
