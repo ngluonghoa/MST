@@ -24,6 +24,7 @@ class RegistrationPolicy:
     provider: str
     endpoints: AuthorizationMetadata
     capabilities: AdvertisedCapabilities
+    allow_refresh: bool = False
 
     def __post_init__(self):
         if self.provider not in ("VCBS", "DNSE") or not isinstance(self.endpoints, AuthorizationMetadata):
@@ -42,6 +43,9 @@ class RegistrationPolicy:
             getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
+        if (type(self.allow_refresh) is not bool or (self.allow_refresh and
+                (self.provider != "DNSE" or c.refresh_token is not True))):
+            raise RegistrationDenied("REGISTRATION_REFRESH_DENIED")
 
 @dataclass(frozen=True)
 class RedirectBinding:
@@ -59,7 +63,7 @@ def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
     return {
         "client_name": "MST",
         "redirect_uris": [binding.redirect_uri],
-        "grant_types": ["authorization_code"],
+        "grant_types": ["authorization_code", "refresh_token"] if binding.policy.allow_refresh else ["authorization_code"],
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
     }
