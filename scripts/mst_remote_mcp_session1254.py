@@ -1,0 +1,90 @@
+"""Observed-provider, single-use MCP session composition; caller bytes only.
+
+No network dispatch, transport attestation, credential storage, consent or authority.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from hashlib import sha256
+from threading import Lock
+
+from scripts.mst_remote_mcp_observed1244 import (
+    ObservedLease, require_observed_lease, observed_initialize,
+)
+from scripts.mst_remote_mcp_token1179 import bearer_value
+from scripts.mst_remote_mcp_http1219 import (
+    PendingInitialize, BoundSession, WireRequest, PendingList, ResponseEnvelope,
+    accept_initialize, prepare_initialized, accept_initialized, prepare_list,
+    accept_list, response_header, rpc_response,
+)
+from scripts.mst_remote_mcp_runtime1189 import (
+    ToolInventory, ReviewedReadTool, ArgumentRule, ReadCallIntent,
+    require_reviewed_tool, prepare_read_call, read_result,
+)
+from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
+
+
+class ObservedRuntimeDenied(ValueError):
+    """Fixed, redacted diagnostic."""
+
+
+@dataclass(frozen=True)
+class RuntimeReview:
+    provider: str
+    inventory_sha256: str
+    tool: ReviewedReadTool = field(repr=False)
+    rules: tuple[ArgumentRule, ...] = field(repr=False)
+
+
+class ObservedRuntime:
+    """One process-local session, one pending request, no transport."""
+
+    def __init__(self, value: ObservedLease, now: datetime):
+        self._value: ObservedLease | None = require_observed_lease(value)
+        self._bound: BoundSession | None = None
+        self._inventory = ToolInventory()
+        self._review: RuntimeReview | None = None
+        self._pending: object | None = None
+        self._phase = "NEW"
+        self._lock = Lock()
+        self._live(now)
+
+    def _terminal(self, phase: str) -> None:
+        # Drop owned references; Python cannot guarantee physical memory erasure.
+        self._value = None
+        self._bound = None
+        self._inventory = ToolInventory()
+        self._review = None
+        self._pending = None
+        self._phase = phase
+
+    def _live(self, now: datetime) -> ObservedLease:
+        if self._value is None:
+            raise ObservedRuntimeDenied("RUNTIME_TERMINAL")
+        try:
+            v = require_observed_lease(self._value)
+            c = v.lease.policy.client
+            bearer_value(v.lease, c, c.resource, now)
+            if self._bound is not None and self._bound.lease is not v.lease:
+                raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+            return v
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_LEASE_DENIED") from None
+
+    def _expect(self, *phases: str) -> None:
+        if self._phase not in phases or self._pending is not None:
+            raise ObservedRuntimeDenied("RUNTIME_PHASE_DENIED")
+
+    def _match(self, phase: str, pending: object) -> None:
+        if self._phase != phase or self._pending is None or pending is not self._pending:
+            raise ObservedRuntimeDenied("RUNTIME_PENDING_DENIED")
+
+    def begin_initialize(self, request_id: int, now: datetime) -> PendingInitialize:
+        with self._lock:
+            self._expect("NEW")
+            v = self._live(now)
+            p = observed_initialize(v, request_id, now)
+            self._pending = p
+            return p
