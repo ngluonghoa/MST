@@ -78,3 +78,30 @@ def require_provider(observed: ObservedProvider) -> ObservedProvider:
             or observed != observed_provider(observed.bundle, observed.provider)):
         raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
     return observed
+
+@dataclass(frozen=True)
+class QualifiedMetadata:
+    observed: ObservedProvider
+    resource: bytes = field(repr=False)
+    authorization: bytes = field(repr=False)
+
+def qualify_observed(observed: ObservedProvider, resource_url: str, resource: bytes,
+                     authorization_url: str, authorization: bytes) -> QualifiedMetadata:
+    """Compare caller bytes only; no claim of fresh HTTP provenance."""
+    o = require_provider(observed)
+    if (resource_url, authorization_url) != (o.resource_url, o.authorization_url):
+        raise ObservedDenied("OBSERVED_SOURCE_DRIFT")
+    try:
+        p = public_projection(o.provider, SelectedMetadata(resource_url, decode_metadata(resource)),
+                              SelectedMetadata(authorization_url, decode_metadata(authorization)))
+    except (EvidenceDenied, DiscoveryError):
+        raise ObservedDenied("OBSERVED_METADATA_DENIED") from None
+    if sha256(canonical_bytes(p)).hexdigest() != o.projection_sha256:
+        raise ObservedDenied("OBSERVED_PROJECTION_DRIFT")
+    return QualifiedMetadata(o, resource, authorization)
+
+def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
+    if not isinstance(q, QualifiedMetadata):
+        raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
+    return qualify_observed(q.observed, q.observed.resource_url, q.resource,
+                            q.observed.authorization_url, q.authorization)
