@@ -167,3 +167,28 @@ class ObservedRuntime:
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_LIST_DENIED") from None
+
+    def _inventory_digest(self) -> str:
+        if not self._inventory.complete or self._bound is None:
+            raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DENIED")
+        rows = [{"name": t.name, "schema_sha256": t.schema_sha256}
+                for t in self._inventory.tools]
+        return sha256(canonical_bytes({"provider": self._bound.lease.policy.client.provider,
+                                      "last_id": self._bound.last_id, "tools": rows})).hexdigest()
+
+    def review_tool(self, tool: ReviewedReadTool, rules: tuple[ArgumentRule, ...],
+                    now: datetime) -> RuntimeReview:
+        """Explicit caller review, not provider consent or proof of read-only semantics."""
+        with self._lock:
+            self._expect("INVENTORY")
+            v = self._live(now)
+            if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
+                    or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
+                    or len({r.name for r in rules}) != len(rules)):
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DENIED")
+            provider = v.lease.policy.client.provider
+            require_reviewed_tool(tool, provider, self._inventory)
+            review = RuntimeReview(provider, self._inventory_digest(), tool, rules)
+            self._review = review
+            self._phase = "REVIEWED"
+            return review
