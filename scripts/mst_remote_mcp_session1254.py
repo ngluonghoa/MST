@@ -209,3 +209,27 @@ class ObservedRuntime:
                 raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
             self._pending = p
             return p
+
+    def complete_read(self, pending: ReadCallIntent, reply: ResponseEnvelope,
+                      now: datetime) -> tuple[dict[str, object], dict[str, object]]:
+        with self._lock:
+            self._match("REVIEWED", pending)
+            try:
+                v = self._live(now)
+                if self._bound is None or self._review is None:
+                    raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                if (pending.request_id != self._bound.last_id + 1
+                        or pending.provider != v.lease.policy.client.provider
+                        or pending.resource != v.lease.policy.client.resource
+                        or self._review.inventory_sha256 != self._inventory_digest()):
+                    raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                session = response_header(reply, "Mcp-Session-Id")
+                if session is not None and session != self._bound.session.session_id:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DRIFT")
+                data, receipt = read_result(pending, rpc_response(reply, pending.request_id))
+                receipt = dict(receipt, authenticated=False, live_market_data_read=False)
+                self._terminal("RESULT")
+                return data, receipt
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_READ_RESPONSE_DENIED") from None
