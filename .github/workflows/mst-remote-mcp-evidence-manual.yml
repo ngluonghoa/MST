@@ -1,0 +1,32 @@
+name: MST remote MCP public evidence export - MANUAL
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Public metadata projection only; no credentials or market data
+        required: true
+        type: choice
+        default: 'NO'
+        options: ['NO', 'DISCOVER_ONLY']
+permissions:
+  contents: read
+jobs:
+  export:
+    if: ${{ github.repository == 'ngluonghoa/MST' && github.repository_id == '1450356304' && github.repository_owner_id == '353049266' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.confirm == 'DISCOVER_ONLY' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Export bounded public metadata projection
+        run: python -m scripts.mst_remote_mcp_evidence1239
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-public-mcp-metadata-${{ github.run_id }}-${{ github.run_attempt }}
+          path: mst-public-mcp-metadata.json
+          if-no-files-found: error
+          retention-days: 7

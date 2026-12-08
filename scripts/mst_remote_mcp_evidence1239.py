@@ -1,0 +1,146 @@
+"""Public MCP metadata evidence, sanitized and non-authoritative; no credentials."""
+from dataclasses import dataclass
+import hashlib
+import json
+import re
+from scripts.mst_remote_mcp_discovery1159 import (
+    DiscoveryError, MetadataNotFound, MetadataReader, discovery_provider,
+    resource_metadata_urls, issuer_metadata_urls, resource_issuer,
+    authorization_metadata, advertised_capabilities, decode_metadata, fetch_metadata,
+)
+
+class EvidenceDenied(ValueError):
+    """Fixed diagnostic; never include remote response text."""
+
+@dataclass(frozen=True)
+class SelectedMetadata:
+    url: str
+    metadata: dict[str, object]
+
+def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> SelectedMetadata:
+    """Record exact successful candidate; only a missing resource permits fallback."""
+    for url in urls:
+        try:
+            obj=reader(url,provider)
+        except MetadataNotFound:
+            continue
+        if not isinstance(obj,dict):
+            raise EvidenceDenied("METADATA_OBJECT_REQUIRED")
+        return SelectedMetadata(url,obj)
+    raise MetadataNotFound("METADATA_NOT_FOUND")
+
+def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
+    p=discovery_provider(name)
+    resource=select_metadata(resource_metadata_urls(p),p,reader)
+    issuer=resource_issuer(resource.metadata,p)
+    auth=select_metadata(issuer_metadata_urls(issuer,p),p,reader)
+    # Enforce same host and exact issuer before returning.
+    authorization_metadata(auth.metadata,issuer,p)
+    return resource,auth
+
+def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetadata) -> dict:
+    """Whitelist only public, verified URL fields and normalized advertised capabilities."""
+    p=discovery_provider(name)
+    issuer=resource_issuer(resource.metadata,p)
+    e=authorization_metadata(auth.metadata,issuer,p)
+    c=advertised_capabilities(auth.metadata,e)
+    if resource.url not in resource_metadata_urls(p) or auth.url not in issuer_metadata_urls(issuer,p):
+        raise EvidenceDenied("METADATA_SOURCE_DENIED")
+    a={"issuer":e.issuer,"authorization_endpoint":e.authorization_endpoint,
+       "token_endpoint":e.token_endpoint,
+       "grant_types_supported":(["authorization_code"] if c.authorization_code else [])+
+                               (["refresh_token"] if c.refresh_token else []),
+       "response_types_supported":["code"] if c.authorization_code else [],
+       "code_challenge_methods_supported":["S256"] if c.pkce_s256 else [],
+       "token_endpoint_auth_methods_supported":["none"] if c.public_client else []}
+    if e.registration_endpoint is not None:
+        a["registration_endpoint"]=e.registration_endpoint
+    return {"provider":name,"status":"PUBLIC_METADATA_ONLY",
+            "resource_url":resource.url,"authorization_url":auth.url,
+            "resource":{"resource":p.resource,"authorization_servers":[issuer]},
+            "authorization":a,"authenticated":False,"live_market_data_read":False,
+            "retention_authorized":False,"cache_publication_authorized":False,"trading_authorized":False}
+
+def canonical_bytes(obj: dict) -> bytes:
+    return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
+                      allow_nan=False).encode("ascii")
+
+def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
+    try:
+        r,a=selected_public_metadata(name,reader)
+        projection=public_projection(name,r,a)
+    except (DiscoveryError,EvidenceDenied):
+        # No remote error text, URLs, body, or credentials in a failed report.
+        return {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}
+    return {"projection":projection,"projection_sha256":hashlib.sha256(canonical_bytes(projection)).hexdigest()}
+
+def verify_receipt(receipt: dict, name: str) -> dict:
+    """Structural/digest check, not an attestation of caller-provided provenance."""
+    if not isinstance(receipt,dict):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
+        return receipt
+    if set(receipt)!={"projection","projection_sha256"} or not isinstance(receipt["projection"],dict):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    p=receipt["projection"]
+    try:
+        expected=public_projection(name,SelectedMetadata(p["resource_url"],p["resource"]),
+                                   SelectedMetadata(p["authorization_url"],p["authorization"]))
+        digest=hashlib.sha256(canonical_bytes(expected)).hexdigest()
+    except (DiscoveryError,EvidenceDenied,KeyError,TypeError,AttributeError,ValueError):
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
+    if canonical_bytes(p)!=canonical_bytes(expected) or receipt["projection_sha256"]!=digest:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    return p
+
+_PROVIDERS=("SSI","DNSE","VCBS")
+_SCHEMA="mst.public_mcp.metadata.v1"
+
+def _identity(run:int,attempt:int,checkout:str) -> None:
+    if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
+            or not isinstance(checkout,str) or not re.fullmatch(r"[0-9a-f]{40}",checkout)
+            or checkout=="0"*40):
+        raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")
+
+def build_bundle(run:int,attempt:int,checkout:str,reader:MetadataReader=fetch_metadata) -> dict:
+    _identity(run,attempt,checkout)
+    return {"schema":_SCHEMA,"run":run,"attempt":attempt,"checkout":checkout,
+            "providers":[metadata_receipt(n,reader) for n in _PROVIDERS],
+            "acceptance_authority":False}
+
+def verify_bundle(body:bytes,run:int,attempt:int,checkout:str) -> tuple:
+    _identity(run,attempt,checkout)
+    try:
+        b=decode_metadata(body)
+    except DiscoveryError:
+        raise EvidenceDenied("METADATA_BUNDLE_DENIED") from None
+    if (set(b)!={"schema","run","attempt","checkout","providers","acceptance_authority"}
+            or b["schema"]!=_SCHEMA or type(b["run"]) is not int or type(b["attempt"]) is not int
+            or (b["run"],b["attempt"],b["checkout"])!=(run,attempt,checkout)
+            or b["acceptance_authority"] is not False or not isinstance(b["providers"],list)
+            or len(b["providers"])!=len(_PROVIDERS)):
+        raise EvidenceDenied("METADATA_BUNDLE_DENIED")
+    return tuple(verify_receipt(r,n) for n,r in zip(_PROVIDERS,b["providers"]))
+
+def main() -> None:
+    import os
+    from pathlib import Path
+    if (os.environ.get("GITHUB_REPOSITORY")!="ngluonghoa/MST"
+            or os.environ.get("GITHUB_REPOSITORY_ID")!="1450356304"
+            or os.environ.get("GITHUB_EVENT_NAME")!="workflow_dispatch"
+            or os.environ.get("GITHUB_REF")!="refs/heads/main"):
+        raise EvidenceDenied("METADATA_HOSTED_CONTEXT_DENIED")
+    try:
+        run=int(os.environ["GITHUB_RUN_ID"])
+        attempt=int(os.environ["GITHUB_RUN_ATTEMPT"])
+        checkout=os.environ["GITHUB_SHA"]
+    except (ValueError,KeyError):
+        raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED") from None
+    body=canonical_bytes(build_bundle(run,attempt,checkout))
+    verify_bundle(body,run,attempt,checkout)
+    with Path("mst-public-mcp-metadata.json").open("xb") as f:
+        f.write(body)
+    print("Public metadata evidence exported; no authentication or market data.")
+
+if __name__=="__main__":
+    main()
