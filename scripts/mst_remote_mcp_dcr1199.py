@@ -1,4 +1,4 @@
-"""VCBS dynamic client registration offline contract; no network or authority."""
+"""VCBS/DNSE dynamic client registration offline contract; no network or authority."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,7 +26,7 @@ class RegistrationPolicy:
     capabilities: AdvertisedCapabilities
 
     def __post_init__(self):
-        if self.provider != "VCBS" or not isinstance(self.endpoints, AuthorizationMetadata):
+        if self.provider not in ("VCBS", "DNSE") or not isinstance(self.endpoints, AuthorizationMetadata):
             raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
         p = remote_provider(self.provider)
         e = self.endpoints
