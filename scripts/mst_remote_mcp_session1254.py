@@ -88,3 +88,21 @@ class ObservedRuntime:
             p = observed_initialize(v, request_id, now)
             self._pending = p
             return p
+
+    def complete_initialize(self, pending: PendingInitialize, reply: ResponseEnvelope,
+                            now: datetime) -> None:
+        with self._lock:
+            self._match("NEW", pending)
+            try:
+                v = self._live(now)
+                bound = accept_initialize(pending, reply, now)
+                caps = bound.session.capabilities
+                if (bound.lease is not v.lease or bound.ready
+                        or not caps.tools_supported or caps.list_changed):
+                    raise ObservedRuntimeDenied("RUNTIME_CAPABILITY_HOLD")
+                self._bound = bound
+                self._pending = None
+                self._phase = "INITIALIZED"
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_INITIALIZE_DENIED") from None
