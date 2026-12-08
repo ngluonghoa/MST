@@ -233,3 +233,10 @@ class ObservedRuntime:
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_READ_RESPONSE_DENIED") from None
+
+    def abandon_ambiguous(self, pending: object) -> None:
+        """Never retry a possibly dispatched request or reopen this session."""
+        with self._lock:
+            if self._pending is None or pending is not self._pending:
+                raise ObservedRuntimeDenied("RUNTIME_PENDING_DENIED")
+            self._terminal("HELD")
