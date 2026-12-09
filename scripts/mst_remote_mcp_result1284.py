@@ -37,3 +37,10 @@ def content_block(result: dict) -> dict | None:
     return blocks[0]
 
 
+def text_content(block: dict) -> str:
+    if (type(block) is not dict or set(block) != {"type", "text"}
+            or block.get("type") != "text" or type(block.get("text")) is not str):
+        raise ResultDenied("RESULT_TEXT_BLOCK_UNSUPPORTED")
+    return block["text"]
+
+
