@@ -98,3 +98,18 @@ def require_string_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None
         if name in by_name and any(len(v) < low or (high is not None and len(v) > high)
                                    for v in by_name[name].allowed):
             raise SchemaDenied("SCHEMA_STRING_VALUE_DENIED")
+
+def require_integer_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    by_name = {r.name: r for r in rules}
+    for name, prop in schema.get("properties", {}).items():
+        if prop["type"] != "integer":
+            continue
+        low, high = prop.get("minimum"), prop.get("maximum")
+        if (("minimum" in prop and type(low) is not int)
+                or ("maximum" in prop and type(high) is not int)
+                or (low is not None and high is not None and low > high)):
+            raise SchemaDenied("SCHEMA_INTEGER_BOUND_DENIED")
+        if name in by_name and any((low is not None and v < low) or
+                                   (high is not None and v > high)
+                                   for v in by_name[name].allowed):
+            raise SchemaDenied("SCHEMA_INTEGER_VALUE_DENIED")
