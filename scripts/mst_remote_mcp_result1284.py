@@ -1,0 +1,21 @@
+"""Offline MCP result-representation checks; never provider or transport attestation."""
+from __future__ import annotations
+
+from hashlib import sha256
+from scripts.mst_remote_mcp_runtime1189 import rpc_result, decode_message, encode_message
+from scripts.mst_remote_mcp_output1274 import _payload_budget
+
+
+class ResultDenied(ValueError):
+    """Fixed, redacted diagnostic."""
+
+
+def result_envelope(body: bytes, request_id: int) -> dict:
+    obj = rpc_result(body, request_id)
+    if not set(obj) <= {"structuredContent", "content", "isError", "_meta"}:
+        raise ResultDenied("RESULT_FIELDS_UNSUPPORTED")
+    if type(obj.get("isError", False)) is not bool or obj.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
+    return obj
+
+
