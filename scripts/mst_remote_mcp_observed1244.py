@@ -253,26 +253,35 @@ class ObservedCodeGuard:
     """Offline one-use latch; no dispatch and no response transport attestation."""
     def __init__(self, a: ObservedAuthorization, now: datetime):
         require_authorization(a, now)
-        self._a = a
+        self._a: ObservedAuthorization | None = a
         self._authorization_pin = auth_snapshot(a)
-        self._last_now = now
-        self._consumer = CallbackConsumer(a.session)
+        self._last_now: datetime | None = now
+        self._consumer: CallbackConsumer | None = CallbackConsumer(a.session)
         self._pending: ObservedPendingCode | None = None
         self._exchange_pin: object = None
         self._closed = False
         self._lock = Lock()
 
+    def _drop(self) -> None:
+        self._closed = True
+        self._pending = None
+        self._exchange_pin = None
+        self._authorization_pin = None
+        self._a = None
+        self._consumer = None
+        self._last_now = None
+
     def _check_authorization(self, now: datetime) -> None:
         try:
-            if type(now) is not datetime or now.tzinfo is not timezone.utc or now < self._last_now:
+            if (self._a is None or self._last_now is None or type(now) is not datetime
+                    or now.tzinfo is not timezone.utc or now < self._last_now):
                 raise ObservedDenied("OBSERVED_CODE_CLOCK_ROLLBACK")
             require_authorization(self._a, now)
             if self._authorization_pin != auth_snapshot(self._a):
                 raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT")
             self._last_now = now
         except (ValueError, TypeError, AttributeError):
-            self._closed = True
-            self._pending = None
+            self._drop()
             raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT") from None
 
     def begin(self, callback: str, now: datetime) -> ObservedPendingCode:
@@ -280,10 +289,16 @@ class ObservedCodeGuard:
             if self._closed or self._pending is not None:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._check_authorization(now)
+            if self._consumer is None or self._a is None:
+                raise ObservedDenied("OBSERVED_CODE_HOLD")
             c = self._consumer.consume(callback, now, require_issuer=True)
-            self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
-            self._exchange_pin = auth_snapshot(self._pending)
-            return self._pending
+            try:
+                self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
+                self._exchange_pin = auth_snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise ObservedDenied("OBSERVED_EXCHANGE_DENIED") from None
 
     def complete(self, pending: ObservedPendingCode, body: bytes, now: datetime) -> ObservedLease:
         with self._lock:
@@ -292,20 +307,23 @@ class ObservedCodeGuard:
             self._closed = True
             self._pending = None
             pin, self._exchange_pin = self._exchange_pin, None
-            self._check_authorization(now)
-            p = self._a.policy
-            if (pin != auth_snapshot(pending)
-                    or pending.exchange != scoped_code_exchange(p.policy, pending.callback, now)):
-                raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
-            return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
+            try:
+                self._check_authorization(now)
+                if self._a is None:
+                    raise ObservedDenied("OBSERVED_CODE_HOLD")
+                p = self._a.policy
+                if (pin != auth_snapshot(pending)
+                        or pending.exchange != scoped_code_exchange(p.policy, pending.callback, now)):
+                    raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
+                return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
+            finally:
+                self._drop()
 
     def abandon_ambiguous(self, pending: ObservedPendingCode) -> None:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
-            self._closed = True
-            self._pending = None
-            self._exchange_pin = None
+            self._drop()
 
 class ObservedRefreshGuard:
     """Preserve observed provider binding across one-use offline rotation."""
