@@ -255,6 +255,7 @@ class ObservedCodeGuard:
         require_authorization(a, now)
         self._a = a
         self._authorization_pin = auth_snapshot(a)
+        self._last_now = now
         self._consumer = CallbackConsumer(a.session)
         self._pending: ObservedPendingCode | None = None
         self._exchange_pin: object = None
@@ -263,9 +264,12 @@ class ObservedCodeGuard:
 
     def _check_authorization(self, now: datetime) -> None:
         try:
+            if type(now) is not datetime or now.tzinfo is not timezone.utc or now < self._last_now:
+                raise ObservedDenied("OBSERVED_CODE_CLOCK_ROLLBACK")
             require_authorization(self._a, now)
             if self._authorization_pin != auth_snapshot(self._a):
                 raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT")
+            self._last_now = now
         except (ValueError, TypeError, AttributeError):
             self._closed = True
             self._pending = None
