@@ -213,6 +213,12 @@ class ObservedRuntime:
                     or review.inventory_sha256 != self._inventory_digest()
                     or review.provider != v.lease.policy.client.provider):
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
+            try:
+                require_schema_rules(self._schemas.get(review.tool.name, b""),
+                                     review.tool.schema_sha256, review.rules)
+            except ValueError:
+                self._terminal("HELD")
+                raise SchemaDenied("SCHEMA_READ_REVALIDATION_DENIED") from None
             p = prepare_read_call(v.lease, self._bound.session, review.tool,
                                   self._inventory, review.rules, args,
                                   self._bound.last_id + 1, now)
