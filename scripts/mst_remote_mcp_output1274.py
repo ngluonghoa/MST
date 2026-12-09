@@ -32,3 +32,32 @@ def load_output(body: bytes, digest: str) -> dict:
     if obj.get("type") != "object" or encode_message(obj) != body:
         raise OutputDenied("OUTPUT_ROOT_DENIED")
     return obj
+
+_COMMON = frozenset({"type", "title", "description", "enum"})
+_KEYS = {
+    "object": _COMMON | {"properties", "required", "additionalProperties"},
+    "array": _COMMON | {"items", "minItems", "maxItems"},
+    "string": _COMMON | {"minLength", "maxLength"},
+    "integer": _COMMON | {"minimum", "maximum"},
+    "number": _COMMON | {"minimum", "maximum"},
+    "boolean": _COMMON,
+    "null": _COMMON,
+}
+
+
+def output_kind(schema: dict) -> str:
+    if not isinstance(schema, dict):
+        raise OutputDenied("OUTPUT_NODE_DENIED")
+    kind = schema.get("type")
+    if not isinstance(kind, str) or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
+        raise OutputDenied("OUTPUT_VOCABULARY_DENIED")
+    for key in ("title", "description"):
+        if key in schema and (not isinstance(schema[key], str) or len(schema[key]) > 4096):
+            raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
+    return kind
+
+
+def scalar_matches(kind: str, value: object) -> bool:
+    if kind == "number":
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+    return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
