@@ -59,6 +59,7 @@ class ObservedRuntime:
         self._phase_wire: tuple | None = None
         self._phase = "NEW"
         self._lock = Lock()
+        self._last_now: datetime | None = None
         self._live(now)
 
     def _terminal(self, phase: str) -> None:
@@ -74,6 +75,7 @@ class ObservedRuntime:
         self._pending = None
         self._read_wire = None
         self._phase_wire = None
+        self._last_now = None
         self._phase = phase
 
     def _live(self, now: datetime) -> ObservedLease:
@@ -83,8 +85,11 @@ class ObservedRuntime:
             v = require_observed_lease(self._value)
             c = v.lease.policy.client
             bearer_value(v.lease, c, c.resource, now)
+            if self._last_now is not None and now < self._last_now:
+                raise BindingDenied("BINDING_CLOCK_ROLLBACK")
             if self._bound is not None and self._bound.lease is not v.lease:
                 raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+            self._last_now = now
             return v
         except (ValueError, TypeError, AttributeError):
             self._terminal("HELD")
