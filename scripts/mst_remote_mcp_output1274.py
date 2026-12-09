@@ -61,3 +61,39 @@ def scalar_matches(kind: str, value: object) -> bool:
     if kind == "number":
         return type(value) is int or (type(value) is float and math.isfinite(value))
     return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
+
+def _bounds(schema: dict, lo: str, hi: str, kind: str) -> tuple:
+    low, high = schema.get(lo), schema.get(hi)
+    for key, value in ((lo, low), (hi, high)):
+        if key in schema and (not scalar_matches(kind, value) or
+                              (kind == "integer" and lo in ("minLength", "minItems") and value < 0)):
+            raise OutputDenied("OUTPUT_BOUND_DENIED")
+    if low is not None and high is not None and low > high:
+        raise OutputDenied("OUTPUT_BOUND_DENIED")
+    return low, high
+
+
+def _enum(schema: dict, kind: str) -> list | None:
+    if "enum" not in schema:
+        return None
+    values = schema["enum"]
+    if (kind in ("object", "array") or not isinstance(values, list) or not 1 <= len(values) <= 100
+            or any(not scalar_matches(kind, v) for v in values)
+            or len(set(values)) != len(values)):
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
+    return values
+
+
+def scalar_constraints(schema: dict, value: object) -> None:
+    kind = output_kind(schema)
+    if not scalar_matches(kind, value):
+        raise OutputDenied("OUTPUT_SCALAR_DENIED")
+    if kind in ("string", "number", "integer"):
+        low, high = (_bounds(schema, "minLength", "maxLength", "integer") if kind == "string"
+                     else _bounds(schema, "minimum", "maximum", kind))
+        actual = len(value) if kind == "string" else value
+        if (low is not None and actual < low) or (high is not None and actual > high):
+            raise OutputDenied("OUTPUT_VALUE_BOUND_DENIED")
+    values = _enum(schema, kind)
+    if values is not None and value not in values:
+        raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
