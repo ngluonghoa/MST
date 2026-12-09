@@ -97,3 +97,23 @@ def scalar_constraints(schema: dict, value: object) -> None:
     values = _enum(schema, kind)
     if values is not None and value not in values:
         raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
+
+def _object_shape(schema: dict) -> tuple[dict, list, bool]:
+    props, required, extra = schema.get("properties", {}), schema.get("required", []), schema.get("additionalProperties", True)
+    if (not isinstance(props, dict) or len(props) > 100
+            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in props)
+            or not isinstance(required, list) or len(required) > 100
+            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in required)
+            or len(set(required)) != len(required) or type(extra) is not bool
+            or (not extra and not set(required) <= set(props))):
+        raise OutputDenied("OUTPUT_OBJECT_SHAPE_DENIED")
+    return props, required, extra
+
+
+def object_children(schema: dict, value: object) -> tuple:
+    if output_kind(schema) != "object" or type(value) is not dict or len(value) > 100:
+        raise OutputDenied("OUTPUT_OBJECT_DENIED")
+    props, required, extra = _object_shape(schema)
+    if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
+        raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
+    return tuple((props[k], v) for k, v in value.items() if k in props)
