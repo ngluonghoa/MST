@@ -336,6 +336,7 @@ class ObservedRefreshGuard:
             raise ObservedDenied("OBSERVED_REFRESH_DENIED")
         self._value: ObservedLease | None = value
         self._lease_pin = auth_snapshot(value)
+        self._last_now: datetime | None = value.lease.received_at
         self._guard: InMemoryRefreshGuard | None = InMemoryRefreshGuard(value.lease)
         self._pending: RefreshIntent | None = None
         self._intent_pin: object = None
@@ -347,6 +348,14 @@ class ObservedRefreshGuard:
         self._lease_pin = None
         self._pending = None
         self._intent_pin = None
+        self._last_now = None
+
+    def _clock(self, now: datetime) -> None:
+        if (self._last_now is None or type(now) is not datetime
+                or now.tzinfo is not timezone.utc or now < self._last_now):
+            self._drop()
+            raise ObservedDenied("OBSERVED_REFRESH_CLOCK_ROLLBACK")
+        self._last_now = now
 
     def _check_lease(self) -> ObservedLease:
         if self._value is None or self._guard is None:
@@ -365,6 +374,7 @@ class ObservedRefreshGuard:
             if self._pending is not None:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
             self._check_lease()
+            self._clock(now)
             if self._guard is None:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
             self._pending = self._guard.begin(now)
@@ -377,6 +387,7 @@ class ObservedRefreshGuard:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
             try:
                 value = self._check_lease()
+                self._clock(now)
                 if self._guard is None:
                     raise ObservedDenied("OBSERVED_REFRESH_HOLD")
                 if self._intent_pin != auth_snapshot(intent):
