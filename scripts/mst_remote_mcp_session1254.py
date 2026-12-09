@@ -1,0 +1,257 @@
+"""Observed-provider, single-use MCP session composition; caller bytes only.
+
+No network dispatch, transport attestation, credential storage, consent or authority.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from hashlib import sha256
+from threading import Lock
+
+from scripts.mst_remote_mcp_observed1244 import (
+    ObservedLease, require_observed_lease, observed_initialize,
+)
+from scripts.mst_remote_mcp_token1179 import bearer_value
+from scripts.mst_remote_mcp_http1219 import (
+    PendingInitialize, BoundSession, WireRequest, PendingList, ResponseEnvelope,
+    accept_initialize, prepare_initialized, accept_initialized, prepare_list,
+    accept_list, response_header, rpc_response,
+)
+from scripts.mst_remote_mcp_runtime1189 import (
+    ToolInventory, ReviewedReadTool, ArgumentRule, ReadCallIntent,
+    require_reviewed_tool, prepare_read_call, read_result,
+)
+from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
+
+
+class ObservedRuntimeDenied(ValueError):
+    """Fixed, redacted diagnostic."""
+
+
+@dataclass(frozen=True)
+class RuntimeReview:
+    provider: str
+    inventory_sha256: str
+    tool: ReviewedReadTool = field(repr=False)
+    rules: tuple[ArgumentRule, ...] = field(repr=False)
+
+
+class ObservedRuntime:
+    """One process-local session, one pending request, no transport."""
+
+    def __init__(self, value: ObservedLease, now: datetime):
+        self._value: ObservedLease | None = require_observed_lease(value)
+        self._bound: BoundSession | None = None
+        self._inventory = ToolInventory()
+        self._review: RuntimeReview | None = None
+        self._pending: object | None = None
+        self._phase = "NEW"
+        self._lock = Lock()
+        self._live(now)
+
+    def _terminal(self, phase: str) -> None:
+        # Drop owned references; Python cannot guarantee physical memory erasure.
+        self._value = None
+        self._bound = None
+        self._inventory = ToolInventory()
+        self._review = None
+        self._pending = None
+        self._phase = phase
+
+    def _live(self, now: datetime) -> ObservedLease:
+        if self._value is None:
+            raise ObservedRuntimeDenied("RUNTIME_TERMINAL")
+        try:
+            v = require_observed_lease(self._value)
+            c = v.lease.policy.client
+            bearer_value(v.lease, c, c.resource, now)
+            if self._bound is not None and self._bound.lease is not v.lease:
+                raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+            return v
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_LEASE_DENIED") from None
+
+    def _expect(self, *phases: str) -> None:
+        if self._phase not in phases or self._pending is not None:
+            raise ObservedRuntimeDenied("RUNTIME_PHASE_DENIED")
+
+    def _match(self, phase: str, pending: object) -> None:
+        if self._phase != phase or self._pending is None or pending is not self._pending:
+            raise ObservedRuntimeDenied("RUNTIME_PENDING_DENIED")
+
+    def begin_initialize(self, request_id: int, now: datetime) -> PendingInitialize:
+        with self._lock:
+            self._expect("NEW")
+            v = self._live(now)
+            p = observed_initialize(v, request_id, now)
+            self._pending = p
+            return p
+
+    def complete_initialize(self, pending: PendingInitialize, reply: ResponseEnvelope,
+                            now: datetime) -> None:
+        with self._lock:
+            self._match("NEW", pending)
+            try:
+                v = self._live(now)
+                bound = accept_initialize(pending, reply, now)
+                caps = bound.session.capabilities
+                if (bound.lease is not v.lease or bound.ready
+                        or not caps.tools_supported or caps.list_changed):
+                    raise ObservedRuntimeDenied("RUNTIME_CAPABILITY_HOLD")
+                self._bound = bound
+                self._pending = None
+                self._phase = "INITIALIZED"
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_INITIALIZE_DENIED") from None
+
+    def begin_notification(self, now: datetime) -> WireRequest:
+        with self._lock:
+            self._expect("INITIALIZED")
+            self._live(now)
+            if self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            p = prepare_initialized(self._bound, now)
+            self._pending = p
+            return p
+
+    def complete_notification(self, pending: WireRequest, reply: ResponseEnvelope,
+                              now: datetime) -> None:
+        with self._lock:
+            self._match("INITIALIZED", pending)
+            try:
+                v = self._live(now)
+                if self._bound is None:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                bound = accept_initialized(self._bound, pending, reply, now)
+                if bound.lease is not v.lease or not bound.ready:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                self._bound = bound
+                self._pending = None
+                self._phase = "READY"
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_NOTIFICATION_DENIED") from None
+
+    def begin_list(self, now: datetime) -> PendingList:
+        with self._lock:
+            self._expect("READY", "PAGING")
+            self._live(now)
+            if self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
+            self._pending = p
+            return p
+
+    def complete_list(self, pending: PendingList, reply: ResponseEnvelope,
+                      now: datetime) -> ToolInventory:
+        with self._lock:
+            if self._phase not in ("READY", "PAGING"):
+                raise ObservedRuntimeDenied("RUNTIME_PHASE_DENIED")
+            self._match(self._phase, pending)
+            try:
+                v = self._live(now)
+                if pending.bound is not self._bound or pending.inventory is not self._inventory:
+                    raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT")
+                bound, inventory = accept_list(pending, reply, now)
+                if (bound.lease is not v.lease or not bound.ready
+                        or (not inventory.complete and inventory.pages >= 5)):
+                    raise ObservedRuntimeDenied("RUNTIME_INVENTORY_HOLD")
+                self._bound = bound
+                self._inventory = inventory
+                self._pending = None
+                self._phase = "INVENTORY" if inventory.complete else "PAGING"
+                return inventory
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_LIST_DENIED") from None
+
+    def _inventory_digest(self) -> str:
+        if not self._inventory.complete or self._bound is None:
+            raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DENIED")
+        rows = [{"name": t.name, "schema_sha256": t.schema_sha256}
+                for t in self._inventory.tools]
+        return sha256(canonical_bytes({"provider": self._bound.lease.policy.client.provider,
+                                      "last_id": self._bound.last_id, "tools": rows})).hexdigest()
+
+    def review_tool(self, tool: ReviewedReadTool, rules: tuple[ArgumentRule, ...],
+                    now: datetime) -> RuntimeReview:
+        """Explicit caller review, not provider consent or proof of read-only semantics."""
+        with self._lock:
+            self._expect("INVENTORY")
+            v = self._live(now)
+            if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
+                    or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
+                    or len({r.name for r in rules}) != len(rules)):
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DENIED")
+            provider = v.lease.policy.client.provider
+            require_reviewed_tool(tool, provider, self._inventory)
+            review = RuntimeReview(provider, self._inventory_digest(), tool, rules)
+            self._review = review
+            self._phase = "REVIEWED"
+            return review
+
+    def begin_read(self, review: RuntimeReview, args: dict[str, object],
+                   now: datetime) -> ReadCallIntent:
+        with self._lock:
+            self._expect("REVIEWED")
+            v = self._live(now)
+            if (self._review is None or review is not self._review or self._bound is None
+                    or review.inventory_sha256 != self._inventory_digest()
+                    or review.provider != v.lease.policy.client.provider):
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
+            p = prepare_read_call(v.lease, self._bound.session, review.tool,
+                                  self._inventory, review.rules, args,
+                                  self._bound.last_id + 1, now)
+            if p.resource != v.lease.policy.client.resource or p.provider != review.provider:
+                raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+            self._pending = p
+            return p
+
+    def complete_read(self, pending: ReadCallIntent, reply: ResponseEnvelope,
+                      now: datetime) -> tuple[dict[str, object], dict[str, object]]:
+        with self._lock:
+            self._match("REVIEWED", pending)
+            try:
+                v = self._live(now)
+                if self._bound is None or self._review is None:
+                    raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                if (pending.request_id != self._bound.last_id + 1
+                        or pending.provider != v.lease.policy.client.provider
+                        or pending.resource != v.lease.policy.client.resource
+                        or self._review.inventory_sha256 != self._inventory_digest()):
+                    raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                session = response_header(reply, "Mcp-Session-Id")
+                if session is not None and session != self._bound.session.session_id:
+                    raise ObservedRuntimeDenied("RUNTIME_SESSION_DRIFT")
+                data, receipt = read_result(pending, rpc_response(reply, pending.request_id))
+                receipt = dict(receipt, authenticated=False, live_market_data_read=False)
+                self._terminal("RESULT")
+                return data, receipt
+            except (ValueError, TypeError, AttributeError):
+                self._terminal("HELD")
+                raise ObservedRuntimeDenied("RUNTIME_READ_RESPONSE_DENIED") from None
+
+    def abandon_ambiguous(self, pending: object) -> None:
+        """Never retry a possibly dispatched request or reopen this session."""
+        with self._lock:
+            if self._pending is None or pending is not self._pending:
+                raise ObservedRuntimeDenied("RUNTIME_PENDING_DENIED")
+            self._terminal("HELD")
+
+    def close(self) -> None:
+        """Local reference disposal only; not token revocation or secure erasure."""
+        with self._lock:
+            if self._phase not in ("HELD", "RESULT", "CLOSED"):
+                self._terminal("CLOSED")
+
+    def status(self) -> dict[str, object]:
+        """Fixed lifecycle diagnostics, never tokens, URLs, session IDs or remote data."""
+        with self._lock:
+            return {"phase": self._phase, "pending": self._pending is not None,
+                    "authenticated": False, "live_market_data_read": False,
+                    "transport_verified": False, "source_qualified": False,
+                    "retention_authorized": False, "cache_publication_authorized": False,
+                    "trading_authorized": False}
