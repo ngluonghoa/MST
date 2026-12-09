@@ -1,6 +1,6 @@
 """Observed public metadata qualification, offline only; no transport or authority."""
 from __future__ import annotations
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, is_dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 from threading import Lock
@@ -428,15 +428,15 @@ def auth_snapshot(value: object, _depth: int = 0) -> object:
     kind = type(value)
     if value is None or kind in (str, bytes, bool, int):
         return value
-    if kind is datetime and value.tzinfo is timezone.utc:
+    if isinstance(value, datetime) and kind is datetime and value.tzinfo is timezone.utc:
         return value
-    if kind is frozenset and all(type(v) is str for v in value):
+    if isinstance(value, frozenset) and kind is frozenset and all(type(v) is str for v in value):
         return value
     allowed = (ObservedBundle, ObservedProvider, QualifiedMetadata, ObservedClient,
                ObservedTokenPolicy, ObservedAuthorization, ObservedPendingCode, ObservedLease,
                AuthorizationMetadata, AdvertisedCapabilities, RegistrationPolicy, RedirectBinding,
                RegistrationIntent, PublicClient, TokenPolicy, AuthorizationSession, CallbackCode,
                CodeExchangeIntent, TokenLease, SecretTokens, RefreshIntent)
-    if kind not in allowed:
+    if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
         raise ObservedDenied("OBSERVED_BINDING_DENIED")
     return kind, tuple(auth_snapshot(getattr(value, f.name), _depth + 1) for f in fields(value))
