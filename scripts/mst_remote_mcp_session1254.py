@@ -313,6 +313,7 @@ class ObservedRuntime:
                 v = self._live(now)
                 if self._bound is None or self._review is None:
                     raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                self._require_review_pin(self._review)
                 if self._read_wire != (pending.provider, pending.resource, pending.request_id,
                                        pending.body, pending.headers):
                     raise ObservedRuntimeDenied("RUNTIME_READ_WIRE_DRIFT")
@@ -338,7 +339,8 @@ class ObservedRuntime:
                     validate_output(self._outputs[name], digest, data)
                 receipt = dict(receipt, authenticated=False, live_market_data_read=False,
                                output_schema_sha256=digest,
-                               output_schema_conformant=digest is not None)
+                               output_schema_conformant=digest is not None,
+                               review_binding_verified=True)
                 self._terminal("RESULT")
                 return data, receipt
             except (ValueError, TypeError, AttributeError):
