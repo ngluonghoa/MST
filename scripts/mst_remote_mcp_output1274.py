@@ -1,0 +1,192 @@
+"""Bounded offline advertised output conformance, not source attestation."""
+from __future__ import annotations
+
+from hashlib import sha256
+import math
+
+from scripts.mst_remote_mcp_runtime1189 import encode_message, decode_message, rpc_result, tools_page
+
+
+class OutputDenied(ValueError):
+    """Fixed diagnostic without remote content."""
+
+
+def output_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes | None], ...]:
+    listed, _ = tools_page(body, request_id)
+    tools = rpc_result(body, request_id)["tools"]
+    rows = []
+    for tool, raw in zip(listed, tools):
+        if "outputSchema" not in raw:
+            rows.append((tool.name, None))
+            continue
+        schema = raw["outputSchema"]
+        if not isinstance(schema, dict) or schema.get("type") != "object":
+            raise OutputDenied("OUTPUT_ROOT_DENIED")
+        rows.append((tool.name, encode_message(schema)))
+    return tuple(rows)
+
+def load_output(body: bytes, digest: str) -> dict:
+    if not isinstance(body, bytes) or sha256(body).hexdigest() != digest:
+        raise OutputDenied("OUTPUT_IDENTITY_DENIED")
+    obj = decode_message(body)
+    if obj.get("type") != "object" or encode_message(obj) != body:
+        raise OutputDenied("OUTPUT_ROOT_DENIED")
+    return obj
+
+_COMMON = frozenset({"type", "title", "description", "enum"})
+_KEYS = {
+    "object": _COMMON | {"properties", "required", "additionalProperties"},
+    "array": _COMMON | {"items", "minItems", "maxItems"},
+    "string": _COMMON | {"minLength", "maxLength"},
+    "integer": _COMMON | {"minimum", "maximum"},
+    "number": _COMMON | {"minimum", "maximum"},
+    "boolean": _COMMON,
+    "null": _COMMON,
+}
+
+
+def output_kind(schema: dict) -> str:
+    if not isinstance(schema, dict):
+        raise OutputDenied("OUTPUT_NODE_DENIED")
+    kind = schema.get("type")
+    if not isinstance(kind, str) or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
+        raise OutputDenied("OUTPUT_VOCABULARY_DENIED")
+    for key in ("title", "description"):
+        if key in schema and (not isinstance(schema[key], str) or len(schema[key]) > 4096):
+            raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
+    return kind
+
+
+def scalar_matches(kind: str, value: object) -> bool:
+    if kind == "number":
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+    return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
+
+def _bounds(schema: dict, lo: str, hi: str, kind: str) -> tuple:
+    low, high = schema.get(lo), schema.get(hi)
+    for key, value in ((lo, low), (hi, high)):
+        if key in schema and (not scalar_matches(kind, value) or
+                              (kind == "integer" and lo in ("minLength", "minItems") and value < 0)):
+            raise OutputDenied("OUTPUT_BOUND_DENIED")
+    if low is not None and high is not None and low > high:
+        raise OutputDenied("OUTPUT_BOUND_DENIED")
+    return low, high
+
+
+def _enum(schema: dict, kind: str) -> list | None:
+    if "enum" not in schema:
+        return None
+    values = schema["enum"]
+    if (kind in ("object", "array") or not isinstance(values, list) or not 1 <= len(values) <= 100
+            or any(not scalar_matches(kind, v) for v in values)
+            or len(set(values)) != len(values)):
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
+    return values
+
+
+def scalar_constraints(schema: dict, value: object) -> None:
+    kind = output_kind(schema)
+    if not scalar_matches(kind, value):
+        raise OutputDenied("OUTPUT_SCALAR_DENIED")
+    if kind in ("string", "number", "integer"):
+        low, high = (_bounds(schema, "minLength", "maxLength", "integer") if kind == "string"
+                     else _bounds(schema, "minimum", "maximum", kind))
+        actual = len(value) if kind == "string" else value
+        if (low is not None and actual < low) or (high is not None and actual > high):
+            raise OutputDenied("OUTPUT_VALUE_BOUND_DENIED")
+    values = _enum(schema, kind)
+    if values is not None and value not in values:
+        raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
+
+def _object_shape(schema: dict) -> tuple[dict, list, bool]:
+    props, required, extra = schema.get("properties", {}), schema.get("required", []), schema.get("additionalProperties", True)
+    if (not isinstance(props, dict) or len(props) > 100
+            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in props)
+            or not isinstance(required, list) or len(required) > 100
+            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in required)
+            or len(set(required)) != len(required) or type(extra) is not bool
+            or (not extra and not set(required) <= set(props))):
+        raise OutputDenied("OUTPUT_OBJECT_SHAPE_DENIED")
+    return props, required, extra
+
+
+def object_children(schema: dict, value: object) -> tuple:
+    if output_kind(schema) != "object" or type(value) is not dict or len(value) > 100:
+        raise OutputDenied("OUTPUT_OBJECT_DENIED")
+    props, required, extra = _object_shape(schema)
+    if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
+        raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
+    return tuple((props[k], v) for k, v in value.items() if k in props)
+
+def _array_shape(schema: dict) -> tuple:
+    item = schema.get("items")
+    if not isinstance(item, dict):
+        raise OutputDenied("OUTPUT_ITEMS_DENIED")
+    low, high = _bounds(schema, "minItems", "maxItems", "integer")
+    return item, low, high
+
+
+def array_children(schema: dict, value: object) -> tuple:
+    if output_kind(schema) != "array" or type(value) is not list or len(value) > 250:
+        raise OutputDenied("OUTPUT_ARRAY_DENIED")
+    item, low, high = _array_shape(schema)
+    if (low is not None and len(value) < low) or (high is not None and len(value) > high):
+        raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
+    return tuple((item, v) for v in value)
+
+def prepare_output(body: bytes, digest: str) -> dict:
+    root = load_output(body, digest)
+    stack = [(root, 0)]
+    count = 0
+    while stack:
+        schema, depth = stack.pop()
+        count += 1
+        if depth > 8 or count > 512:
+            raise OutputDenied("OUTPUT_SCHEMA_BUDGET_DENIED")
+        kind = output_kind(schema)
+        _enum(schema, kind)
+        if kind == "object":
+            props, _, _ = _object_shape(schema)
+            stack.extend((p, depth + 1) for p in props.values())
+        elif kind == "array":
+            item, _, _ = _array_shape(schema)
+            stack.append((item, depth + 1))
+        elif kind == "string":
+            _bounds(schema, "minLength", "maxLength", "integer")
+        elif kind in ("integer", "number"):
+            _bounds(schema, "minimum", "maximum", kind)
+    return root
+
+def _payload_budget(value: object) -> None:
+    stack = [(value, 0)]
+    count = 0
+    while stack:
+        node, depth = stack.pop()
+        count += 1
+        if count > 4096 or depth > 8:
+            raise OutputDenied("OUTPUT_PAYLOAD_BUDGET_DENIED")
+        if type(node) is dict:
+            if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
+                raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
+            stack.extend((v, depth + 1) for v in node.values())
+        elif type(node) is list:
+            if len(node) > 250:
+                raise OutputDenied("OUTPUT_PAYLOAD_ARRAY_DENIED")
+            stack.extend((v, depth + 1) for v in node)
+        elif not any(scalar_matches(k, node) for k in ("string", "number", "boolean", "null")):
+            raise OutputDenied("OUTPUT_PAYLOAD_SCALAR_DENIED")
+
+
+def validate_output(body: bytes, digest: str, value: dict) -> None:
+    root = prepare_output(body, digest)
+    _payload_budget(value)
+    stack = [(root, value)]
+    while stack:
+        schema, node = stack.pop()
+        kind = output_kind(schema)
+        if kind == "object":
+            stack.extend(object_children(schema, node))
+        elif kind == "array":
+            stack.extend(array_children(schema, node))
+        else:
+            scalar_constraints(schema, node)

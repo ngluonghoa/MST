@@ -24,6 +24,7 @@ from scripts.mst_remote_mcp_runtime1189 import (
 )
 from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
+from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -36,6 +37,7 @@ class RuntimeReview:
     inventory_sha256: str
     tool: ReviewedReadTool = field(repr=False)
     rules: tuple[ArgumentRule, ...] = field(repr=False)
+    output_schema_sha256: str | None = None
 
 
 class ObservedRuntime:
@@ -46,6 +48,7 @@ class ObservedRuntime:
         self._bound: BoundSession | None = None
         self._inventory = ToolInventory()
         self._schemas: dict[str, bytes] = {}
+        self._outputs: dict[str, bytes | None] = {}
         self._review: RuntimeReview | None = None
         self._pending: object | None = None
         self._phase = "NEW"
@@ -58,6 +61,7 @@ class ObservedRuntime:
         self._bound = None
         self._inventory = ToolInventory()
         self._schemas.clear()
+        self._outputs.clear()
         self._review = None
         self._pending = None
         self._phase = phase
@@ -162,12 +166,17 @@ class ObservedRuntime:
                 if (bound.lease is not v.lease or not bound.ready
                         or (not inventory.complete and inventory.pages >= 5)):
                     raise ObservedRuntimeDenied("RUNTIME_INVENTORY_HOLD")
-                rows = schema_rows(rpc_response(reply, pending.request_id), pending.request_id)
+                body = rpc_response(reply, pending.request_id)
+                rows = schema_rows(body, pending.request_id)
+                outputs = dict(output_rows(body, pending.request_id))
+                if set(outputs) & set(self._outputs):
+                    raise OutputDenied("OUTPUT_PAGE_DRIFT")
+                self._outputs.update(outputs)
                 schemas = dict(rows)
                 if set(schemas) & set(self._schemas):
                     raise SchemaDenied("SCHEMA_PAGE_DRIFT")
                 self._schemas.update(schemas)
-                if set(self._schemas) != {t.name for t in inventory.tools}:
+                if set(self._schemas) != {t.name for t in inventory.tools} or set(self._outputs) != set(self._schemas):
                     raise SchemaDenied("SCHEMA_INVENTORY_DRIFT")
                 self._bound = bound
                 self._inventory = inventory
@@ -181,10 +190,19 @@ class ObservedRuntime:
     def _inventory_digest(self) -> str:
         if not self._inventory.complete or self._bound is None:
             raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DENIED")
-        rows = [{"name": t.name, "schema_sha256": t.schema_sha256}
+        if set(self._outputs) != {t.name for t in self._inventory.tools}:
+            raise OutputDenied("OUTPUT_INVENTORY_DRIFT")
+        rows = [{"name": t.name, "schema_sha256": t.schema_sha256,
+                 "output_schema_sha256": self._output_digest(t.name)}
                 for t in self._inventory.tools]
         return sha256(canonical_bytes({"provider": self._bound.lease.policy.client.provider,
                                       "last_id": self._bound.last_id, "tools": rows})).hexdigest()
+
+    def _output_digest(self, name: str) -> str | None:
+        if name not in self._outputs:
+            raise OutputDenied("OUTPUT_INVENTORY_DRIFT")
+        body = self._outputs[name]
+        return sha256(body).hexdigest() if body is not None else None
 
     def review_tool(self, tool: ReviewedReadTool, rules: tuple[ArgumentRule, ...],
                     now: datetime) -> RuntimeReview:
@@ -199,7 +217,10 @@ class ObservedRuntime:
             provider = v.lease.policy.client.provider
             require_reviewed_tool(tool, provider, self._inventory)
             require_schema_rules(self._schemas.get(tool.name, b""), tool.schema_sha256, rules)
-            review = RuntimeReview(provider, self._inventory_digest(), tool, rules)
+            digest = self._output_digest(tool.name)
+            if digest is not None:
+                prepare_output(self._outputs[tool.name], digest)
+            review = RuntimeReview(provider, self._inventory_digest(), tool, rules, digest)
             self._review = review
             self._phase = "REVIEWED"
             return review
@@ -216,6 +237,10 @@ class ObservedRuntime:
             try:
                 require_schema_rules(self._schemas.get(review.tool.name, b""),
                                      review.tool.schema_sha256, review.rules)
+                if self._output_digest(review.tool.name) != review.output_schema_sha256:
+                    raise OutputDenied("OUTPUT_REVIEW_DRIFT")
+                if review.output_schema_sha256 is not None:
+                    prepare_output(self._outputs[review.tool.name], review.output_schema_sha256)
             except ValueError:
                 self._terminal("HELD")
                 raise SchemaDenied("SCHEMA_READ_REVALIDATION_DENIED") from None
@@ -244,7 +269,15 @@ class ObservedRuntime:
                 if session is not None and session != self._bound.session.session_id:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DRIFT")
                 data, receipt = read_result(pending, rpc_response(reply, pending.request_id))
-                receipt = dict(receipt, authenticated=False, live_market_data_read=False)
+                name = self._review.tool.name
+                digest = self._review.output_schema_sha256
+                if self._output_digest(name) != digest:
+                    raise OutputDenied("OUTPUT_REVIEW_DRIFT")
+                if digest is not None:
+                    validate_output(self._outputs[name], digest, data)
+                receipt = dict(receipt, authenticated=False, live_market_data_read=False,
+                               output_schema_sha256=digest,
+                               output_schema_conformant=digest is not None)
                 self._terminal("RESULT")
                 return data, receipt
             except (ValueError, TypeError, AttributeError):
