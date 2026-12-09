@@ -254,16 +254,27 @@ class ObservedCodeGuard:
     def __init__(self, a: ObservedAuthorization, now: datetime):
         require_authorization(a, now)
         self._a = a
+        self._authorization_pin = auth_snapshot(a)
         self._consumer = CallbackConsumer(a.session)
         self._pending: ObservedPendingCode | None = None
         self._closed = False
         self._lock = Lock()
 
+    def _check_authorization(self, now: datetime) -> None:
+        try:
+            require_authorization(self._a, now)
+            if self._authorization_pin != auth_snapshot(self._a):
+                raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._closed = True
+            self._pending = None
+            raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT") from None
+
     def begin(self, callback: str, now: datetime) -> ObservedPendingCode:
         with self._lock:
             if self._closed or self._pending is not None:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
-            require_authorization(self._a, now)
+            self._check_authorization(now)
             c = self._consumer.consume(callback, now, require_issuer=True)
             self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
             return self._pending
@@ -274,7 +285,7 @@ class ObservedCodeGuard:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._closed = True
             self._pending = None
-            require_authorization(self._a, now)
+            self._check_authorization(now)
             p = self._a.policy
             if pending.exchange != scoped_code_exchange(p.policy, pending.callback, now):
                 raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
