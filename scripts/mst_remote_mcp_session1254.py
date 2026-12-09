@@ -25,6 +25,7 @@ from scripts.mst_remote_mcp_runtime1189 import (
 from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
+from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -268,7 +269,12 @@ class ObservedRuntime:
                 session = response_header(reply, "Mcp-Session-Id")
                 if session is not None and session != self._bound.session.session_id:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DRIFT")
-                data, receipt = read_result(pending, rpc_response(reply, pending.request_id))
+                body = rpc_response(reply, pending.request_id)
+                checked, representation = checked_representation(body, pending.request_id)
+                data, receipt = read_result(pending, body)
+                if canonical_bytes(data) != canonical_bytes(checked):
+                    raise ResultDenied("RESULT_REPRESENTATION_DRIFT")
+                receipt.update(representation)
                 name = self._review.tool.name
                 digest = self._review.output_schema_sha256
                 if self._output_digest(name) != digest:

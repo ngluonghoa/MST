@@ -84,3 +84,18 @@ def metadata_presence(result: dict) -> bool:
     return True
 
 
+def checked_representation(body: bytes, request_id: int) -> tuple[dict, dict]:
+    result = result_envelope(body, request_id)
+    data = structured_payload(result)
+    metadata = metadata_presence(result)
+    block = content_block(result)
+    digest = None
+    if block is not None:
+        text_obj = decode_text_object(text_bytes(text_content(block)))
+        digest = content_matches(data, text_obj)
+    return data, {"content_present": block is not None,
+                  "content_agreement_verified": digest is not None,
+                  "content_structured_sha256": digest,
+                  "empty_result_metadata_present": metadata}
+
+
