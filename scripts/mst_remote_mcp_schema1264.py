@@ -127,3 +127,13 @@ def require_enum_values(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
             raise SchemaDenied("SCHEMA_ENUM_DENIED")
         if name in by_name and any(v not in values for v in by_name[name].allowed):
             raise SchemaDenied("SCHEMA_ENUM_VALUE_DENIED")
+
+def require_schema_rules(body: bytes, digest: str, rules: tuple[ArgumentRule, ...]) -> None:
+    """Prove all allowed caller arguments satisfy this bounded advertised subset."""
+    obj = load_reviewed_schema(body, digest)
+    require_required(obj, rules)
+    require_property_policy(obj, rules)
+    require_property_types(obj, rules)
+    require_string_bounds(obj, rules)
+    require_integer_bounds(obj, rules)
+    require_enum_values(obj, rules)

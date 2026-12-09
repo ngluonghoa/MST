@@ -23,6 +23,7 @@ from scripts.mst_remote_mcp_runtime1189 import (
     require_reviewed_tool, prepare_read_call, read_result,
 )
 from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
+from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -44,6 +45,7 @@ class ObservedRuntime:
         self._value: ObservedLease | None = require_observed_lease(value)
         self._bound: BoundSession | None = None
         self._inventory = ToolInventory()
+        self._schemas: dict[str, bytes] = {}
         self._review: RuntimeReview | None = None
         self._pending: object | None = None
         self._phase = "NEW"
@@ -55,6 +57,7 @@ class ObservedRuntime:
         self._value = None
         self._bound = None
         self._inventory = ToolInventory()
+        self._schemas.clear()
         self._review = None
         self._pending = None
         self._phase = phase
@@ -159,6 +162,13 @@ class ObservedRuntime:
                 if (bound.lease is not v.lease or not bound.ready
                         or (not inventory.complete and inventory.pages >= 5)):
                     raise ObservedRuntimeDenied("RUNTIME_INVENTORY_HOLD")
+                rows = schema_rows(rpc_response(reply, pending.request_id), pending.request_id)
+                schemas = dict(rows)
+                if set(schemas) & set(self._schemas):
+                    raise SchemaDenied("SCHEMA_PAGE_DRIFT")
+                self._schemas.update(schemas)
+                if set(self._schemas) != {t.name for t in inventory.tools}:
+                    raise SchemaDenied("SCHEMA_INVENTORY_DRIFT")
                 self._bound = bound
                 self._inventory = inventory
                 self._pending = None
@@ -188,6 +198,7 @@ class ObservedRuntime:
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DENIED")
             provider = v.lease.policy.client.provider
             require_reviewed_tool(tool, provider, self._inventory)
+            require_schema_rules(self._schemas.get(tool.name, b""), tool.schema_sha256, rules)
             review = RuntimeReview(provider, self._inventory_digest(), tool, rules)
             self._review = review
             self._phase = "REVIEWED"
