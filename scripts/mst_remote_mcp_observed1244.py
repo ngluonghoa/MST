@@ -1,7 +1,7 @@
 """Observed public metadata qualification, offline only; no transport or authority."""
 from __future__ import annotations
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, fields
+from datetime import datetime, timezone
 from hashlib import sha256
 from threading import Lock
 from scripts.mst_remote_mcp_discovery1159 import (
@@ -147,19 +147,43 @@ class ObservedRegistrationGuard:
     def __init__(self, q: QualifiedMetadata, redirect_uri: str, *, allow_refresh: bool = False):
         self._q = require_qualified(q)
         self._guard = RegistrationGuard(observed_registration(q, redirect_uri, allow_refresh=allow_refresh))
+        self._lock = Lock()
+        self._pending: RegistrationIntent | None = None
+        self._intent_pin: object = None
 
     def begin(self) -> RegistrationIntent:
-        return self._guard.begin()
+        with self._lock:
+            intent = self._guard.begin()
+            self._intent_pin = auth_snapshot(intent)
+            self._pending = intent
+            return intent
 
     def complete(self, intent: RegistrationIntent, status: int, media: str, body: bytes) -> ObservedClient:
-        c = self._guard.complete(intent, status, media, body)
-        return require_client(ObservedClient(self._q, intent, c))
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
+            self._pending = None
+            try:
+                if self._intent_pin != auth_snapshot(intent):
+                    raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT")
+            except (ValueError, TypeError, AttributeError):
+                self._guard.abandon_ambiguous(intent)
+                raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT") from None
+            finally:
+                self._intent_pin = None
+            c = self._guard.complete(intent, status, media, body)
+            return require_client(ObservedClient(self._q, intent, c))
 
     def abandon_ambiguous(self, intent: RegistrationIntent) -> None:
-        self._guard.abandon_ambiguous(intent)
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
+            self._guard.abandon_ambiguous(intent)
+            self._pending = None
+            self._intent_pin = None
 
 from scripts.mst_remote_mcp_token1179 import (
-    TokenPolicy, TokenLease, scoped_authorization_url, scoped_code_exchange,
+    TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
     initial_lease, InMemoryRefreshGuard, RefreshIntent,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
@@ -290,3 +314,24 @@ def observed_initialize(value: ObservedLease, request_id: int, now: datetime) ->
     if p.request.resource != discovery_provider(o.provider).resource:
         raise ObservedDenied("OBSERVED_INITIALIZE_DENIED")
     return p
+
+
+def auth_snapshot(value: object, _depth: int = 0) -> object:
+    """Detached primitive equality pin for bounded offline handles; never emit it."""
+    if _depth > 16:
+        raise ObservedDenied("OBSERVED_BINDING_DENIED")
+    kind = type(value)
+    if value is None or kind in (str, bytes, bool, int):
+        return value
+    if kind is datetime and value.tzinfo is timezone.utc:
+        return value
+    if kind is frozenset and all(type(v) is str for v in value):
+        return value
+    allowed = (ObservedBundle, ObservedProvider, QualifiedMetadata, ObservedClient,
+               ObservedTokenPolicy, ObservedAuthorization, ObservedPendingCode, ObservedLease,
+               AuthorizationMetadata, AdvertisedCapabilities, RegistrationPolicy, RedirectBinding,
+               RegistrationIntent, PublicClient, TokenPolicy, AuthorizationSession, CallbackCode,
+               CodeExchangeIntent, TokenLease, SecretTokens, RefreshIntent)
+    if kind not in allowed:
+        raise ObservedDenied("OBSERVED_BINDING_DENIED")
+    return kind, tuple(auth_snapshot(getattr(value, f.name), _depth + 1) for f in fields(value))
