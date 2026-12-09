@@ -10,7 +10,7 @@ from hashlib import sha256
 from threading import Lock
 
 from scripts.mst_remote_mcp_observed1244 import (
-    ObservedLease, require_observed_lease, observed_initialize,
+    ObservedLease, require_observed_lease, observed_initialize, auth_snapshot,
 )
 from scripts.mst_remote_mcp_token1179 import bearer_value
 from scripts.mst_remote_mcp_http1219 import (
@@ -47,6 +47,7 @@ class ObservedRuntime:
 
     def __init__(self, value: ObservedLease, now: datetime):
         self._value: ObservedLease | None = require_observed_lease(value)
+        self._lease_pin = auth_snapshot(self._value)
         self._bound: BoundSession | None = None
         self._inventory = ToolInventory()
         self._inventory_pin: tuple | None = inventory_snapshot(self._inventory)
@@ -65,6 +66,7 @@ class ObservedRuntime:
     def _terminal(self, phase: str) -> None:
         # Drop owned references; Python cannot guarantee physical memory erasure.
         self._value = None
+        self._lease_pin = None
         self._bound = None
         self._inventory = ToolInventory()
         self._inventory_pin = None
@@ -83,6 +85,8 @@ class ObservedRuntime:
             raise ObservedRuntimeDenied("RUNTIME_TERMINAL")
         try:
             v = require_observed_lease(self._value)
+            if self._lease_pin != auth_snapshot(v):
+                raise BindingDenied("BINDING_LEASE_DRIFT")
             c = v.lease.policy.client
             bearer_value(v.lease, c, c.resource, now)
             if self._last_now is not None and now < self._last_now:
