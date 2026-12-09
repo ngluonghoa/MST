@@ -334,17 +334,63 @@ class ObservedRefreshGuard:
         if (o.provider != "DNSE" or not o.capabilities.refresh_token
                 or not p.policy.allow_refresh or value.lease.secrets.refresh_token is None):
             raise ObservedDenied("OBSERVED_REFRESH_DENIED")
-        self._p = p
-        self._guard = InMemoryRefreshGuard(value.lease)
+        self._value: ObservedLease | None = value
+        self._lease_pin = auth_snapshot(value)
+        self._guard: InMemoryRefreshGuard | None = InMemoryRefreshGuard(value.lease)
+        self._pending: RefreshIntent | None = None
+        self._lock = Lock()
+
+    def _drop(self) -> None:
+        self._guard = None
+        self._value = None
+        self._lease_pin = None
+        self._pending = None
+
+    def _check_lease(self) -> ObservedLease:
+        if self._value is None or self._guard is None:
+            raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+        try:
+            value = require_observed_lease(self._value)
+            if self._lease_pin != auth_snapshot(value):
+                raise ObservedDenied("OBSERVED_REFRESH_LEASE_DRIFT")
+            return value
+        except (ValueError, TypeError, AttributeError):
+            self._drop()
+            raise ObservedDenied("OBSERVED_REFRESH_LEASE_DRIFT") from None
 
     def begin(self, now: datetime) -> RefreshIntent:
-        return self._guard.begin(now)
+        with self._lock:
+            if self._pending is not None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._check_lease()
+            if self._guard is None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._pending = self._guard.begin(now)
+            return self._pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
-        return require_observed_lease(ObservedLease(self._p, self._guard.complete(intent, body, now)))
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            try:
+                value = self._check_lease()
+                if self._guard is None:
+                    raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+                new = require_observed_lease(ObservedLease(value.policy, self._guard.complete(intent, body, now)))
+                self._value = new
+                self._lease_pin = auth_snapshot(new)
+                self._pending = None
+                return new
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise
 
     def abandon_ambiguous(self, intent: RefreshIntent) -> None:
-        self._guard.abandon_ambiguous(intent)
+        with self._lock:
+            if self._pending is None or intent is not self._pending or self._guard is None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._guard.abandon_ambiguous(intent)
+            self._drop()
 
 from scripts.mst_remote_mcp_http1219 import PendingInitialize, prepare_initialize
 
