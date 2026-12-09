@@ -1,0 +1,139 @@
+"""Bounded offline schema/review conformance; no provider authority or transport."""
+from __future__ import annotations
+
+from hashlib import sha256
+import re
+
+from scripts.mst_remote_mcp_runtime1189 import (
+    ArgumentRule, decode_message, encode_message, rpc_result, tools_page,
+)
+
+
+class SchemaDenied(ValueError):
+    """Fixed diagnostic; never echo provider schema or caller values."""
+
+
+def schema_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes], ...]:
+    """Retain canonical input schema bytes matched to the existing exact inventory."""
+    listed, _ = tools_page(body, request_id)
+    tools = rpc_result(body, request_id)["tools"]
+    rows = tuple((tool.name, encode_message(raw["inputSchema"]))
+                 for tool, raw in zip(listed, tools))
+    if len(rows) != len(listed) or any(sha256(b).hexdigest() != tool.schema_sha256
+                                      for (_, b), tool in zip(rows, listed)):
+        raise SchemaDenied("SCHEMA_PAGE_DRIFT")
+    return rows
+
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_ROOT = frozenset({"type", "properties", "required", "additionalProperties", "title", "description"})
+
+
+def _annotations(obj: dict) -> None:
+    for key in ("title", "description"):
+        if key in obj and (not isinstance(obj[key], str) or len(obj[key]) > 4096):
+            raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
+
+
+def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
+    if not isinstance(body, bytes) or sha256(body).hexdigest() != expected_sha256:
+        raise SchemaDenied("SCHEMA_IDENTITY_DENIED")
+    obj = decode_message(body)
+    if (encode_message(obj) != body or obj.get("type") != "object"
+            or not set(obj) <= _ROOT):
+        raise SchemaDenied("SCHEMA_ROOT_DENIED")
+    _annotations(obj)
+    props = obj.get("properties", {})
+    if (not isinstance(props, dict) or len(props) > 100
+            or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in props)):
+        raise SchemaDenied("SCHEMA_PROPERTIES_DENIED")
+    return obj
+
+def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    if (not isinstance(rules, tuple) or len(rules) > 16
+            or any(not isinstance(r, ArgumentRule) for r in rules)
+            or len({r.name for r in rules}) != len(rules)):
+        raise SchemaDenied("SCHEMA_RULES_DENIED")
+    required = schema.get("required", [])
+    if (not isinstance(required, list) or len(required) > 100
+            or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in required)
+            or len(set(required)) != len(required)
+            or not set(required) <= {r.name for r in rules}):
+        raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
+
+def require_property_policy(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    extra = schema.get("additionalProperties", True)
+    props = schema.get("properties", {})
+    if type(extra) is not bool or (not extra and any(r.name not in props for r in rules)):
+        raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
+
+_COMMON = frozenset({"type", "enum", "title", "description"})
+_STRING = _COMMON | {"minLength", "maxLength"}
+_INTEGER = _COMMON | {"minimum", "maximum"}
+
+
+def require_property_types(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    props = schema.get("properties", {})
+    for prop in props.values():
+        if not isinstance(prop, dict):
+            raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
+        kind = prop.get("type")
+        allowed = _STRING if kind == "string" else _INTEGER if kind == "integer" else ()
+        if not allowed or not set(prop) <= allowed:
+            raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
+        _annotations(prop)
+    for rule in rules:
+        if rule.name in props and rule.kind != props[rule.name]["type"]:
+            raise SchemaDenied("SCHEMA_RULE_TYPE_DENIED")
+
+def require_string_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    by_name = {r.name: r for r in rules}
+    for name, prop in schema.get("properties", {}).items():
+        if prop["type"] != "string":
+            continue
+        low = prop.get("minLength", 0)
+        high = prop.get("maxLength")
+        if (type(low) is not int or low < 0
+                or ("maxLength" in prop and (type(high) is not int or high < low))):
+            raise SchemaDenied("SCHEMA_STRING_BOUND_DENIED")
+        if name in by_name and any(len(v) < low or (high is not None and len(v) > high)
+                                   for v in by_name[name].allowed):
+            raise SchemaDenied("SCHEMA_STRING_VALUE_DENIED")
+
+def require_integer_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    by_name = {r.name: r for r in rules}
+    for name, prop in schema.get("properties", {}).items():
+        if prop["type"] != "integer":
+            continue
+        low, high = prop.get("minimum"), prop.get("maximum")
+        if (("minimum" in prop and type(low) is not int)
+                or ("maximum" in prop and type(high) is not int)
+                or (low is not None and high is not None and low > high)):
+            raise SchemaDenied("SCHEMA_INTEGER_BOUND_DENIED")
+        if name in by_name and any((low is not None and v < low) or
+                                   (high is not None and v > high)
+                                   for v in by_name[name].allowed):
+            raise SchemaDenied("SCHEMA_INTEGER_VALUE_DENIED")
+
+def require_enum_values(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    by_name = {r.name: r for r in rules}
+    for name, prop in schema.get("properties", {}).items():
+        if "enum" not in prop:
+            continue
+        values = prop["enum"]
+        typ = str if prop["type"] == "string" else int
+        if (not isinstance(values, list) or not 1 <= len(values) <= 100
+                or any(type(v) is not typ for v in values)
+                or len(set(values)) != len(values)):
+            raise SchemaDenied("SCHEMA_ENUM_DENIED")
+        if name in by_name and any(v not in values for v in by_name[name].allowed):
+            raise SchemaDenied("SCHEMA_ENUM_VALUE_DENIED")
+
+def require_schema_rules(body: bytes, digest: str, rules: tuple[ArgumentRule, ...]) -> None:
+    """Prove all allowed caller arguments satisfy this bounded advertised subset."""
+    obj = load_reviewed_schema(body, digest)
+    require_required(obj, rules)
+    require_property_policy(obj, rules)
+    require_property_types(obj, rules)
+    require_string_bounds(obj, rules)
+    require_integer_bounds(obj, rules)
+    require_enum_values(obj, rules)
