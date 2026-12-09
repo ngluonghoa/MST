@@ -84,3 +84,17 @@ def require_property_types(schema: dict, rules: tuple[ArgumentRule, ...]) -> Non
     for rule in rules:
         if rule.name in props and rule.kind != props[rule.name]["type"]:
             raise SchemaDenied("SCHEMA_RULE_TYPE_DENIED")
+
+def require_string_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    by_name = {r.name: r for r in rules}
+    for name, prop in schema.get("properties", {}).items():
+        if prop["type"] != "string":
+            continue
+        low = prop.get("minLength", 0)
+        high = prop.get("maxLength")
+        if (type(low) is not int or low < 0
+                or ("maxLength" in prop and (type(high) is not int or high < low))):
+            raise SchemaDenied("SCHEMA_STRING_BOUND_DENIED")
+        if name in by_name and any(len(v) < low or (high is not None and len(v) > high)
+                                   for v in by_name[name].allowed):
+            raise SchemaDenied("SCHEMA_STRING_VALUE_DENIED")
