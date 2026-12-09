@@ -174,14 +174,79 @@ def validate_g61_receipt_comment(issue_number, batch_id, comment_id, record):
                 "CEP002_G61_RECEIPT_IDENTITY")
 
 
+# Owner-approved G68 historical reconciliation, exact original evidence only.
+# The final repair is regression-only, never a functional checkpoint.
+G68_RECEIPT_ID = 7506557848
+G68_RECORD_SHA256 = "e2433474c14c417cd23dfec44277cb2f5ffb61c5b42769d37ee12dcefb3cf23a"
+G68_BATCH = "MST-508-001"
+G68_PR = 378
+G68_BASE = "76e69ddae524593cf1dc59cd9ce0e423d57766cb"
+G68_BASE_TREE = "023948a9d9f4e8ebaf9b6a948a4938e56feba80d"
+G68_HEAD = "a7c6a8490dc68b023c9c350116bc7df2805509fd"
+G68_COMMITS = (
+    (1229, "f7752d8489ff379187cc76f1b052ce59bb994607",
+     "MST §1229: Bind sanitized DNSE discovery observation to observed native identity",
+     "840681ca3886b319188b2d184f253161197970c0"),
+    (1230, "5e013246c71194a0e8ff9da552a0517fcb7f2593",
+     "MST §1230: Extend offline provider pin for observed DNSE resource; preserve exact URL boundaries",
+     "20bce7175f28a4f6d2dd2da80d2135677437d5c5"),
+    (1231, "c0c3616cbeb14fc371581822dc6cc841828e5308",
+     "MST §1231: Allow DNSE offline DCR policy under exact same-host capability checks",
+     "161eb0432d5455f66c030f7403f352d5e7fdf9d4"),
+    (1232, "f83aa26c6ae76f876332d6d1ae82a4fd479bd660",
+     "MST §1232: Bind explicit DNSE refresh grant to advertised capability and registration echo",
+     "b0f180aefb7d9df7ef1f0dbc26cf9aea0282e521"),
+    (1233, "5b6d1214887507643dfb21ac9636920e5888f88c",
+     "MST §1233: Match fresh raw DNSE resource and issuer metadata to observed capability set",
+     "bf8d426c55fa9e020a41d530d59022d84dbb589f"),
+    (1234, "7fcfb5f08f26d78d6f023e0f456bc07458e4a146",
+     "MST §1234: Bind DNSE registration to qualified metadata and explicit HTTPS callback",
+     "cbb6329314c65fe87b827df72de73b618826f1a4"),
+    (1235, "6a6af677d0f46c717fffa11fa8c17ba2301f10a7",
+     "MST §1235: Bind DNSE registration response to explicit token scopes and registered refresh choice",
+     "1b59587329fc1ded711b75ab114a12a09f8928c7"),
+    (1236, "c24b4eb7fbdbb1eafdc3d16e9a198aef0e8ad1d4",
+     "MST §1236: Prepare expiring DNSE authorization intent with exact resource and reviewed scope binding",
+     "a8391c2c03efa8677c64b8f0db28cc28cb625edd"),
+    (1237, "0019e3b2d8db12fcc6aeb411f01b832880429a1d",
+     "MST §1237: Enforce one-use DNSE callback-to-code-exchange and token response binding",
+     "937a67f92030d11ea2bae0ed145a8d2b6489550d"),
+    (1238, "665e54848ff411af471eb364350782060f5588d3",
+     "MST §1238: Bind DNSE refresh rotation to observed capability and exact provider lease",
+     "36f4c5519f66325eb3db131bcca749340f9618b0"),
+)
+G68_REPAIR_SUBJECT = "G68 repair: preserve §1209 no-dispatch regression with offline DNSE pin"
+G68_REPAIR_TREE = "5d4a392bcda872cd1995859af57fcd844488c4f6"
+
+
+def g68_record_matches(record):
+    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True, allow_nan=False).encode("ascii")
+    return sha256_digest(canonical).hexdigest() == G68_RECORD_SHA256
+
+
+def validate_g68_receipt_comment(issue_number, batch_id, comment_id, record):
+    if comment_id == G68_RECEIPT_ID or record.get("pr") == G68_PR:
+        require(issue_number == 214 and batch_id == G68_BATCH
+                and comment_id == G68_RECEIPT_ID and g68_record_matches(record),
+                "CEP002_G68_RECEIPT_IDENTITY")
+
+
 def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
     historical = record is not None and record.get("pr") == G61_PR
     if historical:
         require(batch_id == G61_BATCH and base == G61_BASE and head == G61_HEAD
                 and items == record["checkpoints"] and g61_record_matches(record),
                 "CEP002_G61_RECEIPT_IDENTITY")
+    historical_g68 = record is not None and record.get("pr") == G68_PR
+    if historical_g68:
+        require(batch_id == G68_BATCH and base == G68_BASE and head == G68_HEAD
+                and items == record["checkpoints"] and g68_record_matches(record),
+                "CEP002_G68_RECEIPT_IDENTITY")
     previous = base
     parent_tree = get("/commits/" + base)["commit"]["tree"]["sha"]
+    if historical_g68:
+        require(parent_tree == G68_BASE_TREE, "CEP002_G68_BASE_TREE")
     for index, item in enumerate(items):
         commit = get("/commits/" + item["commit"])
         tree = commit["commit"]["tree"]["sha"]
@@ -189,6 +254,8 @@ def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
         if historical:
             expected = G61_COMMITS[index]
             subject_ok = (item["checkpoint"], item["commit"], subject, tree) == expected
+        elif historical_g68:
+            subject_ok = (item["checkpoint"], item["commit"], subject, tree) == G68_COMMITS[index]
         else:
             subject_ok = subject.startswith(f"§{item['checkpoint']} ")
         require(commit.get("sha") == item["commit"]
@@ -196,6 +263,15 @@ def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
                 and subject_ok
                 and sha(tree) and tree != parent_tree, "CEP002_GROUP_COMMIT_CHAIN")
         previous, parent_tree = item["commit"], tree
+    if historical_g68:
+        repair = get("/commits/" + G68_HEAD)
+        tree = repair["commit"]["tree"]["sha"]
+        require(repair.get("sha") == G68_HEAD
+                and [p["sha"] for p in repair["parents"]] == [previous]
+                and repair["commit"]["message"].splitlines()[0] == G68_REPAIR_SUBJECT
+                and tree == G68_REPAIR_TREE and tree != parent_tree,
+                "CEP002_G68_REPAIR_CHAIN")
+        previous = G68_HEAD
     require(previous == head, "CEP002_GROUP_HEAD")
 
 # Owner-approved parked historical drafts only; a reopened ready PR is active.
@@ -371,6 +447,8 @@ def ledger_snapshot(get, issue_number):
                         and isinstance(payload["record"], dict)
                         and set(payload["record"]) == GROUP_FIELDS, "CEP002_GROUP_RECEIPT")
                 validate_g61_receipt_comment(issue_number, state["batch_id"],
+                                             comment.get("id"), payload["record"])
+                validate_g68_receipt_comment(issue_number, state["batch_id"],
                                              comment.get("id"), payload["record"])
                 records.append(payload["record"])
                 continue
