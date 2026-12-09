@@ -26,7 +26,7 @@ from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
-from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot
+from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot, tool_snapshot, rules_snapshot
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -53,6 +53,7 @@ class ObservedRuntime:
         self._schemas: dict[str, bytes] = {}
         self._outputs: dict[str, bytes | None] = {}
         self._review: RuntimeReview | None = None
+        self._review_pin: tuple | None = None
         self._pending: object | None = None
         self._read_wire: tuple | None = None
         self._phase_wire: tuple | None = None
@@ -69,6 +70,7 @@ class ObservedRuntime:
         self._schemas.clear()
         self._outputs.clear()
         self._review = None
+        self._review_pin = None
         self._pending = None
         self._read_wire = None
         self._phase_wire = None
@@ -236,6 +238,19 @@ class ObservedRuntime:
         body = self._outputs[name]
         return sha256(body).hexdigest() if body is not None else None
 
+    @staticmethod
+    def _review_snapshot(review: RuntimeReview) -> tuple:
+        return (review.provider, review.inventory_sha256, tool_snapshot(review.tool),
+                rules_snapshot(review.rules), review.output_schema_sha256)
+
+    def _require_review_pin(self, review: RuntimeReview) -> None:
+        try:
+            if self._review_pin != self._review_snapshot(review):
+                raise BindingDenied("BINDING_REVIEW_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT") from None
+
     def review_tool(self, tool: ReviewedReadTool, rules: tuple[ArgumentRule, ...],
                     now: datetime) -> RuntimeReview:
         """Explicit caller review, not provider consent or proof of read-only semantics."""
@@ -254,6 +269,7 @@ class ObservedRuntime:
             if digest is not None:
                 prepare_output(self._outputs[tool.name], digest)
             review = RuntimeReview(provider, self._inventory_digest(), tool, rules, digest)
+            self._review_pin = self._review_snapshot(review)
             self._review = review
             self._phase = "REVIEWED"
             return review
@@ -263,9 +279,12 @@ class ObservedRuntime:
         with self._lock:
             self._expect("REVIEWED")
             v = self._live(now)
-            if (self._review is None or review is not self._review or self._bound is None
-                    or review.inventory_sha256 != self._inventory_digest()
+            if self._review is None or review is not self._review or self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
+            self._require_review_pin(review)
+            if (review.inventory_sha256 != self._inventory_digest()
                     or review.provider != v.lease.policy.client.provider):
+                self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
             try:
                 require_schema_rules(self._schemas.get(review.tool.name, b""),
