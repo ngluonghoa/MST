@@ -133,3 +133,26 @@ def array_children(schema: dict, value: object) -> tuple:
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
     return tuple((item, v) for v in value)
+
+def prepare_output(body: bytes, digest: str) -> dict:
+    root = load_output(body, digest)
+    stack = [(root, 0)]
+    count = 0
+    while stack:
+        schema, depth = stack.pop()
+        count += 1
+        if depth > 8 or count > 512:
+            raise OutputDenied("OUTPUT_SCHEMA_BUDGET_DENIED")
+        kind = output_kind(schema)
+        _enum(schema, kind)
+        if kind == "object":
+            props, _, _ = _object_shape(schema)
+            stack.extend((p, depth + 1) for p in props.values())
+        elif kind == "array":
+            item, _, _ = _array_shape(schema)
+            stack.append((item, depth + 1))
+        elif kind == "string":
+            _bounds(schema, "minLength", "maxLength", "integer")
+        elif kind in ("integer", "number"):
+            _bounds(schema, "minimum", "maximum", kind)
+    return root
