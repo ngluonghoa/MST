@@ -117,3 +117,19 @@ def object_children(schema: dict, value: object) -> tuple:
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
     return tuple((props[k], v) for k, v in value.items() if k in props)
+
+def _array_shape(schema: dict) -> tuple:
+    item = schema.get("items")
+    if not isinstance(item, dict):
+        raise OutputDenied("OUTPUT_ITEMS_DENIED")
+    low, high = _bounds(schema, "minItems", "maxItems", "integer")
+    return item, low, high
+
+
+def array_children(schema: dict, value: object) -> tuple:
+    if output_kind(schema) != "array" or type(value) is not list or len(value) > 250:
+        raise OutputDenied("OUTPUT_ARRAY_DENIED")
+    item, low, high = _array_shape(schema)
+    if (low is not None and len(value) < low) or (high is not None and len(value) > high):
+        raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
+    return tuple((item, v) for v in value)
