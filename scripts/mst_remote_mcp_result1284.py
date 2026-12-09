@@ -66,3 +66,11 @@ def decode_text_object(body: bytes) -> dict:
     return obj
 
 
+def content_matches(data: dict, text_obj: dict) -> str:
+    left = encode_message(data)
+    right = encode_message(text_obj)
+    if left != right:
+        raise ResultDenied("RESULT_REPRESENTATION_MISMATCH")
+    return sha256(left).hexdigest()
+
+
