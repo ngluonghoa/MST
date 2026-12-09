@@ -65,3 +65,22 @@ def require_property_policy(schema: dict, rules: tuple[ArgumentRule, ...]) -> No
     props = schema.get("properties", {})
     if type(extra) is not bool or (not extra and any(r.name not in props for r in rules)):
         raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
+
+_COMMON = frozenset({"type", "enum", "title", "description"})
+_STRING = _COMMON | {"minLength", "maxLength"}
+_INTEGER = _COMMON | {"minimum", "maximum"}
+
+
+def require_property_types(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    props = schema.get("properties", {})
+    for prop in props.values():
+        if not isinstance(prop, dict):
+            raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
+        kind = prop.get("type")
+        allowed = _STRING if kind == "string" else _INTEGER if kind == "integer" else ()
+        if not allowed or not set(prop) <= allowed:
+            raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
+        _annotations(prop)
+    for rule in rules:
+        if rule.name in props and rule.kind != props[rule.name]["type"]:
+            raise SchemaDenied("SCHEMA_RULE_TYPE_DENIED")
