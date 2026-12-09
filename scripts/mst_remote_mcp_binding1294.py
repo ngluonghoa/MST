@@ -43,3 +43,14 @@ def inventory_snapshot(inventory: ToolInventory) -> tuple:
     return tuple(rows), inventory.cursors, inventory.pages, inventory.complete
 
 
+def tool_snapshot(tool: ReviewedReadTool) -> tuple[str, str, str]:
+    if (type(tool) is not ReviewedReadTool
+            or any(type(v) is not str for v in (tool.provider, tool.name, tool.schema_sha256))):
+        raise BindingDenied("BINDING_TOOL_DENIED")
+    try:
+        checked = ReviewedReadTool(tool.provider, tool.name, tool.schema_sha256)
+    except (ValueError, TypeError, AttributeError):
+        raise BindingDenied("BINDING_TOOL_DENIED") from None
+    return checked.provider, checked.name, checked.schema_sha256
+
+
