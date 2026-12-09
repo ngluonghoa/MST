@@ -54,3 +54,21 @@ def tool_snapshot(tool: ReviewedReadTool) -> tuple[str, str, str]:
     return checked.provider, checked.name, checked.schema_sha256
 
 
+def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
+    if type(rules) is not tuple or len(rules) > 16:
+        raise BindingDenied("BINDING_RULES_DENIED")
+    rows = []
+    for rule in rules:
+        if (type(rule) is not ArgumentRule or type(rule.name) is not str
+                or type(rule.kind) is not str or type(rule.allowed) is not tuple):
+            raise BindingDenied("BINDING_RULES_DENIED")
+        try:
+            checked = ArgumentRule(rule.name, rule.kind, rule.allowed)
+        except (ValueError, TypeError, AttributeError):
+            raise BindingDenied("BINDING_RULES_DENIED") from None
+        rows.append((checked.name, checked.kind, checked.allowed))
+    if len({r[0] for r in rows}) != len(rows):
+        raise BindingDenied("BINDING_RULES_DENIED")
+    return tuple(rows)
+
+
