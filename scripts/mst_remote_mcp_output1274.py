@@ -24,3 +24,11 @@ def output_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes | None],
             raise OutputDenied("OUTPUT_ROOT_DENIED")
         rows.append((tool.name, encode_message(schema)))
     return tuple(rows)
+
+def load_output(body: bytes, digest: str) -> dict:
+    if not isinstance(body, bytes) or sha256(body).hexdigest() != digest:
+        raise OutputDenied("OUTPUT_IDENTITY_DENIED")
+    obj = decode_message(body)
+    if obj.get("type") != "object" or encode_message(obj) != body:
+        raise OutputDenied("OUTPUT_ROOT_DENIED")
+    return obj
