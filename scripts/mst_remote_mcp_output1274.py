@@ -156,3 +156,37 @@ def prepare_output(body: bytes, digest: str) -> dict:
         elif kind in ("integer", "number"):
             _bounds(schema, "minimum", "maximum", kind)
     return root
+
+def _payload_budget(value: object) -> None:
+    stack = [(value, 0)]
+    count = 0
+    while stack:
+        node, depth = stack.pop()
+        count += 1
+        if count > 4096 or depth > 8:
+            raise OutputDenied("OUTPUT_PAYLOAD_BUDGET_DENIED")
+        if type(node) is dict:
+            if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
+                raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
+            stack.extend((v, depth + 1) for v in node.values())
+        elif type(node) is list:
+            if len(node) > 250:
+                raise OutputDenied("OUTPUT_PAYLOAD_ARRAY_DENIED")
+            stack.extend((v, depth + 1) for v in node)
+        elif not any(scalar_matches(k, node) for k in ("string", "number", "boolean", "null")):
+            raise OutputDenied("OUTPUT_PAYLOAD_SCALAR_DENIED")
+
+
+def validate_output(body: bytes, digest: str, value: dict) -> None:
+    root = prepare_output(body, digest)
+    _payload_budget(value)
+    stack = [(root, value)]
+    while stack:
+        schema, node = stack.pop()
+        kind = output_kind(schema)
+        if kind == "object":
+            stack.extend(object_children(schema, node))
+        elif kind == "array":
+            stack.extend(array_children(schema, node))
+        else:
+            scalar_constraints(schema, node)
