@@ -163,6 +163,7 @@ class ObservedRuntime:
             if self._bound is None:
                 raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
             p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
+            self._phase_wire = (p.request_id, wire_snapshot(p.request))
             self._pending = p
             return p
 
@@ -176,6 +177,8 @@ class ObservedRuntime:
                 v = self._live(now)
                 if pending.bound is not self._bound or pending.inventory is not self._inventory:
                     raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT")
+                if self._phase_wire != (pending.request_id, wire_snapshot(pending.request)):
+                    raise BindingDenied("BINDING_LIST_DRIFT")
                 bound, inventory = accept_list(pending, reply, now)
                 if (bound.lease is not v.lease or not bound.ready
                         or (not inventory.complete and inventory.pages >= 5)):
@@ -195,6 +198,7 @@ class ObservedRuntime:
                 self._bound = bound
                 self._inventory = inventory
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "INVENTORY" if inventory.complete else "PAGING"
                 return inventory
             except (ValueError, TypeError, AttributeError):
