@@ -23,3 +23,27 @@ def schema_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes], ...]:
                                       for (_, b), tool in zip(rows, listed)):
         raise SchemaDenied("SCHEMA_PAGE_DRIFT")
     return rows
+
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_ROOT = frozenset({"type", "properties", "required", "additionalProperties", "title", "description"})
+
+
+def _annotations(obj: dict) -> None:
+    for key in ("title", "description"):
+        if key in obj and (not isinstance(obj[key], str) or len(obj[key]) > 4096):
+            raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
+
+
+def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
+    if not isinstance(body, bytes) or sha256(body).hexdigest() != expected_sha256:
+        raise SchemaDenied("SCHEMA_IDENTITY_DENIED")
+    obj = decode_message(body)
+    if (encode_message(obj) != body or obj.get("type") != "object"
+            or not set(obj) <= _ROOT):
+        raise SchemaDenied("SCHEMA_ROOT_DENIED")
+    _annotations(obj)
+    props = obj.get("properties", {})
+    if (not isinstance(props, dict) or len(props) > 100
+            or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in props)):
+        raise SchemaDenied("SCHEMA_PROPERTIES_DENIED")
+    return obj
