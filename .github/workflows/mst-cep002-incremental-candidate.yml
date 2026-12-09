@@ -1,0 +1,81 @@
+name: MST V2 verifier baseline refresh (NO acceptance)
+on:
+  push:
+    branches: [engineering/mst-cep002-v2-baseline-g68]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
+jobs:
+  tests:
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-cep002-v2-baseline-g68'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Exact checkout and all Controller tests
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object .github/workflows/ci.yml)" = 'de6a1ae4eeeebc36d45aa7ad2c715c0276d08658'
+          test "$(git hash-object .github/workflows/mst-cep002-hosted.yml)" = '235e477e87b07f7227780550f67c8db3f081adcd'
+          test "$(git hash-object scripts/mst_cep002_batch.py)" = '3dade6d59f3189a37e27328d575fc56ddc0bff4b'
+          python -W error::ResourceWarning -m unittest discover -s tests -p 'test_mst_cep002*.py' -v
+          git diff --exit-code
+  baseline:
+    needs: tests
+    if: github.repository == 'ngluonghoa/MST' && github.ref == 'refs/heads/engineering/mst-cep002-v2-baseline-g68'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Execute full live verifier and export untrusted baseline candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir baseline-output
+          python - <<'PY'
+          from hashlib import sha256
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          from scripts.mst_cep002_batch import api
+          from scripts.mst_cep002_incremental import export_candidate, load_baseline
+          paths=('scripts/mst_cep002_batch.py','scripts/mst_cep002_hosted.py','scripts/mst_cep002_transport.py','scripts/mst_cep002_incremental.py')
+          identities=subprocess.check_output(['git','hash-object',*paths])
+          verifier=subprocess.check_output(['git','hash-object','--stdin'],input=identities).decode().strip()
+          raw=export_candidate(api,214,verifier,'CANDIDATE ONLY: independent canonical Docs readback and operator approval pending')
+          pin=sha256(raw).hexdigest()
+          baseline,_=load_baseline(raw,pin,214,verifier)
+          Path('baseline-output/baseline.json').write_bytes(raw)
+          evidence={'checkout':os.environ['GITHUB_SHA'],'tree':subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip(),'run':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],'verifier':verifier,'baseline_sha256':pin,'commit_count':len(baseline['commits']),'workflow_count':len(baseline['workflows']),'report':baseline['report'],'acceptance_authority':False}
+          Path('baseline-output/evidence.json').write_text(json.dumps(evidence,sort_keys=True))
+          print('MST_BASELINE_CANDIDATE '+json.dumps(evidence,sort_keys=True))
+          PY
+          git diff --exit-code
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mst-cep002-baseline-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: baseline-output/
+          if-no-files-found: error
+          retention-days: 30
