@@ -25,3 +25,21 @@ def wire_snapshot(request: WireRequest) -> tuple:
     return request.resource, request.body, request.headers
 
 
+def inventory_snapshot(inventory: ToolInventory) -> tuple:
+    if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
+            or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
+            or any(type(c) is not str for c in inventory.cursors)
+            or len(inventory.cursors) > 5 or type(inventory.pages) is not int
+            or not 0 <= inventory.pages <= 5 or type(inventory.complete) is not bool):
+        raise BindingDenied("BINDING_INVENTORY_DENIED")
+    rows = []
+    for tool in inventory.tools:
+        if (type(tool) is not ListedTool or type(tool.name) is not str
+                or type(tool.schema_sha256) is not str):
+            raise BindingDenied("BINDING_INVENTORY_TOOL_DENIED")
+        rows.append((tool.name, tool.schema_sha256))
+    if len({r[0] for r in rows}) != len(rows):
+        raise BindingDenied("BINDING_INVENTORY_TOOL_DENIED")
+    return tuple(rows), inventory.cursors, inventory.pages, inventory.complete
+
+
