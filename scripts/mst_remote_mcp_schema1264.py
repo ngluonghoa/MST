@@ -47,3 +47,15 @@ def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
             or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in props)):
         raise SchemaDenied("SCHEMA_PROPERTIES_DENIED")
     return obj
+
+def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    if (not isinstance(rules, tuple) or len(rules) > 16
+            or any(not isinstance(r, ArgumentRule) for r in rules)
+            or len({r.name for r in rules}) != len(rules)):
+        raise SchemaDenied("SCHEMA_RULES_DENIED")
+    required = schema.get("required", [])
+    if (not isinstance(required, list) or len(required) > 100
+            or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in required)
+            or len(set(required)) != len(required)
+            or not set(required) <= {r.name for r in rules}):
+        raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
