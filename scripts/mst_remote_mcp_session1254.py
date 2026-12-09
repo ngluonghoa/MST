@@ -26,7 +26,7 @@ from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
-from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied
+from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -49,6 +49,7 @@ class ObservedRuntime:
         self._value: ObservedLease | None = require_observed_lease(value)
         self._bound: BoundSession | None = None
         self._inventory = ToolInventory()
+        self._inventory_pin: tuple | None = inventory_snapshot(self._inventory)
         self._schemas: dict[str, bytes] = {}
         self._outputs: dict[str, bytes | None] = {}
         self._review: RuntimeReview | None = None
@@ -64,6 +65,7 @@ class ObservedRuntime:
         self._value = None
         self._bound = None
         self._inventory = ToolInventory()
+        self._inventory_pin = None
         self._schemas.clear()
         self._outputs.clear()
         self._review = None
@@ -156,12 +158,21 @@ class ObservedRuntime:
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_NOTIFICATION_DENIED") from None
 
+    def _require_inventory_pin(self) -> None:
+        try:
+            if self._inventory_pin != inventory_snapshot(self._inventory):
+                raise BindingDenied("BINDING_INVENTORY_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT") from None
+
     def begin_list(self, now: datetime) -> PendingList:
         with self._lock:
             self._expect("READY", "PAGING")
             self._live(now)
             if self._bound is None:
                 raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            self._require_inventory_pin()
             p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
             self._phase_wire = (p.request_id, wire_snapshot(p.request))
             self._pending = p
@@ -175,6 +186,7 @@ class ObservedRuntime:
             self._match(self._phase, pending)
             try:
                 v = self._live(now)
+                self._require_inventory_pin()
                 if pending.bound is not self._bound or pending.inventory is not self._inventory:
                     raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT")
                 if self._phase_wire != (pending.request_id, wire_snapshot(pending.request)):
@@ -197,6 +209,7 @@ class ObservedRuntime:
                     raise SchemaDenied("SCHEMA_INVENTORY_DRIFT")
                 self._bound = bound
                 self._inventory = inventory
+                self._inventory_pin = inventory_snapshot(inventory)
                 self._pending = None
                 self._phase_wire = None
                 self._phase = "INVENTORY" if inventory.complete else "PAGING"
@@ -206,6 +219,7 @@ class ObservedRuntime:
                 raise ObservedRuntimeDenied("RUNTIME_LIST_DENIED") from None
 
     def _inventory_digest(self) -> str:
+        self._require_inventory_pin()
         if not self._inventory.complete or self._bound is None:
             raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DENIED")
         if set(self._outputs) != {t.name for t in self._inventory.tools}:
@@ -228,6 +242,7 @@ class ObservedRuntime:
         with self._lock:
             self._expect("INVENTORY")
             v = self._live(now)
+            self._require_inventory_pin()
             if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
                     or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
                     or len({r.name for r in rules}) != len(rules)):
