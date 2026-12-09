@@ -44,3 +44,15 @@ def text_content(block: dict) -> str:
     return block["text"]
 
 
+def text_bytes(text: str) -> bytes:
+    if type(text) is not str:
+        raise ResultDenied("RESULT_TEXT_DENIED")
+    try:
+        body = text.encode("utf-8", errors="strict")
+    except UnicodeError:
+        raise ResultDenied("RESULT_TEXT_DENIED") from None
+    if not 0 < len(body) <= 65536:
+        raise ResultDenied("RESULT_TEXT_SIZE_DENIED")
+    return body
+
+
