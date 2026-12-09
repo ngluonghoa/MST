@@ -237,6 +237,10 @@ class ObservedRuntime:
             try:
                 require_schema_rules(self._schemas.get(review.tool.name, b""),
                                      review.tool.schema_sha256, review.rules)
+                if self._output_digest(review.tool.name) != review.output_schema_sha256:
+                    raise OutputDenied("OUTPUT_REVIEW_DRIFT")
+                if review.output_schema_sha256 is not None:
+                    prepare_output(self._outputs[review.tool.name], review.output_schema_sha256)
             except ValueError:
                 self._terminal("HELD")
                 raise SchemaDenied("SCHEMA_READ_REVALIDATION_DENIED") from None
@@ -265,7 +269,15 @@ class ObservedRuntime:
                 if session is not None and session != self._bound.session.session_id:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DRIFT")
                 data, receipt = read_result(pending, rpc_response(reply, pending.request_id))
-                receipt = dict(receipt, authenticated=False, live_market_data_read=False)
+                name = self._review.tool.name
+                digest = self._review.output_schema_sha256
+                if self._output_digest(name) != digest:
+                    raise OutputDenied("OUTPUT_REVIEW_DRIFT")
+                if digest is not None:
+                    validate_output(self._outputs[name], digest, data)
+                receipt = dict(receipt, authenticated=False, live_market_data_read=False,
+                               output_schema_sha256=digest,
+                               output_schema_conformant=digest is not None)
                 self._terminal("RESULT")
                 return data, receipt
             except (ValueError, TypeError, AttributeError):
