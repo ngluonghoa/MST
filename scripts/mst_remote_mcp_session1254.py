@@ -26,6 +26,7 @@ from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
+from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -53,6 +54,7 @@ class ObservedRuntime:
         self._review: RuntimeReview | None = None
         self._pending: object | None = None
         self._read_wire: tuple | None = None
+        self._phase_wire: tuple | None = None
         self._phase = "NEW"
         self._lock = Lock()
         self._live(now)
@@ -67,6 +69,7 @@ class ObservedRuntime:
         self._review = None
         self._pending = None
         self._read_wire = None
+        self._phase_wire = None
         self._phase = phase
 
     def _live(self, now: datetime) -> ObservedLease:
@@ -96,6 +99,7 @@ class ObservedRuntime:
             self._expect("NEW")
             v = self._live(now)
             p = observed_initialize(v, request_id, now)
+            self._phase_wire = (p.request_id, wire_snapshot(p.request))
             self._pending = p
             return p
 
@@ -105,6 +109,8 @@ class ObservedRuntime:
             self._match("NEW", pending)
             try:
                 v = self._live(now)
+                if self._phase_wire != (pending.request_id, wire_snapshot(pending.request)):
+                    raise BindingDenied("BINDING_INITIALIZE_DRIFT")
                 bound = accept_initialize(pending, reply, now)
                 caps = bound.session.capabilities
                 if (bound.lease is not v.lease or bound.ready
@@ -112,6 +118,7 @@ class ObservedRuntime:
                     raise ObservedRuntimeDenied("RUNTIME_CAPABILITY_HOLD")
                 self._bound = bound
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "INITIALIZED"
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
