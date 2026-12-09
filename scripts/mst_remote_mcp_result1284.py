@@ -74,3 +74,13 @@ def content_matches(data: dict, text_obj: dict) -> str:
     return sha256(left).hexdigest()
 
 
+def metadata_presence(result: dict) -> bool:
+    if "_meta" not in result:
+        return False
+    meta = result["_meta"]
+    if type(meta) is not dict or meta:
+        # Extensions have not been reviewed; never interpret or forward them.
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    return True
+
+
