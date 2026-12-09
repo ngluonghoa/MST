@@ -56,3 +56,13 @@ def text_bytes(text: str) -> bytes:
     return body
 
 
+def decode_text_object(body: bytes) -> dict:
+    try:
+        obj = decode_message(body)
+        _payload_budget(obj)
+        encode_message(obj)
+    except ValueError:
+        raise ResultDenied("RESULT_TEXT_JSON_DENIED") from None
+    return obj
+
+
