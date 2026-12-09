@@ -19,3 +19,12 @@ def result_envelope(body: bytes, request_id: int) -> dict:
     return obj
 
 
+def structured_payload(result: dict) -> dict:
+    data = result.get("structuredContent")
+    if type(data) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
+    _payload_budget(data)
+    encode_message(data)
+    return data
+
+
