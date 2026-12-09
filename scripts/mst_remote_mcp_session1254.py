@@ -52,6 +52,7 @@ class ObservedRuntime:
         self._outputs: dict[str, bytes | None] = {}
         self._review: RuntimeReview | None = None
         self._pending: object | None = None
+        self._read_wire: tuple | None = None
         self._phase = "NEW"
         self._lock = Lock()
         self._live(now)
@@ -65,6 +66,7 @@ class ObservedRuntime:
         self._outputs.clear()
         self._review = None
         self._pending = None
+        self._read_wire = None
         self._phase = phase
 
     def _live(self, now: datetime) -> ObservedLease:
@@ -250,6 +252,7 @@ class ObservedRuntime:
                                   self._bound.last_id + 1, now)
             if p.resource != v.lease.policy.client.resource or p.provider != review.provider:
                 raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+            self._read_wire = (p.provider, p.resource, p.request_id, p.body, p.headers)
             self._pending = p
             return p
 
@@ -261,6 +264,9 @@ class ObservedRuntime:
                 v = self._live(now)
                 if self._bound is None or self._review is None:
                     raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                if self._read_wire != (pending.provider, pending.resource, pending.request_id,
+                                       pending.body, pending.headers):
+                    raise ObservedRuntimeDenied("RUNTIME_READ_WIRE_DRIFT")
                 if (pending.request_id != self._bound.last_id + 1
                         or pending.provider != v.lease.policy.client.provider
                         or pending.resource != v.lease.policy.client.resource
