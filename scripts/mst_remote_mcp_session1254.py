@@ -131,6 +131,7 @@ class ObservedRuntime:
             if self._bound is None:
                 raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
             p = prepare_initialized(self._bound, now)
+            self._phase_wire = wire_snapshot(p)
             self._pending = p
             return p
 
@@ -142,11 +143,14 @@ class ObservedRuntime:
                 v = self._live(now)
                 if self._bound is None:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                if self._phase_wire != wire_snapshot(pending):
+                    raise BindingDenied("BINDING_NOTIFICATION_DRIFT")
                 bound = accept_initialized(self._bound, pending, reply, now)
                 if bound.lease is not v.lease or not bound.ready:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
                 self._bound = bound
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "READY"
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
