@@ -110,7 +110,7 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
 
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, initial_lease, scoped_authorization_url,
-    scoped_code_exchange, InMemoryRefreshGuard,
+    scoped_code_exchange, InMemoryRefreshGuard, require_token_lease,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -229,7 +229,11 @@ class DnseCodeGuard:
 
 def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
     """Refresh only if the observed capability, endpoints and lease all agree."""
-    if not isinstance(lease,TokenLease) or not lease.policy.allow_refresh:
+    try:
+        require_token_lease(lease)
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_REFRESH_DENIED") from None
+    if not lease.policy.allow_refresh:
         raise QualificationDenied("DNSE_REFRESH_DENIED")
     c = lease.policy.client
     b = registration_binding(q,c.redirect_uri,allow_refresh=True)
