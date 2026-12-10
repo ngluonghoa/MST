@@ -235,6 +235,7 @@ class InMemoryRefreshGuard:
         self._pending: RefreshIntent | None=None
         self._intent_pin: tuple | None = None
         self._held=False
+        self._last_now: datetime | None = lease.received_at
 
     @staticmethod
     def _snapshot(value: TokenLease | RefreshIntent) -> tuple:
@@ -246,6 +247,14 @@ class InMemoryRefreshGuard:
         self._lease_pin = None
         self._pending = None
         self._intent_pin = None
+        self._last_now = None
+
+    def _clock(self, now: datetime) -> None:
+        if (self._last_now is None or type(now) is not datetime
+                or now.tzinfo is not timezone.utc or now < self._last_now):
+            self._hold()
+            raise TokenDenied("REFRESH_CLOCK_ROLLBACK")
+        self._last_now = now
 
     def _checked_lease(self) -> TokenLease:
         try:
@@ -260,7 +269,9 @@ class InMemoryRefreshGuard:
         with self._lock:
             if self._held or self._pending is not None:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
-            self._pending=prepare_refresh(self._checked_lease(),now)
+            lease = self._checked_lease()
+            self._clock(now)
+            self._pending=prepare_refresh(lease,now)
             self._intent_pin = self._snapshot(self._pending)
             return self._pending
 
@@ -270,6 +281,7 @@ class InMemoryRefreshGuard:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
             try:
                 lease = self._checked_lease()
+                self._clock(now)
                 if self._intent_pin != self._snapshot(intent):
                     raise TokenDenied("REFRESH_BINDING_DRIFT")
                 new = rotated_lease(lease,intent,body,now)
