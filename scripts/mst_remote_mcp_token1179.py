@@ -10,6 +10,7 @@ import re
 from urllib.parse import urlencode
 
 from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, AuthorizationSession, CallbackCode, require_live_session
 
 
@@ -229,15 +230,38 @@ class InMemoryRefreshGuard:
     """
     def __init__(self, lease: TokenLease) -> None:
         self._lock=Lock()
-        self._lease=lease
+        self._lease: TokenLease | None = lease
+        self._lease_pin: tuple | None = self._snapshot(lease)
         self._pending: RefreshIntent | None=None
+        self._intent_pin: tuple | None = None
         self._held=False
+
+    @staticmethod
+    def _snapshot(value: TokenLease | RefreshIntent) -> tuple:
+        return offline_pin(value, (TokenLease, TokenPolicy, PublicClient, SecretTokens, RefreshIntent))
+
+    def _hold(self) -> None:
+        self._held = True
+        self._lease = None
+        self._lease_pin = None
+        self._pending = None
+        self._intent_pin = None
+
+    def _checked_lease(self) -> TokenLease:
+        try:
+            if self._lease is None or self._lease_pin != self._snapshot(self._lease):
+                raise TokenDenied("REFRESH_BINDING_DRIFT")
+            return self._lease
+        except (ValueError, TypeError, AttributeError):
+            self._hold()
+            raise TokenDenied("REFRESH_BINDING_DRIFT") from None
 
     def begin(self, now: datetime) -> RefreshIntent:
         with self._lock:
             if self._held or self._pending is not None:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
-            self._pending=prepare_refresh(self._lease,now)
+            self._pending=prepare_refresh(self._checked_lease(),now)
+            self._intent_pin = self._snapshot(self._pending)
             return self._pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> TokenLease:
@@ -245,18 +269,21 @@ class InMemoryRefreshGuard:
             if self._held or self._pending is None or intent is not self._pending:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
             try:
-                self._lease=rotated_lease(self._lease,intent,body,now)
+                lease = self._checked_lease()
+                if self._intent_pin != self._snapshot(intent):
+                    raise TokenDenied("REFRESH_BINDING_DRIFT")
+                new = rotated_lease(lease,intent,body,now)
+                self._lease = new
+                self._lease_pin = self._snapshot(new)
             except BaseException:
-                self._held=True
-                self._pending=None
+                self._hold()
                 raise
             self._pending=None
-            return self._lease
+            self._intent_pin = None
+            return new
 
     def abandon_ambiguous(self, intent: RefreshIntent) -> None:
         with self._lock:
             if self._pending is None or intent is not self._pending:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
-            self._held=True
-            self._pending=None
-
+            self._hold()
