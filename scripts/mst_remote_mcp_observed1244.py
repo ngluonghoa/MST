@@ -146,6 +146,7 @@ class ObservedRegistrationGuard:
     """One-use offline response parser; caller bytes do not attest registration."""
     def __init__(self, q: QualifiedMetadata, redirect_uri: str, *, allow_refresh: bool = False):
         self._q = require_qualified(q)
+        self._qualification_pin = auth_snapshot(self._q)
         self._guard = RegistrationGuard(observed_registration(q, redirect_uri, allow_refresh=allow_refresh))
         self._lock = Lock()
         self._pending: RegistrationIntent | None = None
@@ -153,6 +154,8 @@ class ObservedRegistrationGuard:
 
     def begin(self) -> RegistrationIntent:
         with self._lock:
+            if self._qualification_pin != auth_snapshot(require_qualified(self._q)):
+                raise ObservedDenied("OBSERVED_QUALIFICATION_DRIFT")
             intent = self._guard.begin()
             self._intent_pin = auth_snapshot(intent)
             self._pending = intent
@@ -164,7 +167,8 @@ class ObservedRegistrationGuard:
                 raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
             self._pending = None
             try:
-                if self._intent_pin != auth_snapshot(intent):
+                if (self._intent_pin != auth_snapshot(intent)
+                        or self._qualification_pin != auth_snapshot(require_qualified(self._q))):
                     raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT")
             except (ValueError, TypeError, AttributeError):
                 self._guard.abandon_ambiguous(intent)
