@@ -54,6 +54,10 @@ class PublicClient:
     redirect_uri: str
 
     def __post_init__(self) -> None:
+        if any(type(value) is not str for value in (
+                self.provider, self.resource, self.issuer, self.authorization_endpoint,
+                self.token_endpoint, self.client_id, self.redirect_uri)):
+            raise OAuthDenied("CLIENT_IDENTITY_TYPE_DENIED")
         p = remote_provider(self.provider)
         if self.resource != p.resource:
             raise OAuthDenied("CLIENT_RESOURCE_MISMATCH")
