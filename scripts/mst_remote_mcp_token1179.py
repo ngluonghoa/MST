@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
 from scripts.mst_remote_mcp_pin1315 import offline_pin
-from scripts.mst_remote_mcp_oauth1169 import PublicClient, AuthorizationSession, CallbackCode, require_live_session
+from scripts.mst_remote_mcp_oauth1169 import PublicClient, AuthorizationSession, CallbackCode, require_live_session, require_callback_code
 
 
 class TokenDenied(ValueError):
@@ -162,6 +162,10 @@ class TokenLease:
 def initial_lease(policy: TokenPolicy, result: CallbackCode, body: bytes,
                   received: datetime) -> TokenLease:
     """Parse caller-supplied bytes, not proof of trusted endpoint response."""
+    try:
+        require_callback_code(result, received)
+    except ValueError:
+        raise TokenDenied("CALLBACK_CODE_REQUIRED") from None
     if result.session.client != policy.client:
         raise TokenDenied("CLIENT_BINDING_MISMATCH")
     require_live_session(result.session,received)

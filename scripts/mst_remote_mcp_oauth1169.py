@@ -247,12 +247,18 @@ class CodeExchangeIntent:
     content_type: str = "application/x-www-form-urlencoded"
 
 
+def require_callback_code(result: CallbackCode, now: datetime) -> CallbackCode:
+    if type(result) is not CallbackCode or type(result.code) is not str:
+        raise OAuthDenied("CALLBACK_CODE_REQUIRED")
+    CallbackCode.__post_init__(result)
+    require_live_session(result.session, now)
+    return result
+
+
 def prepare_code_exchange(result: CallbackCode, now: datetime) -> CodeExchangeIntent:
     """In-memory intent, not a POST or durable single-use exchange."""
-    if not isinstance(result,CallbackCode):
-        raise OAuthDenied("CALLBACK_CODE_REQUIRED")
+    require_callback_code(result, now)
     s=result.session
-    require_live_session(s,now)
     c=s.client
     data=urlencode({"grant_type":"authorization_code","code":result.code,
                     "redirect_uri":c.redirect_uri,"client_id":c.client_id,
