@@ -257,6 +257,7 @@ class ObservedCodeGuard:
         self._authorization_pin = auth_snapshot(a)
         self._consumer = CallbackConsumer(a.session)
         self._pending: ObservedPendingCode | None = None
+        self._exchange_pin: object = None
         self._closed = False
         self._lock = Lock()
 
@@ -277,6 +278,7 @@ class ObservedCodeGuard:
             self._check_authorization(now)
             c = self._consumer.consume(callback, now, require_issuer=True)
             self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
+            self._exchange_pin = auth_snapshot(self._pending)
             return self._pending
 
     def complete(self, pending: ObservedPendingCode, body: bytes, now: datetime) -> ObservedLease:
@@ -285,9 +287,11 @@ class ObservedCodeGuard:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._closed = True
             self._pending = None
+            pin, self._exchange_pin = self._exchange_pin, None
             self._check_authorization(now)
             p = self._a.policy
-            if pending.exchange != scoped_code_exchange(p.policy, pending.callback, now):
+            if (pin != auth_snapshot(pending)
+                    or pending.exchange != scoped_code_exchange(p.policy, pending.callback, now)):
                 raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
             return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
 
@@ -297,6 +301,7 @@ class ObservedCodeGuard:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._closed = True
             self._pending = None
+            self._exchange_pin = None
 
 class ObservedRefreshGuard:
     """Preserve observed provider binding across one-use offline rotation."""
