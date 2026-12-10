@@ -170,10 +170,32 @@ def initial_lease(policy: TokenPolicy, result: CallbackCode, body: bytes,
                       validated_scopes(obj,policy),0,extract_tokens(obj,policy))
 
 
+def require_token_lease(lease: TokenLease) -> TokenLease:
+    """Revalidate the complete caller-owned lease before any wire construction."""
+    try:
+        if (type(lease) is not TokenLease or type(lease.policy) is not TokenPolicy
+                or type(lease.policy.client) is not PublicClient or type(lease.secrets) is not SecretTokens
+                or type(lease.scopes) is not frozenset
+                or any(type(v) is not str for v in lease.scopes)
+                or type(lease.received_at) is not datetime or type(lease.expires_at) is not datetime):
+            raise TokenDenied("LEASE_INVALID")
+        PublicClient.__post_init__(lease.policy.client)
+        TokenPolicy.__post_init__(lease.policy)
+        SecretTokens.__post_init__(lease.secrets)
+        TokenLease.__post_init__(lease)
+        if type(lease.secrets.access_token) is not str or (lease.secrets.refresh_token is not None
+                and type(lease.secrets.refresh_token) is not str):
+            raise TokenDenied("LEASE_INVALID")
+    except (ValueError, TypeError, AttributeError):
+        raise TokenDenied("LEASE_INVALID") from None
+    return lease
+
+
 def bearer_value(lease: TokenLease, client: PublicClient, target: str,
                  now: datetime, *, safety_seconds: int=5) -> str:
     """Header value only; caller must not log, redirect or forward it."""
-    if client != lease.policy.client or target != client.resource:
+    require_token_lease(lease)
+    if type(client) is not PublicClient or type(target) is not str or client != lease.policy.client or target != client.resource:
         raise TokenDenied("BEARER_TARGET_DENIED")
     if type(safety_seconds) is not int or not 0 <= safety_seconds <= 60:
         raise TokenDenied("LEASE_MARGIN_DENIED")
@@ -192,6 +214,7 @@ class RefreshIntent:
 
 def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
     """No transport; does not assert the server supports refresh or consent."""
+    require_token_lease(lease)
     if _utc(now) < lease.received_at:
         raise TokenDenied("TOKEN_CLOCK_DENIED")
     if not lease.policy.allow_refresh or lease.secrets.refresh_token is None:
