@@ -30,7 +30,7 @@ class DiscoveryObservation:
 
 def dnse_observation(run: int, job: int, checkout: str, body: bytes) -> DiscoveryObservation:
     """Parse the independently inspected sanitized run; caller bytes are not attestation."""
-    if (type(run) is not int or type(job) is not int
+    if (type(run) is not int or type(job) is not int or type(checkout) is not str
             or (run, job, checkout) != (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)):
         raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
     try:
@@ -61,13 +61,22 @@ class DnseQualification:
     endpoints: AuthorizationMetadata
     capabilities: AdvertisedCapabilities
 
-def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authorization: bytes) -> DnseQualification:
-    """Require freshly supplied raw metadata; this does not authenticate its transport."""
-    if (not isinstance(observation, DiscoveryObservation)
+def require_discovery_observation(observation: DiscoveryObservation) -> DiscoveryObservation:
+    if (type(observation) is not DiscoveryObservation
+            or type(observation.run) is not int or type(observation.job) is not int
+            or type(observation.checkout) is not str
             or (observation.run, observation.job, observation.checkout) !=
             (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
-            or observation.capabilities != AdvertisedCapabilities(True, True, True, True, True)):
+            or type(observation.capabilities) is not AdvertisedCapabilities
+            or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
+            or observation.authenticated is not False or observation.trading_authorized is not False):
         raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    return observation
+
+
+def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authorization: bytes) -> DnseQualification:
+    """Require freshly supplied raw metadata; this does not authenticate its transport."""
+    require_discovery_observation(observation)
     p = discovery_provider("DNSE")
     try:
         issuer = resource_issuer(decode_metadata(resource), p)
