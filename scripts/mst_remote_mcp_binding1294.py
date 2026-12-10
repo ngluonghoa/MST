@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from scripts.mst_remote_mcp_http1219 import WireRequest
-from scripts.mst_remote_mcp_runtime1189 import ToolInventory, ListedTool, ReviewedReadTool, ArgumentRule, ReadCallIntent
+from scripts.mst_remote_mcp_runtime1189 import ToolInventory, ListedTool, ReviewedReadTool, ArgumentRule, ReadCallIntent, require_inventory
 
 
 class BindingDenied(ValueError):
@@ -26,6 +26,10 @@ def wire_snapshot(request: WireRequest) -> tuple:
 
 
 def inventory_snapshot(inventory: ToolInventory) -> tuple:
+    try:
+        require_inventory(inventory)
+    except (ValueError, TypeError, AttributeError):
+        raise BindingDenied("BINDING_INVENTORY_DENIED") from None
     if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
             or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
             or any(type(c) is not str for c in inventory.cursors)
