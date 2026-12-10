@@ -1,6 +1,6 @@
 """DNSE public-discovery-bound offline qualification; never dispatch or grant authority."""
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import Lock
 from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_discovery1159 import (
@@ -165,6 +165,7 @@ class DnseCodeGuard:
         self._pending = None
         self._pending_pin = None
         self._closed = False
+        self._last_now = now
         self._lock = Lock()
 
     @staticmethod
@@ -175,6 +176,10 @@ class DnseCodeGuard:
 
     def _check_authorization(self, now: datetime) -> None:
         try:
+            if (type(now) is not datetime or now.tzinfo is not timezone.utc
+                    or self._last_now is None or now < self._last_now):
+                raise QualificationDenied("DNSE_CODE_CLOCK_ROLLBACK")
+            self._last_now = now
             if self._authorization_pin != self._snapshot(self._intent):
                 raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT")
             require_authorization_intent(self._intent, now)
