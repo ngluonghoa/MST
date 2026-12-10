@@ -26,7 +26,7 @@ from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
-from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot, tool_snapshot, rules_snapshot
+from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot, tool_snapshot, rules_snapshot, read_wire_snapshot
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -335,7 +335,7 @@ class ObservedRuntime:
                                   self._bound.last_id + 1, now)
             if p.resource != v.lease.policy.client.resource or p.provider != review.provider:
                 raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
-            self._read_wire = (p.provider, p.resource, p.request_id, p.body, p.headers)
+            self._read_wire = read_wire_snapshot(p)
             self._pending = p
             return p
 
@@ -348,8 +348,7 @@ class ObservedRuntime:
                 if self._bound is None or self._review is None:
                     raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
                 self._require_review_pin(self._review)
-                if self._read_wire != (pending.provider, pending.resource, pending.request_id,
-                                       pending.body, pending.headers):
+                if self._read_wire != read_wire_snapshot(pending):
                     raise ObservedRuntimeDenied("RUNTIME_READ_WIRE_DRIFT")
                 if (pending.request_id != self._bound.last_id + 1
                         or pending.provider != v.lease.policy.client.provider

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from scripts.mst_remote_mcp_http1219 import WireRequest
-from scripts.mst_remote_mcp_runtime1189 import ToolInventory, ListedTool, ReviewedReadTool, ArgumentRule
+from scripts.mst_remote_mcp_runtime1189 import ToolInventory, ListedTool, ReviewedReadTool, ArgumentRule, ReadCallIntent
 
 
 class BindingDenied(ValueError):
@@ -72,3 +72,11 @@ def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
     return tuple(rows)
 
 
+
+def read_wire_snapshot(request: ReadCallIntent) -> tuple:
+    if (type(request) is not ReadCallIntent or type(request.provider) is not str
+            or not request.provider or type(request.request_id) is not int
+            or not 1 <= request.request_id <= 2**31 - 1):
+        raise BindingDenied("BINDING_READ_WIRE_DENIED")
+    return (request.provider, request.request_id,
+            wire_snapshot(WireRequest(request.resource, request.body, request.headers)))
