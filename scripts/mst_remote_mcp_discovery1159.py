@@ -191,6 +191,24 @@ def advertised_capabilities(metadata: dict[str, object],
     )
 
 
+def require_utf8_media_type(value: object, allowed: tuple[str, ...]) -> str:
+    """Bounded UTF-8 media subset; reject ambiguous or unsupported parameters."""
+    if type(value) is not str or not value.isascii() or len(value) > 256:
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    parts = value.split(";")
+    media = parts[0].strip().lower()
+    if media not in allowed or len(parts) > 2:
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    if len(parts) == 2:
+        key, sep, param = parts[1].partition("=")
+        if (not sep or key.strip().lower() != "charset"
+                or param.strip().lower() not in ('utf-8', '"utf-8"')):
+            raise DiscoveryError("MEDIA_TYPE_DENIED")
+    return media
+
+
 class MetadataNotFound(DiscoveryError):
     """Explicit absent metadata, eligible for next discovery URL."""
 
@@ -218,8 +236,11 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
-        if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
-                != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
+        try:
+            require_utf8_media_type(response.getheader("Content-Type", ""), ("application/json",))
+        except DiscoveryError:
+            raise DiscoveryError("METADATA_CONTENT_DENIED") from None
+        if response.getheader("Content-Encoding", "identity") != "identity":
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         length = response.getheader("Content-Length", None)
         transfer = response.getheader("Transfer-Encoding", None)
