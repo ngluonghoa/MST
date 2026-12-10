@@ -31,17 +31,24 @@ class ResponseEnvelope:
 
     def __post_init__(self):
         if (type(self.status) is not int or not 100 <= self.status <= 599
-                or not isinstance(self.headers,tuple) or len(self.headers)>64
-                or not isinstance(self.body,bytes) or len(self.body)>65536):
+                or type(self.headers) is not tuple or len(self.headers)>64
+                or type(self.body) is not bytes or len(self.body)>65536):
             raise HttpDenied("HTTP_ENVELOPE_DENIED")
         for pair in self.headers:
-            if (not isinstance(pair,tuple) or len(pair)!=2
-                    or not isinstance(pair[0],str) or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
-                    or not isinstance(pair[1],str) or len(pair[1])>4096
+            if (type(pair) is not tuple or len(pair)!=2
+                    or type(pair[0]) is not str or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
+                    or type(pair[1]) is not str or len(pair[1])>4096
                     or not re.fullmatch(r"[ -~]*",pair[1])):
                 raise HttpDenied("HTTP_HEADER_DENIED")
 
 def response_header(reply: ResponseEnvelope, name: str) -> str | None:
+    # Caller-held response envelopes are validated at consumption, not just creation.
+    if type(reply) is not ResponseEnvelope:
+        raise HttpDenied("HTTP_ENVELOPE_DENIED")
+    try:
+        ResponseEnvelope.__post_init__(reply)
+    except (ValueError, TypeError, AttributeError):
+        raise HttpDenied("HTTP_ENVELOPE_DENIED") from None
     matches=[value for key,value in reply.headers if key.lower()==name.lower()]
     if len(matches)>1:
         raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
