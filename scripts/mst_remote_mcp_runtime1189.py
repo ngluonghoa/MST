@@ -11,10 +11,22 @@ class RuntimeDenied(ValueError):
     """Fixed non-sensitive diagnostic."""
 
 
+def _require_json_keys(value: object) -> None:
+    if isinstance(value, dict):
+        if any(type(key) is not str for key in value):
+            raise ValueError
+        for child in value.values():
+            _require_json_keys(child)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            _require_json_keys(child)
+
+
 def encode_message(obj: dict[str, object]) -> bytes:
     try:
         if not isinstance(obj,dict):
             raise ValueError
+        _require_json_keys(obj)
         body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
     except (ValueError,TypeError,RecursionError):
         raise RuntimeDenied("MESSAGE_INVALID") from None
