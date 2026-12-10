@@ -5,16 +5,18 @@ No network dispatch, credentials storage, actual provider rights or SSE reconnec
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import remote_provider
 from scripts.mst_remote_mcp_runtime1189 import (
-    LegacySession, ToolInventory, initialize_request, initialize_result,
+    LegacySession, LegacyCapabilities, ToolInventory, ListedTool, initialize_request, initialize_result,
     initialized_notification, legacy_headers, list_request, append_page, rpc_result,
 )
-from scripts.mst_remote_mcp_token1179 import TokenLease, bearer_value
+from scripts.mst_remote_mcp_token1179 import TokenLease, TokenPolicy, SecretTokens, bearer_value
+from scripts.mst_remote_mcp_oauth1169 import PublicClient
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 
 
 class HttpDenied(ValueError):
@@ -29,17 +31,24 @@ class ResponseEnvelope:
 
     def __post_init__(self):
         if (type(self.status) is not int or not 100 <= self.status <= 599
-                or not isinstance(self.headers,tuple) or len(self.headers)>64
-                or not isinstance(self.body,bytes) or len(self.body)>65536):
+                or type(self.headers) is not tuple or len(self.headers)>64
+                or type(self.body) is not bytes or len(self.body)>65536):
             raise HttpDenied("HTTP_ENVELOPE_DENIED")
         for pair in self.headers:
-            if (not isinstance(pair,tuple) or len(pair)!=2
-                    or not isinstance(pair[0],str) or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
-                    or not isinstance(pair[1],str) or len(pair[1])>4096
+            if (type(pair) is not tuple or len(pair)!=2
+                    or type(pair[0]) is not str or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
+                    or type(pair[1]) is not str or len(pair[1])>4096
                     or not re.fullmatch(r"[ -~]*",pair[1])):
                 raise HttpDenied("HTTP_HEADER_DENIED")
 
 def response_header(reply: ResponseEnvelope, name: str) -> str | None:
+    # Caller-held response envelopes are validated at consumption, not just creation.
+    if type(reply) is not ResponseEnvelope:
+        raise HttpDenied("HTTP_ENVELOPE_DENIED")
+    try:
+        ResponseEnvelope.__post_init__(reply)
+    except (ValueError, TypeError, AttributeError):
+        raise HttpDenied("HTTP_ENVELOPE_DENIED") from None
     matches=[value for key,value in reply.headers if key.lower()==name.lower()]
     if len(matches)>1:
         raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
@@ -217,15 +226,51 @@ class InventoryGuard:
             raise HttpDenied("HTTP_SESSION_STATE_DENIED")
         self._bound=bound
         self._inventory=ToolInventory()
+        self._pin: tuple | None = self._snapshot((bound, self._inventory))
         self._pending: PendingList | None=None
+        self._pending_pin: tuple | None = None
         self._held=False
+        self._last_now: datetime | None = bound.lease.received_at
         self._lock=Lock()
+
+    @staticmethod
+    def _snapshot(value: object) -> tuple:
+        return offline_pin(value, (BoundSession, LegacySession, LegacyCapabilities, TokenLease,
+                                  TokenPolicy, PublicClient, SecretTokens, ToolInventory,
+                                  ListedTool, PendingList, WireRequest), allow_tuples=True)
+
+    def _hold(self) -> None:
+        self._held = True
+        self._pending = None
+        self._pin = None
+        self._pending_pin = None
+        self._last_now = None
+
+    def _clock(self, now: datetime) -> None:
+        if (self._last_now is None or type(now) is not datetime
+                or now.tzinfo is not timezone.utc or now < self._last_now):
+            self._hold()
+            raise HttpDenied("HTTP_INVENTORY_CLOCK_ROLLBACK")
+        self._last_now = now
+
+    def _check(self) -> None:
+        try:
+            if self._pin != self._snapshot((self._bound, self._inventory)):
+                raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._hold()
+            raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT") from None
 
     def begin(self,now: datetime) -> PendingList:
         with self._lock:
-            if self._held or self._pending is not None or self._inventory.complete:
+            if self._held or self._pending is not None:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._check()
+            self._clock(now)
+            if self._inventory.complete:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
+            self._pending_pin = self._snapshot(self._pending)
             return self._pending
 
     def complete(self,pending: PendingList,reply: ResponseEnvelope,now: datetime) -> ToolInventory:
@@ -233,17 +278,21 @@ class InventoryGuard:
             if self._held or self._pending is None or pending is not self._pending:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             try:
+                self._check()
+                self._clock(now)
+                if self._pending_pin != self._snapshot(pending):
+                    raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT")
                 self._bound,self._inventory=accept_list(pending,reply,now)
+                self._pin = self._snapshot((self._bound, self._inventory))
             except BaseException:
-                self._held=True
-                self._pending=None
+                self._hold()
                 raise
             self._pending=None
+            self._pending_pin = None
             return self._inventory
 
     def abandon_ambiguous(self,pending: PendingList) -> None:
         with self._lock:
             if self._pending is None or pending is not self._pending:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
-            self._held=True
-            self._pending=None
+            self._hold()

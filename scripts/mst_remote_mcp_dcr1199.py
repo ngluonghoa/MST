@@ -12,6 +12,7 @@ from scripts.mst_remote_mcp_discovery1159 import (
     remote_provider, require_provider_url,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 
 
 class RegistrationDenied(ValueError):
@@ -139,14 +140,31 @@ class RegistrationGuard:
     """Process-local one-use latch; no durable storage, retry or network."""
     def __init__(self,binding: RedirectBinding):
         self._intent=prepare_registration(binding)
+        self._pin: tuple | None = self._snapshot(self._intent)
         self._lock=Lock()
         self._started=False
         self._finished=False
+
+    @staticmethod
+    def _snapshot(intent: RegistrationIntent) -> tuple:
+        return offline_pin(intent, (RegistrationIntent, RedirectBinding, RegistrationPolicy,
+                                    AuthorizationMetadata, AdvertisedCapabilities))
+
+    def _check(self) -> None:
+        try:
+            if self._pin != self._snapshot(self._intent):
+                raise RegistrationDenied("REGISTRATION_BINDING_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._started = True
+            self._finished = True
+            self._pin = None
+            raise RegistrationDenied("REGISTRATION_BINDING_DRIFT") from None
 
     def begin(self) -> RegistrationIntent:
         with self._lock:
             if self._started:
                 raise RegistrationDenied("REGISTRATION_ALREADY_STARTED")
+            self._check()
             self._started=True
             return self._intent
 
@@ -155,10 +173,15 @@ class RegistrationGuard:
             if not self._started or self._finished or intent is not self._intent:
                 raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
             self._finished=True
-            return registered_client(intent,status,content_type,body)
+            try:
+                self._check()
+                return registered_client(intent,status,content_type,body)
+            finally:
+                self._pin = None
 
     def abandon_ambiguous(self,intent: RegistrationIntent) -> None:
         with self._lock:
             if not self._started or self._finished or intent is not self._intent:
                 raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
             self._finished=True
+            self._pin = None

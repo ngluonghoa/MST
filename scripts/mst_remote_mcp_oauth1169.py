@@ -9,6 +9,7 @@ import re
 import secrets
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from threading import Lock
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_discovery1159 import (
     AuthorizationMetadata, AdvertisedCapabilities, remote_provider, require_provider_url,
 )
@@ -203,6 +204,7 @@ class CallbackConsumer:
     """Process-local one-shot latch only; not durable distributed replay protection."""
     def __init__(self, session: AuthorizationSession) -> None:
         self._session=session
+        self._pin: tuple | None = offline_pin(session, (AuthorizationSession, PublicClient))
         self._lock=Lock()
         self._consumed=False
 
@@ -210,8 +212,16 @@ class CallbackConsumer:
         with self._lock:
             if self._consumed:
                 raise OAuthDenied("CALLBACK_ALREADY_CONSUMED")
+            try:
+                if self._pin != offline_pin(self._session, (AuthorizationSession, PublicClient)):
+                    raise OAuthDenied("CALLBACK_BINDING_DRIFT")
+            except (ValueError, TypeError, AttributeError):
+                self._consumed = True
+                self._pin = None
+                raise OAuthDenied("CALLBACK_BINDING_DRIFT") from None
             result=validate_callback(self._session,received_uri,now,require_issuer=require_issuer)
             self._consumed=True
+            self._pin = None
             return result
 
 
