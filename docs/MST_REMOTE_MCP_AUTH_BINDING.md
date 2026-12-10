@@ -1,0 +1,3 @@
+# G76 §1304–1313 — offline OAuth handle binding
+
+Registration qualification and exact intent, issued authorization and callback/exchange, nondecreasing caller time and terminal reference disposal, observed refresh lease and request/rotation time, and runtime bearer lease are pinned to detached immutable values. This prevents ordinary caller-held handle drift within the offline protocol contract; it is not hostile-process protection, trusted time, physical erasure, transport, provider consent, source rights, production or trade authority. Stacked candidate only; exact protected-main replay and independent Main CI required. Rollback through protected revert.
