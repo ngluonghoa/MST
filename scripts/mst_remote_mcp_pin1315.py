@@ -1,0 +1,30 @@
+"""Typed detached equality pins for bounded offline caller-owned handles.
+
+Never serialize or log the returned values. No hostile-process, trusted-clock,
+transport, secret-erasure or provider-authority claim.
+"""
+from __future__ import annotations
+
+from dataclasses import fields, is_dataclass
+from datetime import datetime, timezone
+
+
+def offline_pin(value: object, allowed: tuple[type, ...], *,
+                allow_tuples: bool = False, depth: int = 0) -> tuple:
+    kind = type(value)
+    if depth > 16:
+        raise ValueError("OFFLINE_PIN_DENIED")
+    if value is None or kind in (str, bytes, bool, int):
+        return kind, value
+    if kind is datetime and isinstance(value, datetime) and value.tzinfo is timezone.utc:
+        return kind, value
+    if kind is frozenset and isinstance(value, frozenset) and all(type(v) is str for v in value):
+        return kind, value
+    if allow_tuples and kind is tuple and isinstance(value, tuple) and len(value) <= 256:
+        return kind, tuple(offline_pin(v, allowed, allow_tuples=True, depth=depth + 1)
+                           for v in value)
+    if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
+        raise ValueError("OFFLINE_PIN_DENIED")
+    return kind, tuple(offline_pin(getattr(value, f.name), allowed,
+                                  allow_tuples=allow_tuples, depth=depth + 1)
+                       for f in fields(value))

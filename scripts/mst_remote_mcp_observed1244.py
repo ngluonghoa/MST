@@ -1,6 +1,7 @@
 """Observed public metadata qualification, offline only; no transport or authority."""
 from __future__ import annotations
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 from datetime import datetime, timezone
 from hashlib import sha256
 from threading import Lock
@@ -423,20 +424,12 @@ def observed_initialize(value: ObservedLease, request_id: int, now: datetime) ->
 
 def auth_snapshot(value: object, _depth: int = 0) -> object:
     """Detached primitive equality pin for bounded offline handles; never emit it."""
-    if _depth > 16:
-        raise ObservedDenied("OBSERVED_BINDING_DENIED")
-    kind = type(value)
-    if value is None or kind in (str, bytes, bool, int):
-        return value
-    if isinstance(value, datetime) and kind is datetime and value.tzinfo is timezone.utc:
-        return value
-    if isinstance(value, frozenset) and kind is frozenset and all(type(v) is str for v in value):
-        return value
     allowed = (ObservedBundle, ObservedProvider, QualifiedMetadata, ObservedClient,
                ObservedTokenPolicy, ObservedAuthorization, ObservedPendingCode, ObservedLease,
                AuthorizationMetadata, AdvertisedCapabilities, RegistrationPolicy, RedirectBinding,
                RegistrationIntent, PublicClient, TokenPolicy, AuthorizationSession, CallbackCode,
                CodeExchangeIntent, TokenLease, SecretTokens, RefreshIntent)
-    if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
-        raise ObservedDenied("OBSERVED_BINDING_DENIED")
-    return kind, tuple(auth_snapshot(getattr(value, f.name), _depth + 1) for f in fields(value))
+    try:
+        return offline_pin(value, allowed, depth=_depth)
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_BINDING_DENIED") from None
