@@ -58,9 +58,22 @@ class RedirectBinding:
             raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
         callback_uri(self.redirect_uri)
 
+def require_registration_binding(binding: RedirectBinding) -> RedirectBinding:
+    try:
+        if (type(binding) is not RedirectBinding or type(binding.policy) is not RegistrationPolicy
+                or type(binding.policy.endpoints) is not AuthorizationMetadata
+                or type(binding.policy.capabilities) is not AdvertisedCapabilities
+                or type(binding.redirect_uri) is not str or type(binding.policy.provider) is not str):
+            raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+        RegistrationPolicy.__post_init__(binding.policy)
+        RedirectBinding.__post_init__(binding)
+    except (ValueError, TypeError, AttributeError):
+        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED") from None
+    return binding
+
+
 def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
-    if not isinstance(binding, RedirectBinding):
-        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+    require_registration_binding(binding)
     return {
         "client_name": "MST",
         "redirect_uris": [binding.redirect_uri],
@@ -112,7 +125,9 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
     """Offline parser: caller bytes do not attest transport provenance."""
-    if not isinstance(intent,RegistrationIntent) or intent!=prepare_registration(intent.binding):
+    if (type(intent) is not RegistrationIntent or type(intent.body) is not bytes
+            or type(intent.endpoint) is not str or type(intent.content_type) is not str
+            or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
     obj=registration_response(status,content_type,body)
     client_id=registered_client_id(obj)
