@@ -11,10 +11,12 @@ from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import remote_provider
 from scripts.mst_remote_mcp_runtime1189 import (
-    LegacySession, ToolInventory, initialize_request, initialize_result,
+    LegacySession, LegacyCapabilities, ToolInventory, ListedTool, initialize_request, initialize_result,
     initialized_notification, legacy_headers, list_request, append_page, rpc_result,
 )
-from scripts.mst_remote_mcp_token1179 import TokenLease, bearer_value
+from scripts.mst_remote_mcp_token1179 import TokenLease, TokenPolicy, SecretTokens, bearer_value
+from scripts.mst_remote_mcp_oauth1169 import PublicClient
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 
 
 class HttpDenied(ValueError):
@@ -217,15 +219,41 @@ class InventoryGuard:
             raise HttpDenied("HTTP_SESSION_STATE_DENIED")
         self._bound=bound
         self._inventory=ToolInventory()
+        self._pin: tuple | None = self._snapshot((bound, self._inventory))
         self._pending: PendingList | None=None
+        self._pending_pin: tuple | None = None
         self._held=False
         self._lock=Lock()
 
+    @staticmethod
+    def _snapshot(value: object) -> tuple:
+        return offline_pin(value, (BoundSession, LegacySession, LegacyCapabilities, TokenLease,
+                                  TokenPolicy, PublicClient, SecretTokens, ToolInventory,
+                                  ListedTool, PendingList, WireRequest), allow_tuples=True)
+
+    def _hold(self) -> None:
+        self._held = True
+        self._pending = None
+        self._pin = None
+        self._pending_pin = None
+
+    def _check(self) -> None:
+        try:
+            if self._pin != self._snapshot((self._bound, self._inventory)):
+                raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._hold()
+            raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT") from None
+
     def begin(self,now: datetime) -> PendingList:
         with self._lock:
-            if self._held or self._pending is not None or self._inventory.complete:
+            if self._held or self._pending is not None:
+                raise HttpDenied("HTTP_INVENTORY_HOLD")
+            self._check()
+            if self._inventory.complete:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
+            self._pending_pin = self._snapshot(self._pending)
             return self._pending
 
     def complete(self,pending: PendingList,reply: ResponseEnvelope,now: datetime) -> ToolInventory:
@@ -233,17 +261,20 @@ class InventoryGuard:
             if self._held or self._pending is None or pending is not self._pending:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             try:
+                self._check()
+                if self._pending_pin != self._snapshot(pending):
+                    raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT")
                 self._bound,self._inventory=accept_list(pending,reply,now)
+                self._pin = self._snapshot((self._bound, self._inventory))
             except BaseException:
-                self._held=True
-                self._pending=None
+                self._hold()
                 raise
             self._pending=None
+            self._pending_pin = None
             return self._inventory
 
     def abandon_ambiguous(self,pending: PendingList) -> None:
         with self._lock:
             if self._pending is None or pending is not self._pending:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
-            self._held=True
-            self._pending=None
+            self._hold()
