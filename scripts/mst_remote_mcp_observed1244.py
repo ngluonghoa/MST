@@ -1,7 +1,7 @@
 """Observed public metadata qualification, offline only; no transport or authority."""
 from __future__ import annotations
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, fields, is_dataclass
+from datetime import datetime, timezone
 from hashlib import sha256
 from threading import Lock
 from scripts.mst_remote_mcp_discovery1159 import (
@@ -146,20 +146,48 @@ class ObservedRegistrationGuard:
     """One-use offline response parser; caller bytes do not attest registration."""
     def __init__(self, q: QualifiedMetadata, redirect_uri: str, *, allow_refresh: bool = False):
         self._q = require_qualified(q)
+        self._qualification_pin = auth_snapshot(self._q)
         self._guard = RegistrationGuard(observed_registration(q, redirect_uri, allow_refresh=allow_refresh))
+        self._lock = Lock()
+        self._pending: RegistrationIntent | None = None
+        self._intent_pin: object = None
 
     def begin(self) -> RegistrationIntent:
-        return self._guard.begin()
+        with self._lock:
+            if self._qualification_pin != auth_snapshot(require_qualified(self._q)):
+                raise ObservedDenied("OBSERVED_QUALIFICATION_DRIFT")
+            intent = self._guard.begin()
+            self._intent_pin = auth_snapshot(intent)
+            self._pending = intent
+            return intent
 
     def complete(self, intent: RegistrationIntent, status: int, media: str, body: bytes) -> ObservedClient:
-        c = self._guard.complete(intent, status, media, body)
-        return require_client(ObservedClient(self._q, intent, c))
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
+            self._pending = None
+            try:
+                if (self._intent_pin != auth_snapshot(intent)
+                        or self._qualification_pin != auth_snapshot(require_qualified(self._q))):
+                    raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT")
+            except (ValueError, TypeError, AttributeError):
+                self._guard.abandon_ambiguous(intent)
+                raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT") from None
+            finally:
+                self._intent_pin = None
+            c = self._guard.complete(intent, status, media, body)
+            return require_client(ObservedClient(self._q, intent, c))
 
     def abandon_ambiguous(self, intent: RegistrationIntent) -> None:
-        self._guard.abandon_ambiguous(intent)
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
+            self._guard.abandon_ambiguous(intent)
+            self._pending = None
+            self._intent_pin = None
 
 from scripts.mst_remote_mcp_token1179 import (
-    TokenPolicy, TokenLease, scoped_authorization_url, scoped_code_exchange,
+    TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
     initial_lease, InMemoryRefreshGuard, RefreshIntent,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
@@ -225,20 +253,52 @@ class ObservedCodeGuard:
     """Offline one-use latch; no dispatch and no response transport attestation."""
     def __init__(self, a: ObservedAuthorization, now: datetime):
         require_authorization(a, now)
-        self._a = a
-        self._consumer = CallbackConsumer(a.session)
+        self._a: ObservedAuthorization | None = a
+        self._authorization_pin = auth_snapshot(a)
+        self._last_now: datetime | None = now
+        self._consumer: CallbackConsumer | None = CallbackConsumer(a.session)
         self._pending: ObservedPendingCode | None = None
+        self._exchange_pin: object = None
         self._closed = False
         self._lock = Lock()
+
+    def _drop(self) -> None:
+        self._closed = True
+        self._pending = None
+        self._exchange_pin = None
+        self._authorization_pin = None
+        self._a = None
+        self._consumer = None
+        self._last_now = None
+
+    def _check_authorization(self, now: datetime) -> None:
+        try:
+            if (self._a is None or self._last_now is None or type(now) is not datetime
+                    or now.tzinfo is not timezone.utc or now < self._last_now):
+                raise ObservedDenied("OBSERVED_CODE_CLOCK_ROLLBACK")
+            require_authorization(self._a, now)
+            if self._authorization_pin != auth_snapshot(self._a):
+                raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT")
+            self._last_now = now
+        except (ValueError, TypeError, AttributeError):
+            self._drop()
+            raise ObservedDenied("OBSERVED_AUTHORIZATION_DRIFT") from None
 
     def begin(self, callback: str, now: datetime) -> ObservedPendingCode:
         with self._lock:
             if self._closed or self._pending is not None:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
-            require_authorization(self._a, now)
+            self._check_authorization(now)
+            if self._consumer is None or self._a is None:
+                raise ObservedDenied("OBSERVED_CODE_HOLD")
             c = self._consumer.consume(callback, now, require_issuer=True)
-            self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
-            return self._pending
+            try:
+                self._pending = ObservedPendingCode(c, scoped_code_exchange(self._a.policy.policy, c, now))
+                self._exchange_pin = auth_snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise ObservedDenied("OBSERVED_EXCHANGE_DENIED") from None
 
     def complete(self, pending: ObservedPendingCode, body: bytes, now: datetime) -> ObservedLease:
         with self._lock:
@@ -246,18 +306,24 @@ class ObservedCodeGuard:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
             self._closed = True
             self._pending = None
-            require_authorization(self._a, now)
-            p = self._a.policy
-            if pending.exchange != scoped_code_exchange(p.policy, pending.callback, now):
-                raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
-            return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
+            pin, self._exchange_pin = self._exchange_pin, None
+            try:
+                self._check_authorization(now)
+                if self._a is None:
+                    raise ObservedDenied("OBSERVED_CODE_HOLD")
+                p = self._a.policy
+                if (pin != auth_snapshot(pending)
+                        or pending.exchange != scoped_code_exchange(p.policy, pending.callback, now)):
+                    raise ObservedDenied("OBSERVED_EXCHANGE_DENIED")
+                return require_observed_lease(ObservedLease(p, initial_lease(p.policy, pending.callback, body, now)))
+            finally:
+                self._drop()
 
     def abandon_ambiguous(self, pending: ObservedPendingCode) -> None:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise ObservedDenied("OBSERVED_CODE_HOLD")
-            self._closed = True
-            self._pending = None
+            self._drop()
 
 class ObservedRefreshGuard:
     """Preserve observed provider binding across one-use offline rotation."""
@@ -268,17 +334,80 @@ class ObservedRefreshGuard:
         if (o.provider != "DNSE" or not o.capabilities.refresh_token
                 or not p.policy.allow_refresh or value.lease.secrets.refresh_token is None):
             raise ObservedDenied("OBSERVED_REFRESH_DENIED")
-        self._p = p
-        self._guard = InMemoryRefreshGuard(value.lease)
+        self._value: ObservedLease | None = value
+        self._lease_pin = auth_snapshot(value)
+        self._last_now: datetime | None = value.lease.received_at
+        self._guard: InMemoryRefreshGuard | None = InMemoryRefreshGuard(value.lease)
+        self._pending: RefreshIntent | None = None
+        self._intent_pin: object = None
+        self._lock = Lock()
+
+    def _drop(self) -> None:
+        self._guard = None
+        self._value = None
+        self._lease_pin = None
+        self._pending = None
+        self._intent_pin = None
+        self._last_now = None
+
+    def _clock(self, now: datetime) -> None:
+        if (self._last_now is None or type(now) is not datetime
+                or now.tzinfo is not timezone.utc or now < self._last_now):
+            self._drop()
+            raise ObservedDenied("OBSERVED_REFRESH_CLOCK_ROLLBACK")
+        self._last_now = now
+
+    def _check_lease(self) -> ObservedLease:
+        if self._value is None or self._guard is None:
+            raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+        try:
+            value = require_observed_lease(self._value)
+            if self._lease_pin != auth_snapshot(value):
+                raise ObservedDenied("OBSERVED_REFRESH_LEASE_DRIFT")
+            return value
+        except (ValueError, TypeError, AttributeError):
+            self._drop()
+            raise ObservedDenied("OBSERVED_REFRESH_LEASE_DRIFT") from None
 
     def begin(self, now: datetime) -> RefreshIntent:
-        return self._guard.begin(now)
+        with self._lock:
+            if self._pending is not None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._check_lease()
+            self._clock(now)
+            if self._guard is None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._pending = self._guard.begin(now)
+            self._intent_pin = auth_snapshot(self._pending)
+            return self._pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
-        return require_observed_lease(ObservedLease(self._p, self._guard.complete(intent, body, now)))
+        with self._lock:
+            if self._pending is None or intent is not self._pending:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            try:
+                value = self._check_lease()
+                self._clock(now)
+                if self._guard is None:
+                    raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+                if self._intent_pin != auth_snapshot(intent):
+                    raise ObservedDenied("OBSERVED_REFRESH_INTENT_DRIFT")
+                new = require_observed_lease(ObservedLease(value.policy, self._guard.complete(intent, body, now)))
+                self._value = new
+                self._lease_pin = auth_snapshot(new)
+                self._pending = None
+                self._intent_pin = None
+                return new
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise
 
     def abandon_ambiguous(self, intent: RefreshIntent) -> None:
-        self._guard.abandon_ambiguous(intent)
+        with self._lock:
+            if self._pending is None or intent is not self._pending or self._guard is None:
+                raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+            self._guard.abandon_ambiguous(intent)
+            self._drop()
 
 from scripts.mst_remote_mcp_http1219 import PendingInitialize, prepare_initialize
 
@@ -290,3 +419,24 @@ def observed_initialize(value: ObservedLease, request_id: int, now: datetime) ->
     if p.request.resource != discovery_provider(o.provider).resource:
         raise ObservedDenied("OBSERVED_INITIALIZE_DENIED")
     return p
+
+
+def auth_snapshot(value: object, _depth: int = 0) -> object:
+    """Detached primitive equality pin for bounded offline handles; never emit it."""
+    if _depth > 16:
+        raise ObservedDenied("OBSERVED_BINDING_DENIED")
+    kind = type(value)
+    if value is None or kind in (str, bytes, bool, int):
+        return value
+    if isinstance(value, datetime) and kind is datetime and value.tzinfo is timezone.utc:
+        return value
+    if isinstance(value, frozenset) and kind is frozenset and all(type(v) is str for v in value):
+        return value
+    allowed = (ObservedBundle, ObservedProvider, QualifiedMetadata, ObservedClient,
+               ObservedTokenPolicy, ObservedAuthorization, ObservedPendingCode, ObservedLease,
+               AuthorizationMetadata, AdvertisedCapabilities, RegistrationPolicy, RedirectBinding,
+               RegistrationIntent, PublicClient, TokenPolicy, AuthorizationSession, CallbackCode,
+               CodeExchangeIntent, TokenLease, SecretTokens, RefreshIntent)
+    if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
+        raise ObservedDenied("OBSERVED_BINDING_DENIED")
+    return kind, tuple(auth_snapshot(getattr(value, f.name), _depth + 1) for f in fields(value))
