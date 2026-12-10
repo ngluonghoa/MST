@@ -5,7 +5,7 @@ No network dispatch, credentials storage, actual provider rights or SSE reconnec
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import re
 from threading import Lock
 
@@ -223,6 +223,7 @@ class InventoryGuard:
         self._pending: PendingList | None=None
         self._pending_pin: tuple | None = None
         self._held=False
+        self._last_now: datetime | None = bound.lease.received_at
         self._lock=Lock()
 
     @staticmethod
@@ -236,6 +237,14 @@ class InventoryGuard:
         self._pending = None
         self._pin = None
         self._pending_pin = None
+        self._last_now = None
+
+    def _clock(self, now: datetime) -> None:
+        if (self._last_now is None or type(now) is not datetime
+                or now.tzinfo is not timezone.utc or now < self._last_now):
+            self._hold()
+            raise HttpDenied("HTTP_INVENTORY_CLOCK_ROLLBACK")
+        self._last_now = now
 
     def _check(self) -> None:
         try:
@@ -250,6 +259,7 @@ class InventoryGuard:
             if self._held or self._pending is not None:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             self._check()
+            self._clock(now)
             if self._inventory.complete:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
@@ -262,6 +272,7 @@ class InventoryGuard:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
             try:
                 self._check()
+                self._clock(now)
                 if self._pending_pin != self._snapshot(pending):
                     raise HttpDenied("HTTP_INVENTORY_BINDING_DRIFT")
                 self._bound,self._inventory=accept_list(pending,reply,now)
