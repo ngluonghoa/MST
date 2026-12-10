@@ -22,17 +22,18 @@ class RemoteProvider:
 
 
 _PROVIDERS = {
-    "SSI": RemoteProvider("SSI", "https://mcp.ssi.com.vn/mcp", "mcp.ssi.com.vn"),
-    "DNSE": RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn"),
-    "VCBS": RemoteProvider("VCBS", "https://ai.vcbs.com.vn/api/mcp", "ai.vcbs.com.vn"),
+    "SSI": ("https://mcp.ssi.com.vn/mcp", "mcp.ssi.com.vn"),
+    "DNSE": ("https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn"),
+    "VCBS": ("https://ai.vcbs.com.vn/api/mcp", "ai.vcbs.com.vn"),
 }
 
 
 def remote_provider(name: str) -> RemoteProvider:
     """Offline request-intent registry; no live provider authorization."""
-    if name not in _PROVIDERS:
+    if type(name) is not str or name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
-    return _PROVIDERS[name]
+    resource, host = _PROVIDERS[name]
+    return RemoteProvider(name, resource, host)
 
 
 def discovery_provider(name: str) -> RemoteProvider:
@@ -41,7 +42,11 @@ def discovery_provider(name: str) -> RemoteProvider:
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
     """Conservative same-host policy; cross-host issuers require a reviewed pin."""
-    if not isinstance(value, str) or not value.isascii() or len(value) > 2048:
+    if (type(provider) is not RemoteProvider or type(provider.name) is not str
+            or type(provider.resource) is not str or type(provider.host) is not str
+            or provider != remote_provider(provider.name)):
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
+    if type(value) is not str or not value.isascii() or len(value) > 2048:
         raise DiscoveryError("URL_DENIED")
     if any(ord(ch) <= 32 or ord(ch) == 127 for ch in value):
         raise DiscoveryError("URL_DENIED")
