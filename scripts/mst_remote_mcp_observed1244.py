@@ -338,6 +338,7 @@ class ObservedRefreshGuard:
         self._lease_pin = auth_snapshot(value)
         self._guard: InMemoryRefreshGuard | None = InMemoryRefreshGuard(value.lease)
         self._pending: RefreshIntent | None = None
+        self._intent_pin: object = None
         self._lock = Lock()
 
     def _drop(self) -> None:
@@ -345,6 +346,7 @@ class ObservedRefreshGuard:
         self._value = None
         self._lease_pin = None
         self._pending = None
+        self._intent_pin = None
 
     def _check_lease(self) -> ObservedLease:
         if self._value is None or self._guard is None:
@@ -366,6 +368,7 @@ class ObservedRefreshGuard:
             if self._guard is None:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
             self._pending = self._guard.begin(now)
+            self._intent_pin = auth_snapshot(self._pending)
             return self._pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
@@ -376,10 +379,13 @@ class ObservedRefreshGuard:
                 value = self._check_lease()
                 if self._guard is None:
                     raise ObservedDenied("OBSERVED_REFRESH_HOLD")
+                if self._intent_pin != auth_snapshot(intent):
+                    raise ObservedDenied("OBSERVED_REFRESH_INTENT_DRIFT")
                 new = require_observed_lease(ObservedLease(value.policy, self._guard.complete(intent, body, now)))
                 self._value = new
                 self._lease_pin = auth_snapshot(new)
                 self._pending = None
+                self._intent_pin = None
                 return new
             except (ValueError, TypeError, AttributeError):
                 self._drop()
