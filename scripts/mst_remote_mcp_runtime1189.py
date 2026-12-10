@@ -96,22 +96,33 @@ class LegacySession:
     session_id: str | None=field(repr=False,default=None)
 
     def __post_init__(self):
-        if (not isinstance(self.capabilities,LegacyCapabilities)
+        if (type(self.capabilities) is not LegacyCapabilities
+                or type(self.capabilities.version) is not str
                 or self.capabilities.version not in _LEGACY_VERSIONS
                 or type(self.capabilities.tools_supported) is not bool
                 or type(self.capabilities.list_changed) is not bool):
             raise RuntimeDenied("SESSION_INVALID")
-        if self.session_id is not None and (not isinstance(self.session_id,str) or not _SESSION.fullmatch(self.session_id)):
+        if self.session_id is not None and (type(self.session_id) is not str or not _SESSION.fullmatch(self.session_id)):
             raise RuntimeDenied("SESSION_ID_DENIED")
 
 
-def initialized_notification(session: LegacySession) -> bytes:
-    if not isinstance(session,LegacySession):
+def require_legacy_session(session: LegacySession) -> LegacySession:
+    if type(session) is not LegacySession:
         raise RuntimeDenied("SESSION_INVALID")
+    try:
+        LegacySession.__post_init__(session)
+    except (ValueError, TypeError, AttributeError):
+        raise RuntimeDenied("SESSION_INVALID") from None
+    return session
+
+
+def initialized_notification(session: LegacySession) -> bytes:
+    require_legacy_session(session)
     return encode_message({"jsonrpc":"2.0","method":"notifications/initialized"})
 
 
 def legacy_headers(session: LegacySession) -> dict[str,str]:
+    require_legacy_session(session)
     headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
              "MCP-Protocol-Version":session.capabilities.version}
     if session.session_id is not None:
@@ -173,7 +184,9 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
 
 
 def list_request(session: LegacySession, request_id: int, inventory: ToolInventory) -> bytes:
-    if not session.capabilities.tools_supported or inventory.complete or inventory.pages>=5:
+    require_legacy_session(session)
+    if (not session.capabilities.tools_supported or session.capabilities.list_changed
+            or inventory.complete or inventory.pages>=5):
         raise RuntimeDenied("INVENTORY_UNAVAILABLE")
     return rpc_request(request_id,"tools/list",{"cursor":inventory.cursors[-1]} if inventory.cursors else {})
 
@@ -249,6 +262,7 @@ class ReadCallIntent:
 def prepare_read_call(lease: TokenLease, session: LegacySession, review: ReviewedReadTool,
                       inventory: ToolInventory, rules: tuple[ArgumentRule,...],
                       args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
+    require_legacy_session(session)
     c=lease.policy.client
     if not session.capabilities.tools_supported or session.capabilities.list_changed:
         # No asynchronous invalidation support in this subset.
