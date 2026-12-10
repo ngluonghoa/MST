@@ -19,7 +19,7 @@ from scripts.mst_remote_mcp_http1219 import (
     accept_list, response_header, rpc_response,
 )
 from scripts.mst_remote_mcp_runtime1189 import (
-    ToolInventory, ReviewedReadTool, ArgumentRule, ReadCallIntent,
+    ToolInventory, ReviewedReadTool, ArgumentRule, ReadCallIntent, LegacySession, LegacyCapabilities,
     require_reviewed_tool, prepare_read_call, read_result,
 )
 from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
@@ -49,6 +49,7 @@ class ObservedRuntime:
         self._value: ObservedLease | None = require_observed_lease(value)
         self._lease_pin = auth_snapshot(self._value)
         self._bound: BoundSession | None = None
+        self._bound_pin: tuple | None = None
         self._inventory = ToolInventory()
         self._inventory_pin: tuple | None = inventory_snapshot(self._inventory)
         self._schemas: dict[str, bytes] = {}
@@ -68,6 +69,7 @@ class ObservedRuntime:
         self._value = None
         self._lease_pin = None
         self._bound = None
+        self._bound_pin = None
         self._inventory = ToolInventory()
         self._inventory_pin = None
         self._schemas.clear()
@@ -80,6 +82,26 @@ class ObservedRuntime:
         self._last_now = None
         self._phase = phase
 
+    @staticmethod
+    def _snapshot_bound(bound: BoundSession) -> tuple:
+        if (type(bound) is not BoundSession or type(bound.session) is not LegacySession
+                or type(bound.session.capabilities) is not LegacyCapabilities
+                or type(bound.last_id) is not int or type(bound.ready) is not bool):
+            raise BindingDenied("BINDING_SESSION_DENIED")
+        session = bound.session
+        caps = session.capabilities
+        if (type(caps.version) is not str or type(caps.tools_supported) is not bool
+                or type(caps.list_changed) is not bool
+                or (session.session_id is not None and type(session.session_id) is not str)):
+            raise BindingDenied("BINDING_SESSION_DENIED")
+        return (caps.version, caps.tools_supported, caps.list_changed,
+                session.session_id, bound.last_id, bound.ready)
+
+    def _set_bound(self, bound: BoundSession) -> None:
+        pin = self._snapshot_bound(bound)
+        self._bound = bound
+        self._bound_pin = pin
+
     def _live(self, now: datetime) -> ObservedLease:
         if self._value is None:
             raise ObservedRuntimeDenied("RUNTIME_TERMINAL")
@@ -91,8 +113,11 @@ class ObservedRuntime:
             bearer_value(v.lease, c, c.resource, now)
             if self._last_now is not None and now < self._last_now:
                 raise BindingDenied("BINDING_CLOCK_ROLLBACK")
-            if self._bound is not None and self._bound.lease is not v.lease:
-                raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+            if self._bound is not None:
+                if self._bound.lease is not v.lease:
+                    raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+                if self._bound_pin != self._snapshot_bound(self._bound):
+                    raise BindingDenied("BINDING_SESSION_DRIFT")
             self._last_now = now
             return v
         except (ValueError, TypeError, AttributeError):
@@ -129,7 +154,7 @@ class ObservedRuntime:
                 if (bound.lease is not v.lease or bound.ready
                         or not caps.tools_supported or caps.list_changed):
                     raise ObservedRuntimeDenied("RUNTIME_CAPABILITY_HOLD")
-                self._bound = bound
+                self._set_bound(bound)
                 self._pending = None
                 self._phase_wire = None
                 self._phase = "INITIALIZED"
@@ -161,7 +186,7 @@ class ObservedRuntime:
                 bound = accept_initialized(self._bound, pending, reply, now)
                 if bound.lease is not v.lease or not bound.ready:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
-                self._bound = bound
+                self._set_bound(bound)
                 self._pending = None
                 self._phase_wire = None
                 self._phase = "READY"
@@ -218,7 +243,7 @@ class ObservedRuntime:
                 self._schemas.update(schemas)
                 if set(self._schemas) != {t.name for t in inventory.tools} or set(self._outputs) != set(self._schemas):
                     raise SchemaDenied("SCHEMA_INVENTORY_DRIFT")
-                self._bound = bound
+                self._set_bound(bound)
                 self._inventory = inventory
                 self._inventory_pin = inventory_snapshot(inventory)
                 self._pending = None
