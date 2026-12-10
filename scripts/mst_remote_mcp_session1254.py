@@ -26,6 +26,7 @@ from scripts.mst_remote_mcp_evidence1239 import canonical_bytes
 from scripts.mst_remote_mcp_schema1264 import SchemaDenied, schema_rows, require_schema_rules
 from scripts.mst_remote_mcp_output1274 import OutputDenied, output_rows, prepare_output, validate_output
 from scripts.mst_remote_mcp_result1284 import ResultDenied, checked_representation
+from scripts.mst_remote_mcp_binding1294 import wire_snapshot, BindingDenied, inventory_snapshot, tool_snapshot, rules_snapshot
 
 
 class ObservedRuntimeDenied(ValueError):
@@ -48,13 +49,17 @@ class ObservedRuntime:
         self._value: ObservedLease | None = require_observed_lease(value)
         self._bound: BoundSession | None = None
         self._inventory = ToolInventory()
+        self._inventory_pin: tuple | None = inventory_snapshot(self._inventory)
         self._schemas: dict[str, bytes] = {}
         self._outputs: dict[str, bytes | None] = {}
         self._review: RuntimeReview | None = None
+        self._review_pin: tuple | None = None
         self._pending: object | None = None
         self._read_wire: tuple | None = None
+        self._phase_wire: tuple | None = None
         self._phase = "NEW"
         self._lock = Lock()
+        self._last_now: datetime | None = None
         self._live(now)
 
     def _terminal(self, phase: str) -> None:
@@ -62,11 +67,15 @@ class ObservedRuntime:
         self._value = None
         self._bound = None
         self._inventory = ToolInventory()
+        self._inventory_pin = None
         self._schemas.clear()
         self._outputs.clear()
         self._review = None
+        self._review_pin = None
         self._pending = None
         self._read_wire = None
+        self._phase_wire = None
+        self._last_now = None
         self._phase = phase
 
     def _live(self, now: datetime) -> ObservedLease:
@@ -76,8 +85,11 @@ class ObservedRuntime:
             v = require_observed_lease(self._value)
             c = v.lease.policy.client
             bearer_value(v.lease, c, c.resource, now)
+            if self._last_now is not None and now < self._last_now:
+                raise BindingDenied("BINDING_CLOCK_ROLLBACK")
             if self._bound is not None and self._bound.lease is not v.lease:
                 raise ObservedRuntimeDenied("RUNTIME_LEASE_DRIFT")
+            self._last_now = now
             return v
         except (ValueError, TypeError, AttributeError):
             self._terminal("HELD")
@@ -96,6 +108,7 @@ class ObservedRuntime:
             self._expect("NEW")
             v = self._live(now)
             p = observed_initialize(v, request_id, now)
+            self._phase_wire = (p.request_id, wire_snapshot(p.request))
             self._pending = p
             return p
 
@@ -105,6 +118,8 @@ class ObservedRuntime:
             self._match("NEW", pending)
             try:
                 v = self._live(now)
+                if self._phase_wire != (pending.request_id, wire_snapshot(pending.request)):
+                    raise BindingDenied("BINDING_INITIALIZE_DRIFT")
                 bound = accept_initialize(pending, reply, now)
                 caps = bound.session.capabilities
                 if (bound.lease is not v.lease or bound.ready
@@ -112,6 +127,7 @@ class ObservedRuntime:
                     raise ObservedRuntimeDenied("RUNTIME_CAPABILITY_HOLD")
                 self._bound = bound
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "INITIALIZED"
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
@@ -124,6 +140,7 @@ class ObservedRuntime:
             if self._bound is None:
                 raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
             p = prepare_initialized(self._bound, now)
+            self._phase_wire = wire_snapshot(p)
             self._pending = p
             return p
 
@@ -135,15 +152,26 @@ class ObservedRuntime:
                 v = self._live(now)
                 if self._bound is None:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+                if self._phase_wire != wire_snapshot(pending):
+                    raise BindingDenied("BINDING_NOTIFICATION_DRIFT")
                 bound = accept_initialized(self._bound, pending, reply, now)
                 if bound.lease is not v.lease or not bound.ready:
                     raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
                 self._bound = bound
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "READY"
             except (ValueError, TypeError, AttributeError):
                 self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_NOTIFICATION_DENIED") from None
+
+    def _require_inventory_pin(self) -> None:
+        try:
+            if self._inventory_pin != inventory_snapshot(self._inventory):
+                raise BindingDenied("BINDING_INVENTORY_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT") from None
 
     def begin_list(self, now: datetime) -> PendingList:
         with self._lock:
@@ -151,7 +179,9 @@ class ObservedRuntime:
             self._live(now)
             if self._bound is None:
                 raise ObservedRuntimeDenied("RUNTIME_SESSION_DENIED")
+            self._require_inventory_pin()
             p = prepare_list(self._bound, self._inventory, self._bound.last_id + 1, now)
+            self._phase_wire = (p.request_id, wire_snapshot(p.request))
             self._pending = p
             return p
 
@@ -163,8 +193,11 @@ class ObservedRuntime:
             self._match(self._phase, pending)
             try:
                 v = self._live(now)
+                self._require_inventory_pin()
                 if pending.bound is not self._bound or pending.inventory is not self._inventory:
                     raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DRIFT")
+                if self._phase_wire != (pending.request_id, wire_snapshot(pending.request)):
+                    raise BindingDenied("BINDING_LIST_DRIFT")
                 bound, inventory = accept_list(pending, reply, now)
                 if (bound.lease is not v.lease or not bound.ready
                         or (not inventory.complete and inventory.pages >= 5)):
@@ -183,7 +216,9 @@ class ObservedRuntime:
                     raise SchemaDenied("SCHEMA_INVENTORY_DRIFT")
                 self._bound = bound
                 self._inventory = inventory
+                self._inventory_pin = inventory_snapshot(inventory)
                 self._pending = None
+                self._phase_wire = None
                 self._phase = "INVENTORY" if inventory.complete else "PAGING"
                 return inventory
             except (ValueError, TypeError, AttributeError):
@@ -191,6 +226,7 @@ class ObservedRuntime:
                 raise ObservedRuntimeDenied("RUNTIME_LIST_DENIED") from None
 
     def _inventory_digest(self) -> str:
+        self._require_inventory_pin()
         if not self._inventory.complete or self._bound is None:
             raise ObservedRuntimeDenied("RUNTIME_INVENTORY_DENIED")
         if set(self._outputs) != {t.name for t in self._inventory.tools}:
@@ -207,12 +243,26 @@ class ObservedRuntime:
         body = self._outputs[name]
         return sha256(body).hexdigest() if body is not None else None
 
+    @staticmethod
+    def _review_snapshot(review: RuntimeReview) -> tuple:
+        return (review.provider, review.inventory_sha256, tool_snapshot(review.tool),
+                rules_snapshot(review.rules), review.output_schema_sha256)
+
+    def _require_review_pin(self, review: RuntimeReview) -> None:
+        try:
+            if self._review_pin != self._review_snapshot(review):
+                raise BindingDenied("BINDING_REVIEW_DRIFT")
+        except (ValueError, TypeError, AttributeError):
+            self._terminal("HELD")
+            raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT") from None
+
     def review_tool(self, tool: ReviewedReadTool, rules: tuple[ArgumentRule, ...],
                     now: datetime) -> RuntimeReview:
         """Explicit caller review, not provider consent or proof of read-only semantics."""
         with self._lock:
             self._expect("INVENTORY")
             v = self._live(now)
+            self._require_inventory_pin()
             if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
                     or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
                     or len({r.name for r in rules}) != len(rules)):
@@ -224,6 +274,7 @@ class ObservedRuntime:
             if digest is not None:
                 prepare_output(self._outputs[tool.name], digest)
             review = RuntimeReview(provider, self._inventory_digest(), tool, rules, digest)
+            self._review_pin = self._review_snapshot(review)
             self._review = review
             self._phase = "REVIEWED"
             return review
@@ -233,9 +284,12 @@ class ObservedRuntime:
         with self._lock:
             self._expect("REVIEWED")
             v = self._live(now)
-            if (self._review is None or review is not self._review or self._bound is None
-                    or review.inventory_sha256 != self._inventory_digest()
+            if self._review is None or review is not self._review or self._bound is None:
+                raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
+            self._require_review_pin(review)
+            if (review.inventory_sha256 != self._inventory_digest()
                     or review.provider != v.lease.policy.client.provider):
+                self._terminal("HELD")
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DRIFT")
             try:
                 require_schema_rules(self._schemas.get(review.tool.name, b""),
@@ -264,6 +318,7 @@ class ObservedRuntime:
                 v = self._live(now)
                 if self._bound is None or self._review is None:
                     raise ObservedRuntimeDenied("RUNTIME_READ_BINDING_DENIED")
+                self._require_review_pin(self._review)
                 if self._read_wire != (pending.provider, pending.resource, pending.request_id,
                                        pending.body, pending.headers):
                     raise ObservedRuntimeDenied("RUNTIME_READ_WIRE_DRIFT")
@@ -289,7 +344,8 @@ class ObservedRuntime:
                     validate_output(self._outputs[name], digest, data)
                 receipt = dict(receipt, authenticated=False, live_market_data_read=False,
                                output_schema_sha256=digest,
-                               output_schema_conformant=digest is not None)
+                               output_schema_conformant=digest is not None,
+                               review_binding_verified=True)
                 self._terminal("RESULT")
                 return data, receipt
             except (ValueError, TypeError, AttributeError):
