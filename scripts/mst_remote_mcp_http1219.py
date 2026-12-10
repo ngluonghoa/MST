@@ -14,7 +14,7 @@ from scripts.mst_remote_mcp_runtime1189 import (
     LegacySession, LegacyCapabilities, ToolInventory, ListedTool, initialize_request, initialize_result,
     initialized_notification, legacy_headers, list_request, append_page, rpc_result, require_legacy_session,
 )
-from scripts.mst_remote_mcp_token1179 import TokenLease, TokenPolicy, SecretTokens, bearer_value
+from scripts.mst_remote_mcp_token1179 import TokenLease, TokenPolicy, SecretTokens, bearer_value, require_token_lease
 from scripts.mst_remote_mcp_oauth1169 import PublicClient
 from scripts.mst_remote_mcp_pin1315 import offline_pin
 
@@ -195,6 +195,10 @@ def require_bound_session(bound: BoundSession) -> BoundSession:
             or type(bound.last_id) is not int or not 1 <= bound.last_id <= 2**31-1):
         raise HttpDenied("HTTP_SESSION_STATE_DENIED")
     require_legacy_session(bound.session)
+    try:
+        require_token_lease(bound.lease)
+    except (ValueError, TypeError, AttributeError):
+        raise HttpDenied("HTTP_SESSION_LEASE_DENIED") from None
     return bound
 
 
