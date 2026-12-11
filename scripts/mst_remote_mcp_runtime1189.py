@@ -167,8 +167,31 @@ class ToolInventory:
     complete: bool=False
 
 
+def require_inventory(inventory: ToolInventory) -> ToolInventory:
+    if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
+            or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
+            or len(inventory.cursors) > 5 or type(inventory.pages) is not int
+            or not 0 <= inventory.pages <= 5 or type(inventory.complete) is not bool):
+        raise RuntimeDenied("INVENTORY_STATE_INVALID")
+    if (any(type(c) is not str or not re.fullmatch(r"[!-~]{1,512}", c)
+            for c in inventory.cursors)
+            or len(set(inventory.cursors)) != len(inventory.cursors)
+            or len(inventory.cursors) != inventory.pages - int(inventory.complete)
+            or len(inventory.tools) > inventory.pages * 100):
+        raise RuntimeDenied("INVENTORY_STATE_INVALID")
+    for t in inventory.tools:
+        if (type(t) is not ListedTool or type(t.name) is not str
+                or not _TOOL_NAME.fullmatch(t.name) or type(t.schema_sha256) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", t.schema_sha256)):
+            raise RuntimeDenied("INVENTORY_TOOL_INVALID")
+    if len({t.name for t in inventory.tools}) != len(inventory.tools):
+        raise RuntimeDenied("INVENTORY_TOOL_INVALID")
+    return inventory
+
+
 def append_page(inventory: ToolInventory, body: bytes, request_id: int,
                 sent_cursor: str|None=None) -> ToolInventory:
+    require_inventory(inventory)
     if inventory.complete or inventory.pages>=5:
         raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     expected=inventory.cursors[-1] if inventory.cursors else None
@@ -185,6 +208,7 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
 
 def list_request(session: LegacySession, request_id: int, inventory: ToolInventory) -> bytes:
     require_legacy_session(session)
+    require_inventory(inventory)
     if (not session.capabilities.tools_supported or session.capabilities.list_changed
             or inventory.complete or inventory.pages>=5):
         raise RuntimeDenied("INVENTORY_UNAVAILABLE")
@@ -207,6 +231,10 @@ class ReviewedReadTool:
 
 
 def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: ToolInventory) -> None:
+    require_inventory(inventory)
+    if type(review) is not ReviewedReadTool:
+        raise RuntimeDenied("REVIEWED_TOOL_INVALID")
+    ReviewedReadTool.__post_init__(review)
     if review.provider!=provider or not inventory.complete:
         raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
     matches=[t for t in inventory.tools if t.name==review.name]
