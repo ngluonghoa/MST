@@ -195,6 +195,8 @@ def require_bound_session(bound: BoundSession) -> BoundSession:
             or type(bound.last_id) is not int or not 1 <= bound.last_id <= 2**31-1):
         raise HttpDenied("HTTP_SESSION_STATE_DENIED")
     require_legacy_session(bound.session)
+    if bound.session.capabilities.version != "2025-11-25":
+        raise HttpDenied("HTTP_SESSION_PROTOCOL_DENIED")
     try:
         require_token_lease(bound.lease)
     except (ValueError, TypeError, AttributeError):
