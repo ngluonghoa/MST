@@ -232,6 +232,62 @@ def validate_g68_receipt_comment(issue_number, batch_id, comment_id, record):
                 "CEP002_G68_RECEIPT_IDENTITY")
 
 
+# Owner-approved G77 historical reconciliation: immutable original receipt only.
+# No general alternate subject prefix and no extra repair commit.
+G77_RECEIPT_ID = 7593775697
+G77_RECORD_SHA256 = "f2fd60e5909079d550991687063b38dedc9bea3b9343912dc5d5093c0048b564"
+G77_BATCH = "MST-508-001"
+G77_PR = 396
+G77_BASE = "de5b153e56e4387d215cc00716e5a04204296f4a"
+G77_BASE_TREE = "a226e3901921c384265166ac4e2425a9ccc5dedb"
+G77_HEAD = "606507cb2b0f414fa6c1cce7ce3f3181ff43ec63"
+G77_COMMITS = (
+    (1314, "c2ad5041aa46d142368a21370aaaef9707011719",
+     "MST §1314: bind negotiated session across exposed page handles",
+     "cb89ab802a22b11baf159d49ffcd3512fbbca604"),
+    (1315, "4a92ee850ef1ffc2edc9bcb8eb84a034f33fd78a",
+     "MST §1315: distinguish primitive types in detached authorization pins",
+     "7899b21f0e5688b2cab38cb40b331ed12eab4331"),
+    (1316, "cf183144ded11dc85a3653d23c865af17ec5af23",
+     "MST §1316: bind standalone dynamic-registration guard to original intent",
+     "7ab499819e851de2fbcecba63fbc6cd3b8c66ac0"),
+    (1317, "dd78ff48f65f2499fbc69d73df0c552bdcfdec81",
+     "MST §1317: bind standalone callback consumer to issued authorization",
+     "b9def747ca8bc59c89ed733b9994083401f65c7c"),
+    (1318, "57ed95f3f1d921eaaf626eb8753885ab8d7e3684",
+     "MST §1318: bind standalone refresh guard to lease and exact intent",
+     "ef2fbbcdfe32b611f1e6798dc4ee118245ce0c94"),
+    (1319, "8fba5baad713c958a175ffe6b991bd5212d12657",
+     "MST §1319: reject rollback across standalone refresh request and response",
+     "23fde4f83edebfb18ecfd95dac437dc742f60ed7"),
+    (1320, "6d6a4c029d9ea01cf38a41584aabcf0c9502e66e",
+     "MST §1320: pin standalone inventory guard against coherent page and session drift",
+     "1c557f920f43b0c487e0a7065297ccc6d625f39b"),
+    (1321, "481f34b1af89b6443dd8ddf444262bf7de4eae37",
+     "MST §1321: reject rollback across standalone inventory page chronology",
+     "a032ddbc24f2e24600fff6cbafb4d0127d2cc552"),
+    (1322, "eded2e6e99e4626decbadf3b5e4db1e1a98467bc",
+     "MST §1322: revalidate caller response envelope at consumption",
+     "f862e703b3d3483d4238b125d1a2602a5b22b22f"),
+    (1323, "606507cb2b0f414fa6c1cce7ce3f3181ff43ec63",
+     "MST §1323: reject equal-valued mutable read wire and retain exact typed request",
+     "d4715d55d12bfa6bdf13302691f580d118df1925"),
+)
+
+
+def g77_record_matches(record):
+    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"),
+                           ensure_ascii=True, allow_nan=False).encode("ascii")
+    return sha256_digest(canonical).hexdigest() == G77_RECORD_SHA256
+
+
+def validate_g77_receipt_comment(issue_number, batch_id, comment_id, record):
+    if comment_id == G77_RECEIPT_ID or record.get("pr") == G77_PR:
+        require(issue_number == 214 and batch_id == G77_BATCH
+                and comment_id == G77_RECEIPT_ID and g77_record_matches(record),
+                "CEP002_G77_RECEIPT_IDENTITY")
+
+
 def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
     historical = record is not None and record.get("pr") == G61_PR
     if historical:
@@ -243,10 +299,17 @@ def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
         require(batch_id == G68_BATCH and base == G68_BASE and head == G68_HEAD
                 and items == record["checkpoints"] and g68_record_matches(record),
                 "CEP002_G68_RECEIPT_IDENTITY")
+    historical_g77 = record is not None and record.get("pr") == G77_PR
+    if historical_g77:
+        require(batch_id == G77_BATCH and base == G77_BASE and head == G77_HEAD
+                and items == record["checkpoints"] and g77_record_matches(record),
+                "CEP002_G77_RECEIPT_IDENTITY")
     previous = base
     parent_tree = get("/commits/" + base)["commit"]["tree"]["sha"]
     if historical_g68:
         require(parent_tree == G68_BASE_TREE, "CEP002_G68_BASE_TREE")
+    if historical_g77:
+        require(parent_tree == G77_BASE_TREE, "CEP002_G77_BASE_TREE")
     for index, item in enumerate(items):
         commit = get("/commits/" + item["commit"])
         tree = commit["commit"]["tree"]["sha"]
@@ -256,6 +319,8 @@ def verify_group_chain(get, items, base, head, *, batch_id=None, record=None):
             subject_ok = (item["checkpoint"], item["commit"], subject, tree) == expected
         elif historical_g68:
             subject_ok = (item["checkpoint"], item["commit"], subject, tree) == G68_COMMITS[index]
+        elif historical_g77:
+            subject_ok = (item["checkpoint"], item["commit"], subject, tree) == G77_COMMITS[index]
         else:
             subject_ok = subject.startswith(f"§{item['checkpoint']} ")
         require(commit.get("sha") == item["commit"]
@@ -449,6 +514,8 @@ def ledger_snapshot(get, issue_number):
                 validate_g61_receipt_comment(issue_number, state["batch_id"],
                                              comment.get("id"), payload["record"])
                 validate_g68_receipt_comment(issue_number, state["batch_id"],
+                                             comment.get("id"), payload["record"])
+                validate_g77_receipt_comment(issue_number, state["batch_id"],
                                              comment.get("id"), payload["record"])
                 records.append(payload["record"])
                 continue
