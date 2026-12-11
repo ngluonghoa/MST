@@ -246,7 +246,8 @@ def observed_authorization(p: ObservedTokenPolicy, now: datetime, *,
     return ObservedAuthorization(p, s, scoped_authorization_url(p.policy, s, now))
 
 def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
-    if not isinstance(a, ObservedAuthorization):
+    if (type(a) is not ObservedAuthorization or type(a.url) is not str
+            or type(a.session) is not AuthorizationSession):
         raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
     p = require_token_policy(a.policy)
     if a.url != scoped_authorization_url(p.policy, a.session, now):
