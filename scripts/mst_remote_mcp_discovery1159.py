@@ -105,6 +105,21 @@ def decode_metadata(body: bytes) -> dict[str, object]:
         raise DiscoveryError("METADATA_INVALID_JSON") from None
     if not isinstance(obj, dict):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    # JSON escape sequences can decode to lone surrogates despite valid UTF-8 input.
+    # Reject them in both keys and values before any downstream canonical encoding.
+    pending: list[object] = [obj]
+    try:
+        while pending:
+            value = pending.pop()
+            if isinstance(value, str):
+                value.encode("utf-8")
+            elif isinstance(value, dict):
+                pending.extend(value.keys())
+                pending.extend(value.values())
+            elif isinstance(value, list):
+                pending.extend(value)
+    except UnicodeError:
+        raise DiscoveryError("METADATA_INVALID_JSON") from None
     return obj
 
 
