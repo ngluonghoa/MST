@@ -148,7 +148,7 @@ def require_client(c: ObservedClient) -> ObservedClient:
     b = observed_registration(q, c.intent.binding.redirect_uri,
                               allow_refresh=c.intent.binding.policy.allow_refresh)
     o = q.observed
-    if (c.intent != prepare_registration(b) or not isinstance(c.client, PublicClient)
+    if (auth_snapshot(c.intent) != auth_snapshot(prepare_registration(b))
             or (c.client.provider, c.client.resource, c.client.issuer,
                 c.client.authorization_endpoint, c.client.token_endpoint, c.client.redirect_uri) !=
                (o.provider, discovery_provider(o.provider).resource, o.endpoints.issuer,
