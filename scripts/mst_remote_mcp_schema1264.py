@@ -5,7 +5,7 @@ from hashlib import sha256
 import re
 
 from scripts.mst_remote_mcp_runtime1189 import (
-    ArgumentRule, decode_message, encode_message, rpc_result, tools_page,
+    ArgumentRule, decode_message, encode_message, rpc_result, tools_page, require_argument_rules,
 )
 
 
@@ -49,10 +49,10 @@ def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
     return obj
 
 def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
-    if (not isinstance(rules, tuple) or len(rules) > 16
-            or any(not isinstance(r, ArgumentRule) for r in rules)
-            or len({r.name for r in rules}) != len(rules)):
-        raise SchemaDenied("SCHEMA_RULES_DENIED")
+    try:
+        require_argument_rules(rules)
+    except ValueError:
+        raise SchemaDenied("SCHEMA_RULES_DENIED") from None
     required = schema.get("required", [])
     if (not isinstance(required, list) or len(required) > 100
             or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in required)

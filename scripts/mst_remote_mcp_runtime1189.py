@@ -251,19 +251,33 @@ class ArgumentRule:
     allowed: tuple[str|int,...]
 
     def __post_init__(self):
-        if (not isinstance(self.name,str) or not _ARG.fullmatch(self.name) or self.kind not in ("string","integer")
-                or not isinstance(self.allowed,tuple) or not 1<=len(self.allowed)<=100):
+        if (type(self.name) is not str or not _ARG.fullmatch(self.name)
+                or type(self.kind) is not str or self.kind not in ("string","integer")
+                or type(self.allowed) is not tuple or not 1<=len(self.allowed)<=100):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
         typ=str if self.kind=="string" else int
         if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
 
 
+def require_argument_rules(rules: tuple[ArgumentRule,...]) -> None:
+    if type(rules) is not tuple or len(rules)>16 or any(type(r) is not ArgumentRule for r in rules):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    for rule in rules:
+        try:
+            ArgumentRule.__post_init__(rule)
+        except (ValueError, TypeError, AttributeError):
+            raise RuntimeDenied("ARGUMENTS_DENIED") from None
+    if len({r.name for r in rules})!=len(rules):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+
+
 def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
-    if not isinstance(rules,tuple) or len(rules)>16 or any(not isinstance(r,ArgumentRule) for r in rules) or not isinstance(args,dict):
+    require_argument_rules(rules)
+    if type(args) is not dict or any(type(k) is not str for k in args):
         raise RuntimeDenied("ARGUMENTS_DENIED")
     names={r.name for r in rules}
-    if len(names)!=len(rules) or set(args)!=names:
+    if set(args)!=names:
         raise RuntimeDenied("ARGUMENTS_DENIED")
     result={}
     for rule in rules:
