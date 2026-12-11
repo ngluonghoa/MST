@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
+import re
 from threading import Lock
 
 from scripts.mst_remote_mcp_observed1244 import (
@@ -274,6 +275,13 @@ class ObservedRuntime:
 
     @staticmethod
     def _review_snapshot(review: RuntimeReview) -> tuple:
+        if (type(review) is not RuntimeReview or type(review.provider) is not str
+                or type(review.inventory_sha256) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", review.inventory_sha256)
+                or (review.output_schema_sha256 is not None and
+                    (type(review.output_schema_sha256) is not str
+                     or not re.fullmatch(r"[0-9a-f]{64}", review.output_schema_sha256)))):
+            raise BindingDenied("BINDING_REVIEW_IDENTITY_DENIED")
         return (review.provider, review.inventory_sha256, tool_snapshot(review.tool),
                 rules_snapshot(review.rules), review.output_schema_sha256)
 
