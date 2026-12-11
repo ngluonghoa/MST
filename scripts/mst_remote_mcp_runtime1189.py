@@ -238,7 +238,7 @@ class ReviewedReadTool:
 
     def __post_init__(self):
         remote_provider(self.provider)
-        if not isinstance(self.name,str) or not _TOOL_NAME.fullmatch(self.name) or not isinstance(self.schema_sha256,str) or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
+        if type(self.name) is not str or not _TOOL_NAME.fullmatch(self.name) or type(self.schema_sha256) is not str or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
             raise RuntimeDenied("REVIEWED_TOOL_INVALID")
 
 
