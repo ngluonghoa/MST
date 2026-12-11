@@ -203,7 +203,7 @@ class ObservedRegistrationGuard:
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
     initial_lease, InMemoryRefreshGuard, RefreshIntent,
-    require_token_policy as require_standalone_token_policy,
+    require_token_policy as require_standalone_token_policy, require_token_lease,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -259,11 +259,15 @@ class ObservedLease:
     lease: TokenLease = field(repr=False)
 
 def require_observed_lease(value: ObservedLease) -> ObservedLease:
-    if not isinstance(value, ObservedLease) or not isinstance(value.lease, TokenLease):
+    if type(value) is not ObservedLease or type(value.lease) is not TokenLease:
         raise ObservedDenied("OBSERVED_LEASE_DENIED")
-    p = require_token_policy(value.policy)
-    if value.lease.policy != p.policy:
-        raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    try:
+        p = require_token_policy(value.policy)
+        require_token_lease(value.lease)
+        if auth_snapshot(value.lease.policy) != auth_snapshot(p.policy):
+            raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_LEASE_DENIED") from None
     return value
 
 @dataclass(frozen=True)
