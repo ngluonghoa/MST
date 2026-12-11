@@ -6,6 +6,7 @@ from scripts.mst_cep002_baseline_review import (
     BRANCH, WORKFLOW_BLOB, V2_REFRESH_BRANCH, V2_REFRESH_WORKFLOW_BLOB, WORKFLOW,
     G61_REFRESH_BRANCH, G61_REFRESH_WORKFLOW_BLOB,
     G68_REFRESH_BRANCH, G68_REFRESH_WORKFLOW_BLOB,
+    G77_REFRESH_BRANCH, G77_REFRESH_WORKFLOW_BLOB,
 )
 
 
@@ -26,7 +27,8 @@ class RefreshRouteTests(unittest.TestCase):
     def test_exact_old_and_new_routes(self):
         for branch, blob in ((BRANCH, WORKFLOW_BLOB), (V2_REFRESH_BRANCH, V2_REFRESH_WORKFLOW_BLOB),
                              (G61_REFRESH_BRANCH, G61_REFRESH_WORKFLOW_BLOB),
-                             (G68_REFRESH_BRANCH, G68_REFRESH_WORKFLOW_BLOB)):
+                             (G68_REFRESH_BRANCH, G68_REFRESH_WORKFLOW_BLOB),
+                             (G77_REFRESH_BRANCH, G77_REFRESH_WORKFLOW_BLOB)):
             with self.subTest(branch=branch):
                 self.bind(branch, blob)
                 raw, reviewed = self.case.review()
@@ -49,6 +51,15 @@ class RefreshRouteTests(unittest.TestCase):
                 (BRANCH, G68_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
                 (G68_REFRESH_BRANCH, V2_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
                 (V2_REFRESH_BRANCH, G68_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (BRANCH, G77_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G77_REFRESH_BRANCH, WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (V2_REFRESH_BRANCH, G77_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G77_REFRESH_BRANCH, V2_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G61_REFRESH_BRANCH, G77_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G77_REFRESH_BRANCH, G61_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G68_REFRESH_BRANCH, G77_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                (G77_REFRESH_BRANCH, G68_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_WORKFLOW"),
+                ("engineering/unapproved", G77_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_RUN"),
                 ("engineering/unapproved", G68_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_RUN"),
                 ("engineering/unapproved", V2_REFRESH_WORKFLOW_BLOB, "BASELINE_NATIVE_RUN")):
             with self.subTest(branch=branch), self.assertRaisesRegex(ValueError, reason):
