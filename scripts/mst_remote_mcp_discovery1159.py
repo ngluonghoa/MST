@@ -124,11 +124,16 @@ def decode_metadata(body: bytes) -> dict[str, object]:
 
 
 def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> str:
-    if metadata.get("resource") != provider.resource:
+    if type(provider) is not RemoteProvider:
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
+    require_provider_url(provider.resource, provider)
+    if type(metadata) is not dict:
+        raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
     servers = metadata.get("authorization_servers")
-    if (not isinstance(servers, list) or len(servers) != 1
-            or not isinstance(servers[0], str)):
+    if (type(servers) is not list or len(servers) != 1
+            or type(servers[0]) is not str):
         raise DiscoveryError("ISSUER_SELECTION_UNVERIFIED")
     return require_provider_url(servers[0], provider)
 
