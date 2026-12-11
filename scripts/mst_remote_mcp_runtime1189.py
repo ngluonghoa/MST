@@ -330,8 +330,15 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
 
 def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],dict[str,object]]:
     """Caller-supplied response; no source semantics or transport authenticity proof."""
-    if not isinstance(intent,ReadCallIntent):
+    if (type(intent) is not ReadCallIntent or type(intent.provider) is not str
+            or type(intent.resource) is not str or type(intent.body) is not bytes
+            or type(intent.headers) is not tuple):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
+    try:
+        if remote_provider(intent.provider).resource != intent.resource:
+            raise RuntimeDenied("READ_INTENT_REQUIRED")
+    except DiscoveryError:
+        raise RuntimeDenied("READ_INTENT_REQUIRED") from None
     obj=rpc_result(body,intent.request_id)
     error=obj.get("isError",False)
     if type(error) is not bool or error:
