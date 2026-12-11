@@ -38,7 +38,7 @@ ROWS = (
 
 
 def fixture():
-    data = {"/commits/" + BASE: {"commit": {"tree": {"sha": "a226e3901921c384265166ac4e2425a9ccc5dedb"}}}}}
+    data = {"/commits/" + BASE: {"commit": {"tree": {"sha": "a226e3901921c384265166ac4e2425a9ccc5dedb"}}}}
     for commit, parent, tree, title in ROWS:
         data["/commits/" + commit] = {"sha": commit, "parents": [{"sha": parent}],
             "commit": {"tree": {"sha": tree}, "message": title}}
