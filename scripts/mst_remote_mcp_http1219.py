@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import re
 from threading import Lock
 
-from scripts.mst_remote_mcp_discovery1159 import remote_provider
+from scripts.mst_remote_mcp_discovery1159 import remote_provider, require_utf8_media_type, DiscoveryError
 from scripts.mst_remote_mcp_runtime1189 import (
     LegacySession, LegacyCapabilities, ToolInventory, ListedTool, initialize_request, initialize_result,
     initialized_notification, legacy_headers, list_request, append_page, rpc_result, require_legacy_session,
@@ -71,10 +71,10 @@ def response_media(reply: ResponseEnvelope) -> str:
     if reply.status != 200:
         raise HttpDenied("HTTP_RPC_STATUS_DENIED")
     raw=response_header(reply,"Content-Type")
-    media=raw.split(";",1)[0].strip().lower() if raw is not None else ""
-    if media not in ("application/json","text/event-stream"):
-        raise HttpDenied("HTTP_RPC_MEDIA_DENIED")
-    return media
+    try:
+        return require_utf8_media_type(raw, ("application/json", "text/event-stream"))
+    except DiscoveryError:
+        raise HttpDenied("HTTP_RPC_MEDIA_DENIED") from None
 
 
 def json_response(reply: ResponseEnvelope, request_id: int) -> bytes:

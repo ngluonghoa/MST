@@ -9,7 +9,7 @@ from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
-    remote_provider, require_provider_url,
+    remote_provider, require_provider_url, require_utf8_media_type,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
 from scripts.mst_remote_mcp_pin1315 import offline_pin
@@ -98,8 +98,10 @@ def prepare_registration(binding: RedirectBinding) -> RegistrationIntent:
 def registration_response(status: int, content_type: str, body: bytes) -> dict[str, object]:
     if type(status) is not int or status != 201:
         raise RegistrationDenied("REGISTRATION_STATUS_DENIED")
-    if not isinstance(content_type,str) or content_type.split(";")[0].strip().lower()!="application/json":
-        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED")
+    try:
+        require_utf8_media_type(content_type, ("application/json",))
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED") from None
     try:
         obj=decode_metadata(body)
     except DiscoveryError:
