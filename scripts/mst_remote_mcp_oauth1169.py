@@ -130,8 +130,22 @@ def new_session(client: PublicClient, now: datetime, ttl_seconds: int=300) -> Au
                                 secrets.token_urlsafe(32),new_pkce_verifier())
 
 
+def require_session(session: AuthorizationSession) -> AuthorizationSession:
+    try:
+        if (type(session) is not AuthorizationSession or type(session.client) is not PublicClient
+                or type(session.created_at) is not datetime or type(session.expires_at) is not datetime
+                or type(session.state) is not str or type(session.verifier) is not str):
+            raise OAuthDenied("SESSION_INVALID")
+        PublicClient.__post_init__(session.client)
+        AuthorizationSession.__post_init__(session)
+    except (ValueError, TypeError, AttributeError):
+        raise OAuthDenied("SESSION_INVALID") from None
+    return session
+
+
 def require_live_session(session: AuthorizationSession, now: datetime) -> None:
-    if not session.created_at <= _utc(now) < session.expires_at:
+    require_session(session)
+    if type(now) is not datetime or not session.created_at <= _utc(now) < session.expires_at:
         raise OAuthDenied("SESSION_EXPIRED_OR_FUTURE")
 
 
@@ -148,6 +162,7 @@ def authorization_url(session: AuthorizationSession, now: datetime) -> str:
 
 
 def callback_parameters(session: AuthorizationSession, received_uri: str) -> dict[str,str]:
+    require_session(session)
     if not isinstance(received_uri,str) or not received_uri.isascii() or len(received_uri)>8192:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
     if any(ord(c)<=32 or ord(c)==127 for c in received_uri) or "#" in received_uri:
