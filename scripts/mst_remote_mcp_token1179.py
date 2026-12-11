@@ -117,6 +117,7 @@ class SecretTokens:
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
+    require_token_policy(policy)
     kind=obj.get("token_type")
     if not isinstance(kind,str) or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
@@ -136,6 +137,7 @@ def _utc(value: datetime) -> datetime:
 
 
 def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datetime) -> datetime:
+    require_token_policy(policy)
     seconds=obj.get("expires_in")
     if type(seconds) is not int or not 1 <= seconds <= policy.max_access_seconds:
         raise TokenDenied("TOKEN_EXPIRY_DENIED")
@@ -146,6 +148,7 @@ def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datet
 
 
 def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[str]:
+    require_token_policy(policy)
     # Conservative first qualification requires explicit echo, not inferred scope.
     granted=_scope_set(obj.get("scope"))
     if granted != _scope_set(policy.requested_scopes):
@@ -178,6 +181,7 @@ class TokenLease:
 def initial_lease(policy: TokenPolicy, result: CallbackCode, body: bytes,
                   received: datetime) -> TokenLease:
     """Parse caller-supplied bytes, not proof of trusted endpoint response."""
+    require_token_policy(policy)
     try:
         require_callback_code(result, received)
     except ValueError:
