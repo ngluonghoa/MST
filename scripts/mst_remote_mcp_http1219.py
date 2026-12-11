@@ -9,10 +9,10 @@ from datetime import datetime, timezone
 import re
 from threading import Lock
 
-from scripts.mst_remote_mcp_discovery1159 import remote_provider
+from scripts.mst_remote_mcp_discovery1159 import remote_provider, require_utf8_media_type, DiscoveryError
 from scripts.mst_remote_mcp_runtime1189 import (
     LegacySession, LegacyCapabilities, ToolInventory, ListedTool, initialize_request, initialize_result,
-    initialized_notification, legacy_headers, list_request, append_page, rpc_result,
+    initialized_notification, legacy_headers, list_request, append_page, rpc_result, require_legacy_session,
 )
 from scripts.mst_remote_mcp_token1179 import TokenLease, TokenPolicy, SecretTokens, bearer_value
 from scripts.mst_remote_mcp_oauth1169 import PublicClient
@@ -71,10 +71,10 @@ def response_media(reply: ResponseEnvelope) -> str:
     if reply.status != 200:
         raise HttpDenied("HTTP_RPC_STATUS_DENIED")
     raw=response_header(reply,"Content-Type")
-    media=raw.split(";",1)[0].strip().lower() if raw is not None else ""
-    if media not in ("application/json","text/event-stream"):
-        raise HttpDenied("HTTP_RPC_MEDIA_DENIED")
-    return media
+    try:
+        return require_utf8_media_type(raw, ("application/json", "text/event-stream"))
+    except DiscoveryError:
+        raise HttpDenied("HTTP_RPC_MEDIA_DENIED") from None
 
 
 def json_response(reply: ResponseEnvelope, request_id: int) -> bytes:
@@ -136,6 +136,15 @@ class WireRequest:
     headers: tuple[tuple[str,str],...] = field(repr=False)
 
 
+def _wire_matches(request: WireRequest, expected: WireRequest) -> bool:
+    try:
+        return (type(request) is WireRequest
+                and offline_pin(request, (WireRequest,), allow_tuples=True)
+                == offline_pin(expected, (WireRequest,), allow_tuples=True))
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
 def _wire(lease: TokenLease, body: bytes, now: datetime, session: LegacySession | None=None) -> WireRequest:
     c=lease.policy.client
     provider=remote_provider(c.provider)
@@ -167,7 +176,8 @@ class BoundSession:
 
 
 def accept_initialize(pending: PendingInitialize, reply: ResponseEnvelope, now: datetime) -> BoundSession:
-    if not isinstance(pending,PendingInitialize) or pending!=prepare_initialize(pending.lease,pending.request_id,now):
+    if (type(pending) is not PendingInitialize or type(pending.request_id) is not int
+            or not _wire_matches(pending.request, prepare_initialize(pending.lease,pending.request_id,now).request)):
         raise HttpDenied("HTTP_INITIALIZE_BINDING_DENIED")
     body=rpc_response(reply,pending.request_id)
     caps=initialize_result(body,pending.request_id,"2025-11-25")
@@ -180,14 +190,23 @@ def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
     if received is not None and received!=bound.session.session_id:
         raise HttpDenied("HTTP_SESSION_MISMATCH")
 
+def require_bound_session(bound: BoundSession) -> BoundSession:
+    if (type(bound) is not BoundSession or type(bound.ready) is not bool
+            or type(bound.last_id) is not int or not 1 <= bound.last_id <= 2**31-1):
+        raise HttpDenied("HTTP_SESSION_STATE_DENIED")
+    require_legacy_session(bound.session)
+    return bound
+
+
 def prepare_initialized(bound: BoundSession, now: datetime) -> WireRequest:
-    if not isinstance(bound,BoundSession) or bound.ready:
+    require_bound_session(bound)
+    if bound.ready:
         raise HttpDenied("HTTP_SESSION_STATE_DENIED")
     return _wire(bound.lease,initialized_notification(bound.session),now,bound.session)
 
 
 def accept_initialized(bound: BoundSession, request: WireRequest, reply: ResponseEnvelope, now: datetime) -> BoundSession:
-    if request!=prepare_initialized(bound,now):
+    if not _wire_matches(request, prepare_initialized(bound,now)):
         raise HttpDenied("HTTP_NOTIFICATION_BINDING_DENIED")
     _check_session_reply(bound,reply)
     notification_response(reply)
@@ -202,7 +221,8 @@ class PendingList:
 
 
 def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int, now: datetime) -> PendingList:
-    if (not isinstance(bound,BoundSession) or not bound.ready
+    require_bound_session(bound)
+    if (not bound.ready
             or type(request_id) is not int or request_id!=bound.last_id+1
             or not isinstance(inventory,ToolInventory) or bound.session.capabilities.list_changed):
         raise HttpDenied("HTTP_LIST_STATE_DENIED")
@@ -210,7 +230,9 @@ def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int,
 
 
 def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) -> tuple[BoundSession,ToolInventory]:
-    if not isinstance(pending,PendingList) or pending!=prepare_list(pending.bound,pending.inventory,pending.request_id,now):
+    if (type(pending) is not PendingList or type(pending.request_id) is not int
+            or not _wire_matches(pending.request,
+                                 prepare_list(pending.bound,pending.inventory,pending.request_id,now).request)):
         raise HttpDenied("HTTP_LIST_BINDING_DENIED")
     bound=pending.bound
     _check_session_reply(bound,reply)

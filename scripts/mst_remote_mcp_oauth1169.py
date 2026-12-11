@@ -130,8 +130,22 @@ def new_session(client: PublicClient, now: datetime, ttl_seconds: int=300) -> Au
                                 secrets.token_urlsafe(32),new_pkce_verifier())
 
 
+def require_session(session: AuthorizationSession) -> AuthorizationSession:
+    try:
+        if (type(session) is not AuthorizationSession or type(session.client) is not PublicClient
+                or type(session.created_at) is not datetime or type(session.expires_at) is not datetime
+                or type(session.state) is not str or type(session.verifier) is not str):
+            raise OAuthDenied("SESSION_INVALID")
+        PublicClient.__post_init__(session.client)
+        AuthorizationSession.__post_init__(session)
+    except (ValueError, TypeError, AttributeError):
+        raise OAuthDenied("SESSION_INVALID") from None
+    return session
+
+
 def require_live_session(session: AuthorizationSession, now: datetime) -> None:
-    if not session.created_at <= _utc(now) < session.expires_at:
+    require_session(session)
+    if type(now) is not datetime or not session.created_at <= _utc(now) < session.expires_at:
         raise OAuthDenied("SESSION_EXPIRED_OR_FUTURE")
 
 
@@ -148,6 +162,7 @@ def authorization_url(session: AuthorizationSession, now: datetime) -> str:
 
 
 def callback_parameters(session: AuthorizationSession, received_uri: str) -> dict[str,str]:
+    require_session(session)
     if not isinstance(received_uri,str) or not received_uri.isascii() or len(received_uri)>8192:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
     if any(ord(c)<=32 or ord(c)==127 for c in received_uri) or "#" in received_uri:
@@ -232,12 +247,18 @@ class CodeExchangeIntent:
     content_type: str = "application/x-www-form-urlencoded"
 
 
+def require_callback_code(result: CallbackCode, now: datetime) -> CallbackCode:
+    if type(result) is not CallbackCode or type(result.code) is not str:
+        raise OAuthDenied("CALLBACK_CODE_REQUIRED")
+    CallbackCode.__post_init__(result)
+    require_live_session(result.session, now)
+    return result
+
+
 def prepare_code_exchange(result: CallbackCode, now: datetime) -> CodeExchangeIntent:
     """In-memory intent, not a POST or durable single-use exchange."""
-    if not isinstance(result,CallbackCode):
-        raise OAuthDenied("CALLBACK_CODE_REQUIRED")
+    require_callback_code(result, now)
     s=result.session
-    require_live_session(s,now)
     c=s.client
     data=urlencode({"grant_type":"authorization_code","code":result.code,
                     "redirect_uri":c.redirect_uri,"client_id":c.client_id,

@@ -22,17 +22,18 @@ class RemoteProvider:
 
 
 _PROVIDERS = {
-    "SSI": RemoteProvider("SSI", "https://mcp.ssi.com.vn/mcp", "mcp.ssi.com.vn"),
-    "DNSE": RemoteProvider("DNSE", "https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn"),
-    "VCBS": RemoteProvider("VCBS", "https://ai.vcbs.com.vn/api/mcp", "ai.vcbs.com.vn"),
+    "SSI": ("https://mcp.ssi.com.vn/mcp", "mcp.ssi.com.vn"),
+    "DNSE": ("https://mcp.dnse.com.vn/mcp", "mcp.dnse.com.vn"),
+    "VCBS": ("https://ai.vcbs.com.vn/api/mcp", "ai.vcbs.com.vn"),
 }
 
 
 def remote_provider(name: str) -> RemoteProvider:
     """Offline request-intent registry; no live provider authorization."""
-    if name not in _PROVIDERS:
+    if type(name) is not str or name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
-    return _PROVIDERS[name]
+    resource, host = _PROVIDERS[name]
+    return RemoteProvider(name, resource, host)
 
 
 def discovery_provider(name: str) -> RemoteProvider:
@@ -41,7 +42,11 @@ def discovery_provider(name: str) -> RemoteProvider:
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
     """Conservative same-host policy; cross-host issuers require a reviewed pin."""
-    if not isinstance(value, str) or not value.isascii() or len(value) > 2048:
+    if (type(provider) is not RemoteProvider or type(provider.name) is not str
+            or type(provider.resource) is not str or type(provider.host) is not str
+            or provider != remote_provider(provider.name)):
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
+    if type(value) is not str or not value.isascii() or len(value) > 2048:
         raise DiscoveryError("URL_DENIED")
     if any(ord(ch) <= 32 or ord(ch) == 127 for ch in value):
         raise DiscoveryError("URL_DENIED")
@@ -186,6 +191,24 @@ def advertised_capabilities(metadata: dict[str, object],
     )
 
 
+def require_utf8_media_type(value: object, allowed: tuple[str, ...]) -> str:
+    """Bounded UTF-8 media subset; reject ambiguous or unsupported parameters."""
+    if type(value) is not str or not value.isascii() or len(value) > 256:
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    if any(ord(c) < 32 or ord(c) == 127 for c in value):
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    parts = value.split(";")
+    media = parts[0].strip().lower()
+    if media not in allowed or len(parts) > 2:
+        raise DiscoveryError("MEDIA_TYPE_DENIED")
+    if len(parts) == 2:
+        key, sep, param = parts[1].partition("=")
+        if (not sep or key.strip().lower() != "charset"
+                or param.strip().lower() not in ('utf-8', '"utf-8"')):
+            raise DiscoveryError("MEDIA_TYPE_DENIED")
+    return media
+
+
 class MetadataNotFound(DiscoveryError):
     """Explicit absent metadata, eligible for next discovery URL."""
 
@@ -213,8 +236,11 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
-        if (response.getheader("Content-Type", "").split(";")[0].strip().lower()
-                != "application/json" or response.getheader("Content-Encoding", "identity") != "identity"):
+        try:
+            require_utf8_media_type(response.getheader("Content-Type", ""), ("application/json",))
+        except DiscoveryError:
+            raise DiscoveryError("METADATA_CONTENT_DENIED") from None
+        if response.getheader("Content-Encoding", "identity") != "identity":
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         length = response.getheader("Content-Length", None)
         transfer = response.getheader("Transfer-Encoding", None)

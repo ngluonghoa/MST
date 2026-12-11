@@ -9,7 +9,7 @@ from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
-    remote_provider, require_provider_url,
+    remote_provider, require_provider_url, require_utf8_media_type,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
 from scripts.mst_remote_mcp_pin1315 import offline_pin
@@ -58,9 +58,22 @@ class RedirectBinding:
             raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
         callback_uri(self.redirect_uri)
 
+def require_registration_binding(binding: RedirectBinding) -> RedirectBinding:
+    try:
+        if (type(binding) is not RedirectBinding or type(binding.policy) is not RegistrationPolicy
+                or type(binding.policy.endpoints) is not AuthorizationMetadata
+                or type(binding.policy.capabilities) is not AdvertisedCapabilities
+                or type(binding.redirect_uri) is not str or type(binding.policy.provider) is not str):
+            raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+        RegistrationPolicy.__post_init__(binding.policy)
+        RedirectBinding.__post_init__(binding)
+    except (ValueError, TypeError, AttributeError):
+        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED") from None
+    return binding
+
+
 def registration_metadata(binding: RedirectBinding) -> dict[str, object]:
-    if not isinstance(binding, RedirectBinding):
-        raise RegistrationDenied("REDIRECT_BINDING_REQUIRED")
+    require_registration_binding(binding)
     return {
         "client_name": "MST",
         "redirect_uris": [binding.redirect_uri],
@@ -85,8 +98,10 @@ def prepare_registration(binding: RedirectBinding) -> RegistrationIntent:
 def registration_response(status: int, content_type: str, body: bytes) -> dict[str, object]:
     if type(status) is not int or status != 201:
         raise RegistrationDenied("REGISTRATION_STATUS_DENIED")
-    if not isinstance(content_type,str) or content_type.split(";")[0].strip().lower()!="application/json":
-        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED")
+    try:
+        require_utf8_media_type(content_type, ("application/json",))
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_CONTENT_DENIED") from None
     try:
         obj=decode_metadata(body)
     except DiscoveryError:
@@ -112,7 +127,9 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
     """Offline parser: caller bytes do not attest transport provenance."""
-    if not isinstance(intent,RegistrationIntent) or intent!=prepare_registration(intent.binding):
+    if (type(intent) is not RegistrationIntent or type(intent.body) is not bytes
+            or type(intent.endpoint) is not str or type(intent.content_type) is not str
+            or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
     obj=registration_response(status,content_type,body)
     client_id=registered_client_id(obj)

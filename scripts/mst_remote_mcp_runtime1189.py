@@ -96,22 +96,33 @@ class LegacySession:
     session_id: str | None=field(repr=False,default=None)
 
     def __post_init__(self):
-        if (not isinstance(self.capabilities,LegacyCapabilities)
+        if (type(self.capabilities) is not LegacyCapabilities
+                or type(self.capabilities.version) is not str
                 or self.capabilities.version not in _LEGACY_VERSIONS
                 or type(self.capabilities.tools_supported) is not bool
                 or type(self.capabilities.list_changed) is not bool):
             raise RuntimeDenied("SESSION_INVALID")
-        if self.session_id is not None and (not isinstance(self.session_id,str) or not _SESSION.fullmatch(self.session_id)):
+        if self.session_id is not None and (type(self.session_id) is not str or not _SESSION.fullmatch(self.session_id)):
             raise RuntimeDenied("SESSION_ID_DENIED")
 
 
-def initialized_notification(session: LegacySession) -> bytes:
-    if not isinstance(session,LegacySession):
+def require_legacy_session(session: LegacySession) -> LegacySession:
+    if type(session) is not LegacySession:
         raise RuntimeDenied("SESSION_INVALID")
+    try:
+        LegacySession.__post_init__(session)
+    except (ValueError, TypeError, AttributeError):
+        raise RuntimeDenied("SESSION_INVALID") from None
+    return session
+
+
+def initialized_notification(session: LegacySession) -> bytes:
+    require_legacy_session(session)
     return encode_message({"jsonrpc":"2.0","method":"notifications/initialized"})
 
 
 def legacy_headers(session: LegacySession) -> dict[str,str]:
+    require_legacy_session(session)
     headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream",
              "MCP-Protocol-Version":session.capabilities.version}
     if session.session_id is not None:
@@ -156,8 +167,31 @@ class ToolInventory:
     complete: bool=False
 
 
+def require_inventory(inventory: ToolInventory) -> ToolInventory:
+    if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
+            or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
+            or len(inventory.cursors) > 5 or type(inventory.pages) is not int
+            or not 0 <= inventory.pages <= 5 or type(inventory.complete) is not bool):
+        raise RuntimeDenied("INVENTORY_STATE_INVALID")
+    if (any(type(c) is not str or not re.fullmatch(r"[!-~]{1,512}", c)
+            for c in inventory.cursors)
+            or len(set(inventory.cursors)) != len(inventory.cursors)
+            or len(inventory.cursors) != inventory.pages - int(inventory.complete)
+            or len(inventory.tools) > inventory.pages * 100):
+        raise RuntimeDenied("INVENTORY_STATE_INVALID")
+    for t in inventory.tools:
+        if (type(t) is not ListedTool or type(t.name) is not str
+                or not _TOOL_NAME.fullmatch(t.name) or type(t.schema_sha256) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", t.schema_sha256)):
+            raise RuntimeDenied("INVENTORY_TOOL_INVALID")
+    if len({t.name for t in inventory.tools}) != len(inventory.tools):
+        raise RuntimeDenied("INVENTORY_TOOL_INVALID")
+    return inventory
+
+
 def append_page(inventory: ToolInventory, body: bytes, request_id: int,
                 sent_cursor: str|None=None) -> ToolInventory:
+    require_inventory(inventory)
     if inventory.complete or inventory.pages>=5:
         raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     expected=inventory.cursors[-1] if inventory.cursors else None
@@ -173,7 +207,10 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
 
 
 def list_request(session: LegacySession, request_id: int, inventory: ToolInventory) -> bytes:
-    if not session.capabilities.tools_supported or inventory.complete or inventory.pages>=5:
+    require_legacy_session(session)
+    require_inventory(inventory)
+    if (not session.capabilities.tools_supported or session.capabilities.list_changed
+            or inventory.complete or inventory.pages>=5):
         raise RuntimeDenied("INVENTORY_UNAVAILABLE")
     return rpc_request(request_id,"tools/list",{"cursor":inventory.cursors[-1]} if inventory.cursors else {})
 
@@ -194,6 +231,10 @@ class ReviewedReadTool:
 
 
 def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: ToolInventory) -> None:
+    require_inventory(inventory)
+    if type(review) is not ReviewedReadTool:
+        raise RuntimeDenied("REVIEWED_TOOL_INVALID")
+    ReviewedReadTool.__post_init__(review)
     if review.provider!=provider or not inventory.complete:
         raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
     matches=[t for t in inventory.tools if t.name==review.name]
@@ -210,19 +251,33 @@ class ArgumentRule:
     allowed: tuple[str|int,...]
 
     def __post_init__(self):
-        if (not isinstance(self.name,str) or not _ARG.fullmatch(self.name) or self.kind not in ("string","integer")
-                or not isinstance(self.allowed,tuple) or not 1<=len(self.allowed)<=100):
+        if (type(self.name) is not str or not _ARG.fullmatch(self.name)
+                or type(self.kind) is not str or self.kind not in ("string","integer")
+                or type(self.allowed) is not tuple or not 1<=len(self.allowed)<=100):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
         typ=str if self.kind=="string" else int
         if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
 
 
+def require_argument_rules(rules: tuple[ArgumentRule,...]) -> None:
+    if type(rules) is not tuple or len(rules)>16 or any(type(r) is not ArgumentRule for r in rules):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+    for rule in rules:
+        try:
+            ArgumentRule.__post_init__(rule)
+        except (ValueError, TypeError, AttributeError):
+            raise RuntimeDenied("ARGUMENTS_DENIED") from None
+    if len({r.name for r in rules})!=len(rules):
+        raise RuntimeDenied("ARGUMENTS_DENIED")
+
+
 def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
-    if not isinstance(rules,tuple) or len(rules)>16 or any(not isinstance(r,ArgumentRule) for r in rules) or not isinstance(args,dict):
+    require_argument_rules(rules)
+    if type(args) is not dict or any(type(k) is not str for k in args):
         raise RuntimeDenied("ARGUMENTS_DENIED")
     names={r.name for r in rules}
-    if len(names)!=len(rules) or set(args)!=names:
+    if set(args)!=names:
         raise RuntimeDenied("ARGUMENTS_DENIED")
     result={}
     for rule in rules:
@@ -249,6 +304,7 @@ class ReadCallIntent:
 def prepare_read_call(lease: TokenLease, session: LegacySession, review: ReviewedReadTool,
                       inventory: ToolInventory, rules: tuple[ArgumentRule,...],
                       args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
+    require_legacy_session(session)
     c=lease.policy.client
     if not session.capabilities.tools_supported or session.capabilities.list_changed:
         # No asynchronous invalidation support in this subset.
