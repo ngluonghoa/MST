@@ -49,13 +49,29 @@ class TokenPolicy:
 from scripts.mst_remote_mcp_oauth1169 import authorization_url, prepare_code_exchange, CodeExchangeIntent
 
 
+def require_token_policy(policy: TokenPolicy) -> TokenPolicy:
+    try:
+        if (type(policy) is not TokenPolicy or type(policy.client) is not PublicClient
+                or type(policy.requested_scopes) is not str):
+            raise TokenDenied("POLICY_INVALID")
+        PublicClient.__post_init__(policy.client)
+        TokenPolicy.__post_init__(policy)
+    except (ValueError, TypeError, AttributeError):
+        raise TokenDenied("POLICY_INVALID") from None
+    return policy
+
+
 def scoped_authorization_url(policy: TokenPolicy, session: AuthorizationSession, now: datetime) -> str:
+    require_token_policy(policy)
+    require_live_session(session, now)
     if session.client != policy.client:
         raise TokenDenied("CLIENT_BINDING_MISMATCH")
     return authorization_url(session,now)+"&"+urlencode({"scope":policy.requested_scopes})
 
 
 def scoped_code_exchange(policy: TokenPolicy, result: CallbackCode, now: datetime) -> CodeExchangeIntent:
+    require_token_policy(policy)
+    require_callback_code(result, now)
     if result.session.client != policy.client:
         raise TokenDenied("CLIENT_BINDING_MISMATCH")
     # RFC6749 authorization_code exchange has no scope parameter.
