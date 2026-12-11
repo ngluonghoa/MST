@@ -94,7 +94,7 @@ def _finite_float(value: str) -> float:
 
 
 def decode_metadata(body: bytes) -> dict[str, object]:
-    if not isinstance(body, bytes) or not 0 < len(body) <= _MAX_METADATA_BYTES:
+    if type(body) is not bytes or not 0 < len(body) <= _MAX_METADATA_BYTES:
         raise DiscoveryError("METADATA_SIZE_DENIED")
     try:
         obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
