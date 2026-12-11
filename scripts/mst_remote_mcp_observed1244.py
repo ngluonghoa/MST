@@ -137,8 +137,13 @@ class ObservedClient:
     client: PublicClient = field(repr=False)
 
 def require_client(c: ObservedClient) -> ObservedClient:
-    if not isinstance(c, ObservedClient) or not isinstance(c.intent, RegistrationIntent):
+    if (type(c) is not ObservedClient or type(c.intent) is not RegistrationIntent
+            or type(c.client) is not PublicClient):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
+    try:
+        PublicClient.__post_init__(c.client)
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_CLIENT_DENIED") from None
     q = require_qualified(c.qualification)
     b = observed_registration(q, c.intent.binding.redirect_uri,
                               allow_refresh=c.intent.binding.policy.allow_refresh)
