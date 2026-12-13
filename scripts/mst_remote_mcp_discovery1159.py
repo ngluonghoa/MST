@@ -285,9 +285,12 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
                     reader: MetadataReader) -> dict[str, object]:
     for url in urls:
         try:
-            return reader(url, provider)
+            obj = reader(url, provider)
         except MetadataNotFound:
             continue
+        if type(obj) is not dict:
+            raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+        return obj
     raise DiscoveryError("METADATA_NOT_FOUND")
 
 
