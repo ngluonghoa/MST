@@ -49,6 +49,8 @@ def response_header(reply: ResponseEnvelope, name: str) -> str | None:
         ResponseEnvelope.__post_init__(reply)
     except (ValueError, TypeError, AttributeError):
         raise HttpDenied("HTTP_ENVELOPE_DENIED") from None
+    if type(name) is not str or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}", name):
+        raise HttpDenied("HTTP_HEADER_NAME_DENIED")
     matches=[value for key,value in reply.headers if key.lower()==name.lower()]
     if len(matches)>1:
         raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
