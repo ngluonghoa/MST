@@ -98,7 +98,7 @@ _REFRESH = re.compile(r"[!-~]{1,8192}")
 
 def _token_string(value: object, *, bearer: bool) -> str:
     pattern=_BEARER if bearer else _REFRESH
-    if not isinstance(value,str) or not pattern.fullmatch(value):
+    if type(value) is not str or not pattern.fullmatch(value):
         raise TokenDenied("TOKEN_VALUE_INVALID")
     return value
 
