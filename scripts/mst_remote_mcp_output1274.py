@@ -85,7 +85,7 @@ def _enum(schema: dict, kind: str) -> list | None:
     if "enum" not in schema:
         return None
     values = schema["enum"]
-    if (kind in ("object", "array") or not isinstance(values, list) or not 1 <= len(values) <= 100
+    if (kind in ("object", "array") or type(values) is not list or not 1 <= len(values) <= 100
             or any(not scalar_matches(kind, v) for v in values)
             or len(set(values)) != len(values)):
         raise OutputDenied("OUTPUT_ENUM_DENIED")
