@@ -30,8 +30,13 @@ _ROOT = frozenset({"type", "properties", "required", "additionalProperties", "ti
 
 def _annotations(obj: dict) -> None:
     for key in ("title", "description"):
-        if key in obj and (not isinstance(obj[key], str) or len(obj[key]) > 4096):
-            raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
+        if key in obj:
+            if type(obj[key]) is not str or len(obj[key]) > 4096:
+                raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
+            try:
+                obj[key].encode("utf-8")
+            except UnicodeError:
+                raise SchemaDenied("SCHEMA_ANNOTATION_DENIED") from None
 
 
 def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
