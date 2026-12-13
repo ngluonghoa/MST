@@ -24,9 +24,14 @@ def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> S
             obj=reader(url,provider)
         except MetadataNotFound:
             continue
-        if not isinstance(obj,dict):
+        if type(obj) is not dict:
             raise EvidenceDenied("METADATA_OBJECT_REQUIRED")
-        return SelectedMetadata(url,obj)
+        # Reader-owned nested objects must not be aliased into selected evidence.
+        try:
+            detached = decode_metadata(canonical_bytes(obj))
+        except (ValueError, TypeError, RecursionError):
+            raise EvidenceDenied("METADATA_OBJECT_REQUIRED") from None
+        return SelectedMetadata(url,detached)
     raise MetadataNotFound("METADATA_NOT_FOUND")
 
 def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
