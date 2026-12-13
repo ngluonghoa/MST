@@ -253,7 +253,8 @@ def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) ->
 class InventoryGuard:
     """Single process, one pending exact list request; no live dispatch or authority."""
     def __init__(self,bound: BoundSession):
-        if not isinstance(bound,BoundSession) or not bound.ready:
+        require_bound_session(bound)
+        if not bound.ready:
             raise HttpDenied("HTTP_SESSION_STATE_DENIED")
         self._bound=bound
         self._inventory=ToolInventory()
