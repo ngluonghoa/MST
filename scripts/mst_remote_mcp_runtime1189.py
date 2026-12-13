@@ -100,7 +100,7 @@ def initialize_result(body: bytes, request_id: int, expected_version: str) -> Le
     if not isinstance(caps,dict) or not isinstance(server,dict) or any(not isinstance(server.get(k),str) or not server[k] for k in ("name","version")):
         raise RuntimeDenied("INITIALIZE_INVALID")
     tools=caps.get("tools")
-    if tools is not None and (not isinstance(tools,dict) or type(tools.get("listChanged",False)) is not bool):
+    if "tools" in caps and (type(tools) is not dict or type(tools.get("listChanged",False)) is not bool):
         raise RuntimeDenied("INITIALIZE_INVALID")
     return LegacyCapabilities(expected_version,isinstance(tools,dict),bool(tools.get("listChanged",False)) if isinstance(tools,dict) else False)
 
