@@ -301,9 +301,15 @@ class InventoryGuard:
             self._clock(now)
             if self._inventory.complete:
                 raise HttpDenied("HTTP_INVENTORY_HOLD")
-            self._pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
-            self._pending_pin = self._snapshot(self._pending)
-            return self._pending
+            try:
+                pending=prepare_list(self._bound,self._inventory,self._bound.last_id+1,now)
+                pin=self._snapshot(pending)
+            except BaseException:
+                self._hold()
+                raise
+            self._pending=pending
+            self._pending_pin=pin
+            return pending
 
     def complete(self,pending: PendingList,reply: ResponseEnvelope,now: datetime) -> ToolInventory:
         with self._lock:
