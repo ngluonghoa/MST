@@ -67,8 +67,28 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
             "retention_authorized":False,"cache_publication_authorized":False,"trading_authorized":False}
 
 def canonical_bytes(obj: dict) -> bytes:
-    return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
-                      allow_nan=False).encode("ascii")
+    # Keep the exact JSON key identity; JSON's implicit integer/bool/null key
+    # conversion is not a canonical representation of caller-held evidence.
+    def check(value: object, depth: int = 0) -> None:
+        if depth > 64:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        if isinstance(value, dict):
+            for key, child in value.items():
+                if type(key) is not str:
+                    raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+                key.encode("utf-8")
+                check(child, depth + 1)
+        elif isinstance(value, (list, tuple)):
+            for child in value:
+                check(child, depth + 1)
+        elif isinstance(value, str):
+            value.encode("utf-8")
+    try:
+        check(obj)
+        return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
+                          allow_nan=False).encode("ascii")
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise EvidenceDenied("METADATA_CANONICAL_DENIED") from None
 
 def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
     try:
