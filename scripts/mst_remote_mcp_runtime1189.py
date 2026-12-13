@@ -76,7 +76,7 @@ _LEGACY_VERSIONS=frozenset({"2025-03-26","2025-06-18","2025-11-25"})
 
 
 def initialize_request(request_id: int, version: str) -> bytes:
-    if not isinstance(version,str) or version not in _LEGACY_VERSIONS:
+    if type(version) is not str or version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     return rpc_request(request_id,"initialize",{"protocolVersion":version,"capabilities":{},
         "clientInfo":{"name":"MST","version":"1"}})
@@ -90,7 +90,7 @@ class LegacyCapabilities:
 
 
 def initialize_result(body: bytes, request_id: int, expected_version: str) -> LegacyCapabilities:
-    if not isinstance(expected_version,str) or expected_version not in _LEGACY_VERSIONS:
+    if type(expected_version) is not str or expected_version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     obj=rpc_result(body,request_id)
     if obj.get("protocolVersion")!=expected_version:
