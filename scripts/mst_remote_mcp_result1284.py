@@ -80,6 +80,8 @@ def content_matches(data: dict, text_obj: dict) -> str:
 
 
 def metadata_presence(result: dict) -> bool:
+    if type(result) is not dict or any(type(k) is not str for k in result):
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if "_meta" not in result:
         return False
     meta = result["_meta"]
