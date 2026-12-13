@@ -49,7 +49,10 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
 def require_bundle(bundle: ObservedBundle) -> ObservedBundle:
     if type(bundle) is not ObservedBundle:
         raise ObservedDenied("OBSERVED_BUNDLE_DENIED")
-    return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
+    try:
+        return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
+    except AttributeError:
+        raise ObservedDenied("OBSERVED_BUNDLE_DENIED") from None
 
 @dataclass(frozen=True)
 class ObservedProvider:
