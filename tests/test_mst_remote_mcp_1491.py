@@ -8,8 +8,10 @@ class DnseWireIdentityTests(unittest.TestCase):
         class Text(str):
             pass
         q,i,b=registered()
+        corrupt_binding = replace(i.binding)
+        object.__setattr__(corrupt_binding,"policy",None)
         for bad in (replace(i,endpoint=Text(i.endpoint)),replace(i,body=bytearray(i.body)),
-                    replace(i,binding=replace(i.binding,policy=None))):
+                    replace(i,binding=corrupt_binding)):
             with self.assertRaisesRegex(QualificationDenied,"DNSE_REGISTRATION_BINDING_DENIED"):
                 registered_token_policy(q,bad,201,"application/json",b,requested_scopes="read",allow_refresh=True)
         self.assertTrue(registered_token_policy(q,i,201,"application/json",b,requested_scopes="read",allow_refresh=True).allow_refresh)
