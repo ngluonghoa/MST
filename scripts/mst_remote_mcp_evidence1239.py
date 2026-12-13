@@ -137,7 +137,7 @@ _SCHEMA="mst.public_mcp.metadata.v1"
 
 def _identity(run:int,attempt:int,checkout:str) -> None:
     if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
-            or not isinstance(checkout,str) or not re.fullmatch(r"[0-9a-f]{40}",checkout)
+            or type(checkout) is not str or not re.fullmatch(r"[0-9a-f]{40}",checkout)
             or checkout=="0"*40):
         raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")
 
