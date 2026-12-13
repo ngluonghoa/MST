@@ -109,6 +109,10 @@ def verify_receipt(receipt: dict, name: str) -> dict:
     """Structural/digest check, not an attestation of caller-provided provenance."""
     if type(receipt) is not dict or type(name) is not str or name not in _PROVIDERS:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    try:
+        canonical_bytes(receipt)
+    except EvidenceDenied:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
         return receipt
     if (set(receipt)!={"projection","projection_sha256"} or type(receipt["projection"]) is not dict
