@@ -168,7 +168,7 @@ def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvide
 def authorization_metadata(metadata: dict[str, object], issuer: str,
                            provider: RemoteProvider) -> AuthorizationMetadata:
     require_provider_url(issuer, provider)
-    if type(metadata) is not dict:
+    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
