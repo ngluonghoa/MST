@@ -36,6 +36,7 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
     """Match the independently inspected public projection bytes; not live attestation."""
     if (any(type(x) is not int for x in (run, job, artifact))
             or type(checkout) is not str or type(body) is not bytes
+            or not 0 < len(body) <= 65536
             or (run, job, artifact, checkout) != (RUN, JOB, ARTIFACT, CHECKOUT)
             or sha256(body).hexdigest() != BODY_SHA256):
         raise ObservedDenied("OBSERVED_IDENTITY_DENIED")
@@ -48,7 +49,10 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
 def require_bundle(bundle: ObservedBundle) -> ObservedBundle:
     if type(bundle) is not ObservedBundle:
         raise ObservedDenied("OBSERVED_BUNDLE_DENIED")
-    return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
+    try:
+        return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
+    except AttributeError:
+        raise ObservedDenied("OBSERVED_BUNDLE_DENIED") from None
 
 @dataclass(frozen=True)
 class ObservedProvider:
@@ -112,12 +116,15 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
     if type(q) is not QualifiedMetadata:
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
-    return qualify_observed(q.observed, q.observed.resource_url, q.resource,
-                            q.observed.authorization_url, q.authorization)
+    try:
+        o = require_provider(q.observed)
+        return qualify_observed(o, o.resource_url, q.resource, o.authorization_url, q.authorization)
+    except (TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED") from None
 
 from scripts.mst_remote_mcp_dcr1199 import (
     RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
-    prepare_registration,
+    prepare_registration, require_registration_binding,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient
 
@@ -142,6 +149,7 @@ def require_client(c: ObservedClient) -> ObservedClient:
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
     try:
         PublicClient.__post_init__(c.client)
+        require_registration_binding(c.intent.binding)
     except (ValueError, TypeError, AttributeError):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED") from None
     q = require_qualified(c.qualification)
@@ -249,9 +257,12 @@ def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
     if (type(a) is not ObservedAuthorization or type(a.url) is not str
             or type(a.session) is not AuthorizationSession):
         raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
-    p = require_token_policy(a.policy)
-    if a.url != scoped_authorization_url(p.policy, a.session, now):
-        raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
+    try:
+        p = require_token_policy(a.policy)
+        if a.url != scoped_authorization_url(p.policy, a.session, now):
+            raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED") from None
 
 @dataclass(frozen=True)
 class ObservedLease:
