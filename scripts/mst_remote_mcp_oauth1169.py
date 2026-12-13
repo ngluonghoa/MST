@@ -92,7 +92,7 @@ _VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
 
 
 def pkce_challenge(verifier: str) -> str:
-    if not isinstance(verifier,str) or not _VERIFIER.fullmatch(verifier):
+    if type(verifier) is not str or not _VERIFIER.fullmatch(verifier):
         raise OAuthDenied("PKCE_VERIFIER_DENIED")
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
 
