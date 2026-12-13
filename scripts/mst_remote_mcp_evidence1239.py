@@ -45,6 +45,10 @@ def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
 
 def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetadata) -> dict:
     """Whitelist only public, verified URL fields and normalized advertised capabilities."""
+    if (type(resource) is not SelectedMetadata or type(auth) is not SelectedMetadata
+            or type(resource.url) is not str or type(auth.url) is not str
+            or type(resource.metadata) is not dict or type(auth.metadata) is not dict):
+        raise EvidenceDenied("METADATA_SOURCE_DENIED")
     p=discovery_provider(name)
     issuer=resource_issuer(resource.metadata,p)
     e=authorization_metadata(auth.metadata,issuer,p)
@@ -72,17 +76,19 @@ def canonical_bytes(obj: dict) -> bytes:
     def check(value: object, depth: int = 0) -> None:
         if depth > 64:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        if isinstance(value, dict):
+        if type(value) is dict:
             for key, child in value.items():
                 if type(key) is not str:
                     raise EvidenceDenied("METADATA_CANONICAL_DENIED")
                 key.encode("utf-8")
                 check(child, depth + 1)
-        elif isinstance(value, (list, tuple)):
+        elif type(value) in (list, tuple):
             for child in value:
                 check(child, depth + 1)
-        elif isinstance(value, str):
+        elif type(value) is str:
             value.encode("utf-8")
+        elif value is not None and type(value) not in (bool, int, float):
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
         check(obj)
         return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
@@ -103,6 +109,10 @@ def verify_receipt(receipt: dict, name: str) -> dict:
     """Structural/digest check, not an attestation of caller-provided provenance."""
     if type(receipt) is not dict or type(name) is not str or name not in _PROVIDERS:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
+    try:
+        canonical_bytes(receipt)
+    except EvidenceDenied:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
         return receipt
     if (set(receipt)!={"projection","projection_sha256"} or type(receipt["projection"]) is not dict
@@ -127,7 +137,7 @@ _SCHEMA="mst.public_mcp.metadata.v1"
 
 def _identity(run:int,attempt:int,checkout:str) -> None:
     if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
-            or not isinstance(checkout,str) or not re.fullmatch(r"[0-9a-f]{40}",checkout)
+            or type(checkout) is not str or not re.fullmatch(r"[0-9a-f]{40}",checkout)
             or checkout=="0"*40):
         raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")
 
