@@ -55,9 +55,11 @@ def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
         require_argument_rules(rules)
     except ValueError:
         raise SchemaDenied("SCHEMA_RULES_DENIED") from None
+    if type(schema) is not dict or any(type(k) is not str for k in schema):
+        raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
     required = schema.get("required", [])
-    if (not isinstance(required, list) or len(required) > 100
-            or any(not isinstance(k, str) or not _NAME.fullmatch(k) for k in required)
+    if (type(required) is not list or len(required) > 100
+            or any(type(k) is not str or not _NAME.fullmatch(k) for k in required)
             or len(set(required)) != len(required)
             or not set(required) <= {r.name for r in rules}):
         raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
