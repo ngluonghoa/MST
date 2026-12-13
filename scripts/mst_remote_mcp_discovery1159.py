@@ -129,7 +129,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     if type(provider) is not RemoteProvider:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     require_provider_url(provider.resource, provider)
-    if type(metadata) is not dict:
+    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
