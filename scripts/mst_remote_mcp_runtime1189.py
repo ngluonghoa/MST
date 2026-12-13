@@ -47,7 +47,7 @@ _METHODS=frozenset({"initialize","tools/list","tools/call"})
 def rpc_request(request_id: int, method: str, params: dict[str,object]) -> bytes:
     if type(request_id) is not int or not 1 <= request_id <= 2**31-1:
         raise RuntimeDenied("REQUEST_ID_DENIED")
-    if not isinstance(method,str) or method not in _METHODS or not isinstance(params,dict):
+    if type(method) is not str or method not in _METHODS or type(params) is not dict:
         raise RuntimeDenied("METHOD_DENIED")
     return encode_message({"jsonrpc":"2.0","id":request_id,"method":method,"params":params})
 
@@ -238,7 +238,7 @@ class ReviewedReadTool:
 
     def __post_init__(self):
         remote_provider(self.provider)
-        if not isinstance(self.name,str) or not _TOOL_NAME.fullmatch(self.name) or not isinstance(self.schema_sha256,str) or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
+        if type(self.name) is not str or not _TOOL_NAME.fullmatch(self.name) or type(self.schema_sha256) is not str or not re.fullmatch(r"[0-9a-f]{64}",self.schema_sha256):
             raise RuntimeDenied("REVIEWED_TOOL_INVALID")
 
 

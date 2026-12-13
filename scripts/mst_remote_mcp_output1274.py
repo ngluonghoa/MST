@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import math
+import re
 
 from scripts.mst_remote_mcp_runtime1189 import encode_message, decode_message, rpc_result, tools_page
 
@@ -26,7 +27,9 @@ def output_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes | None],
     return tuple(rows)
 
 def load_output(body: bytes, digest: str) -> dict:
-    if not isinstance(body, bytes) or sha256(body).hexdigest() != digest:
+    if (type(body) is not bytes or type(digest) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or sha256(body).hexdigest() != digest):
         raise OutputDenied("OUTPUT_IDENTITY_DENIED")
     obj = decode_message(body)
     if obj.get("type") != "object" or encode_message(obj) != body:
