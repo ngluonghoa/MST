@@ -55,8 +55,13 @@ def output_kind(schema: dict) -> str:
     if type(kind) is not str or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
         raise OutputDenied("OUTPUT_VOCABULARY_DENIED")
     for key in ("title", "description"):
-        if key in schema and (not isinstance(schema[key], str) or len(schema[key]) > 4096):
-            raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
+        if key in schema:
+            if type(schema[key]) is not str or len(schema[key]) > 4096:
+                raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
+            try:
+                schema[key].encode("utf-8")
+            except UnicodeError:
+                raise OutputDenied("OUTPUT_ANNOTATION_DENIED") from None
     return kind
 
 
