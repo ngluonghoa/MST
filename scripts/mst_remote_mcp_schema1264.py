@@ -65,8 +65,17 @@ def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
         raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
 
 def require_property_policy(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    try:
+        require_argument_rules(rules)
+    except (ValueError, TypeError, AttributeError):
+        raise SchemaDenied("SCHEMA_RULES_DENIED") from None
+    if type(schema) is not dict or any(type(k) is not str for k in schema):
+        raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
     extra = schema.get("additionalProperties", True)
     props = schema.get("properties", {})
+    if (type(props) is not dict or len(props) > 100
+            or any(type(k) is not str or not _NAME.fullmatch(k) for k in props)):
+        raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
     if type(extra) is not bool or (not extra and any(r.name not in props for r in rules)):
         raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
 
