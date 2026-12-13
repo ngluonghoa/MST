@@ -107,6 +107,8 @@ def canonical_bytes(obj: dict) -> bytes:
         raise EvidenceDenied("METADATA_CANONICAL_DENIED") from None
 
 def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
+    if type(name) is not str or name not in _PROVIDERS:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     try:
         r,a=selected_public_metadata(name,reader)
         projection=public_projection(name,r,a)
