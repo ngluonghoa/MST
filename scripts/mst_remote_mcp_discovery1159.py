@@ -65,6 +65,8 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
 
 def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
     """Try path-specific metadata before the root fallback."""
+    if type(provider) is not RemoteProvider:
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     endpoint = urlsplit(require_provider_url(provider.resource, provider))
     prefix = f"https://{provider.host}/.well-known/oauth-protected-resource"
     return (prefix + endpoint.path, prefix)
