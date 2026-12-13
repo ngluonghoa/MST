@@ -62,7 +62,7 @@ class ObservedProvider:
 
 def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
     checked = require_bundle(bundle)
-    if name not in ("DNSE", "VCBS"):
+    if type(name) is not str or name not in ("DNSE", "VCBS"):
         raise ObservedDenied("OBSERVED_PROVIDER_HOLD")
     rows = verify_bundle(checked.body, RUN, 1, CHECKOUT)
     p = rows[1 if name == "DNSE" else 2]
@@ -76,9 +76,14 @@ def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
                             endpoints, caps, sha256(canonical_bytes(p)).hexdigest())
 
 def require_provider(observed: ObservedProvider) -> ObservedProvider:
-    if (not isinstance(observed, ObservedProvider)
-            or observed != observed_provider(observed.bundle, observed.provider)):
+    if type(observed) is not ObservedProvider:
         raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
+    try:
+        expected = observed_provider(observed.bundle, observed.provider)
+        if auth_snapshot(observed) != auth_snapshot(expected):
+            raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_PROVIDER_DENIED") from None
     return observed
 
 @dataclass(frozen=True)
