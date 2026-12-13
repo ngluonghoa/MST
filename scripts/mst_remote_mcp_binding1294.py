@@ -14,6 +14,8 @@ class BindingDenied(ValueError):
 def wire_snapshot(request: WireRequest) -> tuple:
     if (type(request) is not WireRequest or type(request.resource) is not str
             or not request.resource or len(request.resource) > 2048
+            or not request.resource.isascii()
+            or any(ord(c) <= 32 or ord(c) == 127 for c in request.resource)
             or type(request.body) is not bytes or not 0 < len(request.body) <= 65536
             or type(request.headers) is not tuple or len(request.headers) > 64):
         raise BindingDenied("BINDING_WIRE_DENIED")
