@@ -119,12 +119,13 @@ class AuthorizationSession:
     verifier: str = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.client,PublicClient):
+        if type(self.client) is not PublicClient:
             raise OAuthDenied("CLIENT_REQUIRED")
+        PublicClient.__post_init__(self.client)
         start,end=_utc(self.created_at),_utc(self.expires_at)
         if not timedelta(seconds=1) <= end-start <= timedelta(minutes=10):
             raise OAuthDenied("SESSION_TTL_DENIED")
-        if not isinstance(self.state,str) or not _STATE.fullmatch(self.state):
+        if type(self.state) is not str or not _STATE.fullmatch(self.state):
             raise OAuthDenied("SESSION_STATE_DENIED")
         pkce_challenge(self.verifier)
         if hmac.compare_digest(self.state,self.verifier):
