@@ -31,6 +31,8 @@ def structured_payload(result: dict) -> dict:
 
 
 def content_block(result: dict) -> dict | None:
+    if type(result) is not dict or any(type(k) is not str for k in result):
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if "content" not in result:
         return None
     blocks = result["content"]
