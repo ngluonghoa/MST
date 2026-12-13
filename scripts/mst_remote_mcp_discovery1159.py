@@ -150,7 +150,7 @@ def issuer_metadata_urls(issuer: str, provider: RemoteProvider) -> tuple[str, ..
     candidates = (origin + "/.well-known/oauth-authorization-server" + path,
                   origin + "/.well-known/openid-configuration" + path,
                   origin + path + "/.well-known/openid-configuration")
-    return tuple(dict.fromkeys(candidates))
+    return tuple(require_provider_url(url, provider) for url in dict.fromkeys(candidates))
 
 
 @dataclass(frozen=True)
@@ -214,6 +214,11 @@ def advertised_capabilities(metadata: dict[str, object],
             or (endpoints.registration_endpoint is not None and
                 (type(endpoints.registration_endpoint) is not str or not endpoints.registration_endpoint))):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    urls = (endpoints.authorization_endpoint, endpoints.token_endpoint)
+    if endpoints.registration_endpoint is not None:
+        urls += (endpoints.registration_endpoint,)
+    if len(set(urls)) != len(urls):
+        raise DiscoveryError("AUTHORIZATION_ENDPOINT_COLLISION")
     code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
     code_response = _advertised(metadata, "response_types_supported", "code")
     return AdvertisedCapabilities(
