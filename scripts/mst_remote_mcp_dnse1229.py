@@ -141,7 +141,10 @@ def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
     return AuthorizationIntent(policy,s,scoped_authorization_url(policy,s,now))
 
 def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> None:
-    if (not isinstance(intent,AuthorizationIntent)
+    if (type(intent) is not AuthorizationIntent
+            or type(intent.policy) is not TokenPolicy
+            or type(intent.session) is not AuthorizationSession
+            or type(intent.url) is not str
             or intent.policy.client.provider != "DNSE"
             or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
         raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
