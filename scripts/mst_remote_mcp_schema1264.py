@@ -122,6 +122,7 @@ def require_string_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None
             raise SchemaDenied("SCHEMA_STRING_VALUE_DENIED")
 
 def require_integer_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    require_property_types(schema, rules)
     by_name = {r.name: r for r in rules}
     for name, prop in schema.get("properties", {}).items():
         if prop["type"] != "integer":
