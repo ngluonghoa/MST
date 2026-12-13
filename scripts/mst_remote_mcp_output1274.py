@@ -50,7 +50,7 @@ _KEYS = {
 
 
 def output_kind(schema: dict) -> str:
-    if type(schema) is not dict or any(type(k) is not str for k in schema):
+    if type(schema) is not dict or len(schema) > 7 or any(type(k) is not str for k in schema):
         raise OutputDenied("OUTPUT_NODE_DENIED")
     kind = schema.get("type")
     if type(kind) is not str or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
@@ -70,13 +70,12 @@ def scalar_matches(kind: str, value: object) -> bool:
     if type(kind) is not str:
         return False
     if kind == "string":
-        if type(value) is not str:
+        if type(value) is not str or len(value) > 65536:
             return False
         try:
-            value.encode("utf-8")
+            return len(value.encode("utf-8")) <= 65536
         except UnicodeError:
             return False
-        return True
     if kind == "number":
         return type(value) is int or (type(value) is float and math.isfinite(value))
     return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
@@ -99,6 +98,8 @@ def _enum(schema: dict, kind: str) -> list | None:
     if (kind in ("object", "array") or type(values) is not list or not 1 <= len(values) <= 100
             or any(not scalar_matches(kind, v) for v in values)
             or len(set(values)) != len(values)):
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
+    if kind == "string" and sum(len(v.encode("utf-8")) for v in values) > 65536:
         raise OutputDenied("OUTPUT_ENUM_DENIED")
     return values
 
@@ -147,10 +148,9 @@ def object_children(schema: dict, value: object) -> tuple:
     props, required, extra = _object_shape(schema)
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
-    children = tuple((props[k], v) for k, v in value.items() if k in props)
-    for child, _ in children:
+    for child in props.values():
         output_kind(child)
-    return children
+    return tuple((props[k], v) for k, v in value.items() if k in props)
 
 def _array_shape(schema: dict) -> tuple:
     item = schema.get("items")
@@ -204,6 +204,13 @@ def _payload_budget(value: object) -> None:
         if type(node) is dict:
             if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
                 raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
+            try:
+                for key in node:
+                    if type(key) is not str:
+                        raise ValueError
+                    key.encode("utf-8")
+            except (ValueError, UnicodeError):
+                raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
             stack.extend((v, depth + 1) for v in node.values())
         elif type(node) is list:
             if len(node) > 250:

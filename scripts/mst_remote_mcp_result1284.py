@@ -16,11 +16,21 @@ def result_envelope(body: bytes, request_id: int) -> dict:
         raise ResultDenied("RESULT_FIELDS_UNSUPPORTED")
     if type(obj.get("isError", False)) is not bool or obj.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in obj and type(obj["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "content" in obj and type(obj["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     return obj
 
 
+def _direct_result_shape(result: object) -> bool:
+    return (type(result) is dict and len(result) <= 4
+            and all(type(k) is str for k in result)
+            and set(result) <= {"structuredContent", "content", "isError", "_meta"})
+
+
 def structured_payload(result: dict) -> dict:
-    if type(result) is not dict or any(type(k) is not str for k in result):
+    if not _direct_result_shape(result):
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
@@ -33,7 +43,7 @@ def structured_payload(result: dict) -> dict:
 
 
 def content_block(result: dict) -> dict | None:
-    if type(result) is not dict or any(type(k) is not str for k in result):
+    if not _direct_result_shape(result):
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if "content" not in result:
         return None
@@ -55,6 +65,8 @@ def text_content(block: dict) -> str:
 def text_bytes(text: str) -> bytes:
     if type(text) is not str:
         raise ResultDenied("RESULT_TEXT_DENIED")
+    if not 0 < len(text) <= 65536:
+        raise ResultDenied("RESULT_TEXT_SIZE_DENIED")
     try:
         body = text.encode("utf-8", errors="strict")
     except UnicodeError:
@@ -87,7 +99,7 @@ def content_matches(data: dict, text_obj: dict) -> str:
 
 
 def metadata_presence(result: dict) -> bool:
-    if type(result) is not dict or any(type(k) is not str for k in result):
+    if not _direct_result_shape(result):
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if "_meta" not in result:
         return False
