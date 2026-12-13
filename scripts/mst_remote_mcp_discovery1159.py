@@ -224,8 +224,10 @@ def advertised_capabilities(metadata: dict[str, object],
 
 def require_utf8_media_type(value: object, allowed: tuple[str, ...]) -> str:
     """Bounded UTF-8 media subset; reject ambiguous or unsupported parameters."""
-    if (type(allowed) is not tuple or not allowed
-            or any(type(item) is not str or not item.isascii() or not item for item in allowed)):
+    if (type(allowed) is not tuple or not 1 <= len(allowed) <= 16
+            or any(type(item) is not str or not re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", item)
+                   or len(item) > 128 for item in allowed)
+            or len(set(allowed)) != len(allowed)):
         raise DiscoveryError("MEDIA_TYPE_DENIED")
     if type(value) is not str or not value.isascii() or len(value) > 256:
         raise DiscoveryError("MEDIA_TYPE_DENIED")
@@ -262,11 +264,17 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             "User-Agent": "MST-remote-mcp-discovery/1",
         })
         response = connection.getresponse()
+        if type(response.status) is not int:
+            raise DiscoveryError("METADATA_HTTP_DENIED")
         if response.status in (404, 410):
             raise MetadataNotFound("METADATA_NOT_FOUND")
         if response.status != 200:
             raise DiscoveryError("METADATA_HTTP_DENIED")
         headers = response.getheaders()
+        if (type(headers) is not list or len(headers) > 100
+                or any(type(row) is not tuple or len(row) != 2
+                       or any(type(v) is not str for v in row) for row in headers)):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
@@ -274,15 +282,16 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             require_utf8_media_type(response.getheader("Content-Type", ""), ("application/json",))
         except DiscoveryError:
             raise DiscoveryError("METADATA_CONTENT_DENIED") from None
-        if response.getheader("Content-Encoding", "identity") != "identity":
+        encoding = response.getheader("Content-Encoding", "identity")
+        if type(encoding) is not str or encoding != "identity":
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         length = response.getheader("Content-Length", None)
         transfer = response.getheader("Transfer-Encoding", None)
-        if transfer is not None and (transfer.lower() != "chunked" or length is not None):
+        if transfer is not None and (type(transfer) is not str or transfer.lower() != "chunked" or length is not None):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         expected = None
         if length is not None:
-            if not re.fullmatch(r"[0-9]{1,6}", length):
+            if type(length) is not str or not re.fullmatch(r"[0-9]{1,6}", length):
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
             expected = int(length)
             if not 0 < expected <= _MAX_METADATA_BYTES:
@@ -302,12 +311,17 @@ MetadataReader = Callable[[str, RemoteProvider], dict[str, object]]
 
 def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
                     reader: MetadataReader) -> dict[str, object]:
+    if (type(urls) is not tuple or not 1 <= len(urls) <= 3
+            or any(type(url) is not str for url in urls) or len(set(urls)) != len(urls)):
+        raise DiscoveryError("URL_DENIED")
+    for url in urls:
+        require_provider_url(url, provider)
     for url in urls:
         try:
             obj = reader(url, provider)
         except MetadataNotFound:
             continue
-        if type(obj) is not dict:
+        if type(obj) is not dict or any(type(k) is not str for k in obj):
             raise DiscoveryError("METADATA_OBJECT_REQUIRED")
         return obj
     raise DiscoveryError("METADATA_NOT_FOUND")
@@ -316,7 +330,7 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
 def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dict[str, object]:
     """Emit only fixed statuses and flags, never remote bodies, URLs or tokens."""
     report: dict[str, object] = {
-        "provider": name if name in ("SSI", "DNSE", "VCBS") else "UNKNOWN",
+        "provider": name if type(name) is str and name in _PROVIDERS else "UNKNOWN",
         "status": "HOLD", "authenticated": False, "live_market_data_read": False,
         "retention_authorized": False, "cache_publication_authorized": False,
         "trading_authorized": False,
@@ -326,9 +340,9 @@ def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dic
         resource = _first_metadata(resource_metadata_urls(p), p, reader)
         issuer = resource_issuer(resource, p)
         metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
-        if metadata.get("issuer") != issuer:
-            candidate = metadata.get("issuer")
-            if isinstance(candidate, str) and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):
+        candidate = metadata.get("issuer")
+        if type(candidate) is not str or candidate != issuer:
+            if type(candidate) is str and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):
                 report["issuer_mismatch_category"] = "TRAILING_SLASH_VARIANT"
             else:
                 report["issuer_mismatch_category"] = "OTHER_OR_MISSING"
