@@ -81,20 +81,24 @@ def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
 
 def verify_receipt(receipt: dict, name: str) -> dict:
     """Structural/digest check, not an attestation of caller-provided provenance."""
-    if not isinstance(receipt,dict):
+    if type(receipt) is not dict or type(name) is not str or name not in _PROVIDERS:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
         return receipt
-    if set(receipt)!={"projection","projection_sha256"} or not isinstance(receipt["projection"],dict):
+    if (set(receipt)!={"projection","projection_sha256"} or type(receipt["projection"]) is not dict
+            or type(receipt["projection_sha256"]) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt["projection_sha256"])):
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     p=receipt["projection"]
     try:
         expected=public_projection(name,SelectedMetadata(p["resource_url"],p["resource"]),
                                    SelectedMetadata(p["authorization_url"],p["authorization"]))
-        digest=hashlib.sha256(canonical_bytes(expected)).hexdigest()
-    except (DiscoveryError,EvidenceDenied,KeyError,TypeError,AttributeError,ValueError):
+        expected_bytes = canonical_bytes(expected)
+        actual_bytes = canonical_bytes(p)
+        digest=hashlib.sha256(expected_bytes).hexdigest()
+    except (DiscoveryError,EvidenceDenied,KeyError,TypeError,AttributeError,ValueError,RecursionError):
         raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
-    if canonical_bytes(p)!=canonical_bytes(expected) or receipt["projection_sha256"]!=digest:
+    if actual_bytes!=expected_bytes or receipt["projection_sha256"]!=digest:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     return p
 
