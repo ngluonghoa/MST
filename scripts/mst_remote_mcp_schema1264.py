@@ -107,6 +107,7 @@ def require_property_types(schema: dict, rules: tuple[ArgumentRule, ...]) -> Non
             raise SchemaDenied("SCHEMA_RULE_TYPE_DENIED")
 
 def require_string_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    require_property_types(schema, rules)
     by_name = {r.name: r for r in rules}
     for name, prop in schema.get("properties", {}).items():
         if prop["type"] != "string":
