@@ -22,6 +22,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
 def structured_payload(result: dict) -> dict:
     if type(result) is not dict or any(type(k) is not str for k in result):
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
@@ -46,6 +48,7 @@ def text_content(block: dict) -> str:
             or set(block) != {"type", "text"} or type(block.get("type")) is not str
             or block.get("type") != "text" or type(block.get("text")) is not str):
         raise ResultDenied("RESULT_TEXT_BLOCK_UNSUPPORTED")
+    text_bytes(block["text"])
     return block["text"]
 
 
@@ -72,6 +75,10 @@ def decode_text_object(body: bytes) -> dict:
 
 
 def content_matches(data: dict, text_obj: dict) -> str:
+    if type(data) is not dict or type(text_obj) is not dict:
+        raise ResultDenied("RESULT_REPRESENTATION_MISMATCH")
+    _payload_budget(data)
+    _payload_budget(text_obj)
     left = encode_message(data)
     right = encode_message(text_obj)
     if left != right:
