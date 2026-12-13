@@ -172,7 +172,7 @@ def authorization_url(session: AuthorizationSession, now: datetime) -> str:
 
 def callback_parameters(session: AuthorizationSession, received_uri: str) -> dict[str,str]:
     require_session(session)
-    if not isinstance(received_uri,str) or not received_uri.isascii() or len(received_uri)>8192:
+    if type(received_uri) is not str or not received_uri.isascii() or len(received_uri)>8192:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
     if any(ord(c)<=32 or ord(c)==127 for c in received_uri) or "#" in received_uri:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
