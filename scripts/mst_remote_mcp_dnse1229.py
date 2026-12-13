@@ -163,6 +163,7 @@ class DnseCodeGuard:
         self._authorization_pin = self._snapshot(intent)
         self._consumer = CallbackConsumer(intent.session)
         self._pending = None
+        self._pending_pin = None
         self._closed = False
         self._lock = Lock()
 
@@ -180,6 +181,7 @@ class DnseCodeGuard:
         except (ValueError, TypeError, AttributeError):
             self._closed = True
             self._pending = None
+            self._pending_pin = None
             self._authorization_pin = None
             raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT") from None
 
@@ -190,6 +192,7 @@ class DnseCodeGuard:
             self._check_authorization(now)
             result = self._consumer.consume(callback,now,require_issuer=True)
             self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
+            self._pending_pin = self._snapshot(self._pending)
             return self._pending
 
     def complete(self, pending: PendingCodeExchange, body: bytes, now: datetime) -> TokenLease:
@@ -200,8 +203,14 @@ class DnseCodeGuard:
             self._closed = True
             self._pending = None
             self._authorization_pin = None
-            if pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now):
-                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+            pin = self._pending_pin
+            self._pending_pin = None
+            try:
+                if (pin != self._snapshot(pending)
+                        or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
+                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+            except (ValueError, TypeError, AttributeError):
+                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
             return initial_lease(self._intent.policy,pending.result,body,now)
 
     def abandon_ambiguous(self, pending: PendingCodeExchange) -> None:
@@ -210,6 +219,8 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
             self._closed = True
             self._pending = None
+            self._pending_pin = None
+            self._authorization_pin = None
 
 def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
     """Refresh only if the observed capability, endpoints and lease all agree."""
