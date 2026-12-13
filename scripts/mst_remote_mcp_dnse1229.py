@@ -110,7 +110,7 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
 
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, initial_lease, scoped_authorization_url,
-    scoped_code_exchange, InMemoryRefreshGuard, require_token_lease,
+    scoped_code_exchange, InMemoryRefreshGuard, require_token_lease, require_token_policy,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -136,7 +136,11 @@ class AuthorizationIntent:
 
 def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
                                ttl_seconds: int = 300) -> AuthorizationIntent:
-    if not isinstance(policy,TokenPolicy) or policy.client.provider != "DNSE":
+    try:
+        require_token_policy(policy)
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_TOKEN_POLICY_DENIED") from None
+    if policy.client.provider != "DNSE":
         raise QualificationDenied("DNSE_TOKEN_POLICY_DENIED")
     s = new_session(policy.client,now,ttl_seconds)
     return AuthorizationIntent(policy,s,scoped_authorization_url(policy,s,now))
