@@ -22,7 +22,7 @@ _SCOPE = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]{1,128}")
 
 
 def _scope_set(value: object) -> frozenset[str]:
-    if not isinstance(value, str) or len(value) > 2048:
+    if type(value) is not str or len(value) > 2048:
         raise TokenDenied("SCOPE_INVALID")
     parts = value.split(" ")
     if not parts or len(parts) > 16 or any(not _SCOPE.fullmatch(x) for x in parts) or len(set(parts)) != len(parts):
@@ -98,7 +98,7 @@ _REFRESH = re.compile(r"[!-~]{1,8192}")
 
 def _token_string(value: object, *, bearer: bool) -> str:
     pattern=_BEARER if bearer else _REFRESH
-    if not isinstance(value,str) or not pattern.fullmatch(value):
+    if type(value) is not str or not pattern.fullmatch(value):
         raise TokenDenied("TOKEN_VALUE_INVALID")
     return value
 
@@ -116,10 +116,16 @@ class SecretTokens:
                 raise TokenDenied("TOKEN_ROLE_COLLISION")
 
 
+def _require_token_object(obj: dict[str, object]) -> None:
+    if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise TokenDenied("TOKEN_RESPONSE_INVALID")
+
+
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
     require_token_policy(policy)
+    _require_token_object(obj)
     kind=obj.get("token_type")
-    if not isinstance(kind,str) or kind.lower() != "bearer":
+    if type(kind) is not str or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
     access=_token_string(obj.get("access_token"),bearer=True)
     refresh=None
@@ -131,13 +137,14 @@ def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
 
 
 def _utc(value: datetime) -> datetime:
-    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+    if type(value) is not datetime or value.tzinfo is not timezone.utc:
         raise TokenDenied("TOKEN_CLOCK_DENIED")
     return value
 
 
 def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datetime) -> datetime:
     require_token_policy(policy)
+    _require_token_object(obj)
     seconds=obj.get("expires_in")
     if type(seconds) is not int or not 1 <= seconds <= policy.max_access_seconds:
         raise TokenDenied("TOKEN_EXPIRY_DENIED")
@@ -149,6 +156,7 @@ def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datet
 
 def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[str]:
     require_token_policy(policy)
+    _require_token_object(obj)
     # Conservative first qualification requires explicit echo, not inferred scope.
     granted=_scope_set(obj.get("scope"))
     if granted != _scope_set(policy.requested_scopes):

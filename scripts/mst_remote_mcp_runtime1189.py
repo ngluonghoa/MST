@@ -12,19 +12,24 @@ class RuntimeDenied(ValueError):
 
 
 def _require_json_keys(value: object) -> None:
-    if isinstance(value, dict):
-        if any(type(key) is not str for key in value):
-            raise ValueError
-        for child in value.values():
+    if type(value) is dict:
+        for key, child in value.items():
+            if type(key) is not str:
+                raise ValueError
+            key.encode("utf-8")
             _require_json_keys(child)
-    elif isinstance(value, (list, tuple)):
+    elif type(value) in (list, tuple):
         for child in value:
             _require_json_keys(child)
+    elif type(value) is str:
+        value.encode("utf-8")
+    elif value is not None and type(value) not in (bool, int, float):
+        raise ValueError
 
 
 def encode_message(obj: dict[str, object]) -> bytes:
     try:
-        if not isinstance(obj,dict):
+        if type(obj) is not dict:
             raise ValueError
         _require_json_keys(obj)
         body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
@@ -71,7 +76,7 @@ _LEGACY_VERSIONS=frozenset({"2025-03-26","2025-06-18","2025-11-25"})
 
 
 def initialize_request(request_id: int, version: str) -> bytes:
-    if not isinstance(version,str) or version not in _LEGACY_VERSIONS:
+    if type(version) is not str or version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     return rpc_request(request_id,"initialize",{"protocolVersion":version,"capabilities":{},
         "clientInfo":{"name":"MST","version":"1"}})
@@ -85,7 +90,7 @@ class LegacyCapabilities:
 
 
 def initialize_result(body: bytes, request_id: int, expected_version: str) -> LegacyCapabilities:
-    if not isinstance(expected_version,str) or expected_version not in _LEGACY_VERSIONS:
+    if type(expected_version) is not str or expected_version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     obj=rpc_result(body,request_id)
     if obj.get("protocolVersion")!=expected_version:
@@ -95,7 +100,7 @@ def initialize_result(body: bytes, request_id: int, expected_version: str) -> Le
     if not isinstance(caps,dict) or not isinstance(server,dict) or any(not isinstance(server.get(k),str) or not server[k] for k in ("name","version")):
         raise RuntimeDenied("INITIALIZE_INVALID")
     tools=caps.get("tools")
-    if tools is not None and (not isinstance(tools,dict) or type(tools.get("listChanged",False)) is not bool):
+    if "tools" in caps and (type(tools) is not dict or type(tools.get("listChanged",False)) is not bool):
         raise RuntimeDenied("INITIALIZE_INVALID")
     return LegacyCapabilities(expected_version,isinstance(tools,dict),bool(tools.get("listChanged",False)) if isinstance(tools,dict) else False)
 
@@ -207,7 +212,7 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
     if inventory.complete or inventory.pages>=5:
         raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     expected=inventory.cursors[-1] if inventory.cursors else None
-    if sent_cursor!=expected:
+    if (sent_cursor is not None and type(sent_cursor) is not str) or sent_cursor != expected:
         raise RuntimeDenied("INVENTORY_CURSOR_MISMATCH")
     tools,cursor=tools_page(body,request_id)
     names={t.name for t in inventory.tools}
@@ -247,7 +252,7 @@ def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: To
     if type(review) is not ReviewedReadTool:
         raise RuntimeDenied("REVIEWED_TOOL_INVALID")
     ReviewedReadTool.__post_init__(review)
-    if review.provider!=provider or not inventory.complete:
+    if type(provider) is not str or review.provider != provider or not inventory.complete:
         raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
     matches=[t for t in inventory.tools if t.name==review.name]
     if len(matches)!=1 or matches[0].schema_sha256!=review.schema_sha256:
@@ -302,7 +307,7 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
 
 
 from datetime import datetime
-from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value
+from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value,require_token_lease
 
 @dataclass(frozen=True)
 class ReadCallIntent:
@@ -317,6 +322,7 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
                       inventory: ToolInventory, rules: tuple[ArgumentRule,...],
                       args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
     require_legacy_session(session)
+    require_token_lease(lease)
     c=lease.policy.client
     if not session.capabilities.tools_supported or session.capabilities.list_changed:
         # No asynchronous invalidation support in this subset.
