@@ -96,7 +96,9 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
                      authorization_url: str, authorization: bytes) -> QualifiedMetadata:
     """Compare caller bytes only; no claim of fresh HTTP provenance."""
     o = require_provider(observed)
-    if (resource_url, authorization_url) != (o.resource_url, o.authorization_url):
+    if (type(resource_url) is not str or type(authorization_url) is not str
+            or type(resource) is not bytes or type(authorization) is not bytes
+            or (resource_url, authorization_url) != (o.resource_url, o.authorization_url)):
         raise ObservedDenied("OBSERVED_SOURCE_DRIFT")
     try:
         p = public_projection(o.provider, SelectedMetadata(resource_url, decode_metadata(resource)),
@@ -108,7 +110,7 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
     return QualifiedMetadata(o, resource, authorization)
 
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
-    if not isinstance(q, QualifiedMetadata):
+    if type(q) is not QualifiedMetadata:
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
     return qualify_observed(q.observed, q.observed.resource_url, q.resource,
                             q.observed.authorization_url, q.authorization)
