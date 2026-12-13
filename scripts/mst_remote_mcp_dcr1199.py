@@ -125,8 +125,16 @@ def registered_client_id(obj: dict[str, object]) -> str:
 
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
     expected=registration_metadata(binding)
+    if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
-        if obj.get(key)!=expected[key]:
+        value = obj.get(key)
+        if type(expected[key]) is list:
+            if type(value) is not list or any(type(item) is not str for item in value):
+                raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+        elif type(value) is not str:
+            raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+        if value != expected[key]:
             raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
