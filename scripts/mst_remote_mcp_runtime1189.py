@@ -307,7 +307,7 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
 
 
 from datetime import datetime
-from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value
+from scripts.mst_remote_mcp_token1179 import TokenLease,bearer_value,require_token_lease
 
 @dataclass(frozen=True)
 class ReadCallIntent:
@@ -322,6 +322,7 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
                       inventory: ToolInventory, rules: tuple[ArgumentRule,...],
                       args: dict[str,object], request_id: int, now: datetime) -> ReadCallIntent:
     require_legacy_session(session)
+    require_token_lease(lease)
     c=lease.policy.client
     if not session.capabilities.tools_supported or session.capabilities.list_changed:
         # No asynchronous invalidation support in this subset.
