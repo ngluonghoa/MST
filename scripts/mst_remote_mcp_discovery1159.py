@@ -207,6 +207,10 @@ def advertised_capabilities(metadata: dict[str, object],
     if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    if (any(type(v) is not str or not v for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
+            or (endpoints.registration_endpoint is not None and
+                (type(endpoints.registration_endpoint) is not str or not endpoints.registration_endpoint))):
+        raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
     code_response = _advertised(metadata, "response_types_supported", "code")
     return AdvertisedCapabilities(
