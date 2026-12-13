@@ -45,6 +45,10 @@ def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
 
 def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetadata) -> dict:
     """Whitelist only public, verified URL fields and normalized advertised capabilities."""
+    if (type(resource) is not SelectedMetadata or type(auth) is not SelectedMetadata
+            or type(resource.url) is not str or type(auth.url) is not str
+            or type(resource.metadata) is not dict or type(auth.metadata) is not dict):
+        raise EvidenceDenied("METADATA_SOURCE_DENIED")
     p=discovery_provider(name)
     issuer=resource_issuer(resource.metadata,p)
     e=authorization_metadata(auth.metadata,issuer,p)
