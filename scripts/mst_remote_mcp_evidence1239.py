@@ -7,6 +7,7 @@ from scripts.mst_remote_mcp_discovery1159 import (
     DiscoveryError, MetadataNotFound, MetadataReader, discovery_provider,
     resource_metadata_urls, issuer_metadata_urls, resource_issuer,
     authorization_metadata, advertised_capabilities, decode_metadata, fetch_metadata,
+    require_provider_url,
 )
 
 class EvidenceDenied(ValueError):
@@ -19,6 +20,15 @@ class SelectedMetadata:
 
 def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> SelectedMetadata:
     """Record exact successful candidate; only a missing resource permits fallback."""
+    if (type(urls) is not tuple or not 1 <= len(urls) <= 3
+            or any(type(url) is not str or not url for url in urls)
+            or len(set(urls)) != len(urls)):
+        raise EvidenceDenied("METADATA_CANDIDATES_DENIED")
+    try:
+        for url in urls:
+            require_provider_url(url, provider)
+    except DiscoveryError:
+        raise EvidenceDenied("METADATA_SOURCE_DENIED") from None
     for url in urls:
         try:
             obj=reader(url,provider)
@@ -97,6 +107,8 @@ def canonical_bytes(obj: dict) -> bytes:
         raise EvidenceDenied("METADATA_CANONICAL_DENIED") from None
 
 def metadata_receipt(name: str, reader: MetadataReader=fetch_metadata) -> dict:
+    if type(name) is not str or name not in _PROVIDERS:
+        raise EvidenceDenied("METADATA_RECEIPT_DENIED")
     try:
         r,a=selected_public_metadata(name,reader)
         projection=public_projection(name,r,a)
