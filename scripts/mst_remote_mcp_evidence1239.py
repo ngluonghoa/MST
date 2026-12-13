@@ -83,8 +83,11 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
 def canonical_bytes(obj: dict) -> bytes:
     # Keep the exact JSON key identity; JSON's implicit integer/bool/null key
     # conversion is not a canonical representation of caller-held evidence.
+    budget = 65536
     def check(value: object, depth: int = 0) -> None:
-        if depth > 64:
+        nonlocal budget
+        budget -= 1
+        if depth > 64 or budget < 0:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         if type(value) is dict:
             for key, child in value.items():
