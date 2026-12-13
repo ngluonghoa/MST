@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 def offline_pin(value: object, allowed: tuple[type, ...], *,
                 allow_tuples: bool = False, depth: int = 0) -> tuple:
     kind = type(value)
-    if depth > 16:
+    if type(depth) is not int or not 0 <= depth <= 16 or type(allow_tuples) is not bool:
         raise ValueError("OFFLINE_PIN_DENIED")
     if value is None or kind in (str, bytes, bool, int):
         return kind, value
