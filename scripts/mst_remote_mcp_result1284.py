@@ -46,6 +46,7 @@ def text_content(block: dict) -> str:
             or set(block) != {"type", "text"} or type(block.get("type")) is not str
             or block.get("type") != "text" or type(block.get("text")) is not str):
         raise ResultDenied("RESULT_TEXT_BLOCK_UNSUPPORTED")
+    text_bytes(block["text"])
     return block["text"]
 
 
