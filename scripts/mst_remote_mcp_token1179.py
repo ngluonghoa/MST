@@ -39,8 +39,12 @@ class TokenPolicy:
     max_access_seconds: int = 3600
 
     def __post_init__(self) -> None:
-        if not isinstance(self.client, PublicClient) or type(self.allow_refresh) is not bool:
+        if type(self.client) is not PublicClient or type(self.allow_refresh) is not bool:
             raise TokenDenied("POLICY_INVALID")
+        try:
+            PublicClient.__post_init__(self.client)
+        except (ValueError, TypeError, AttributeError):
+            raise TokenDenied("POLICY_INVALID") from None
         _scope_set(self.requested_scopes)
         if type(self.max_access_seconds) is not int or not 1 <= self.max_access_seconds <= 86400:
             raise TokenDenied("POLICY_INVALID")
