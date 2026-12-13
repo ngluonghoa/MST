@@ -227,6 +227,7 @@ def validate_callback(session: AuthorizationSession, received_uri: str, now: dat
 class CallbackConsumer:
     """Process-local one-shot latch only; not durable distributed replay protection."""
     def __init__(self, session: AuthorizationSession) -> None:
+        require_session(session)
         self._session=session
         self._pin: tuple | None = offline_pin(session, (AuthorizationSession, PublicClient))
         self._lock=Lock()
