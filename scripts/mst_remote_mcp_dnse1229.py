@@ -149,10 +149,15 @@ def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> 
     if (type(intent) is not AuthorizationIntent
             or type(intent.policy) is not TokenPolicy
             or type(intent.session) is not AuthorizationSession
-            or type(intent.url) is not str
-            or intent.policy.client.provider != "DNSE"
-            or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
+            or type(intent.url) is not str):
         raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
+    try:
+        require_token_policy(intent.policy)
+        if (intent.policy.client.provider != "DNSE"
+                or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
+            raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED") from None
 
 @dataclass(frozen=True)
 class PendingCodeExchange:
