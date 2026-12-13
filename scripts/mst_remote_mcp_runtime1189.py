@@ -350,6 +350,9 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
             or type(intent.resource) is not str or type(intent.body) is not bytes
             or type(intent.headers) is not tuple):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
+    if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
+            or any(type(v) is not str for v in row) for row in intent.headers)):
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
     try:
         if remote_provider(intent.provider).resource != intent.resource:
             raise RuntimeDenied("READ_INTENT_REQUIRED")
