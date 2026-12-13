@@ -63,15 +63,18 @@ class DnseQualification:
     capabilities: AdvertisedCapabilities
 
 def require_discovery_observation(observation: DiscoveryObservation) -> DiscoveryObservation:
-    if (type(observation) is not DiscoveryObservation
-            or type(observation.run) is not int or type(observation.job) is not int
-            or type(observation.checkout) is not str
-            or (observation.run, observation.job, observation.checkout) !=
-            (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
-            or type(observation.capabilities) is not AdvertisedCapabilities
-            or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
-            or observation.authenticated is not False or observation.trading_authorized is not False):
-        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    try:
+        if (type(observation) is not DiscoveryObservation
+                or type(observation.run) is not int or type(observation.job) is not int
+                or type(observation.checkout) is not str
+                or (observation.run, observation.job, observation.checkout) !=
+                (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
+                or type(observation.capabilities) is not AdvertisedCapabilities
+                or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
+                or observation.authenticated is not False or observation.trading_authorized is not False):
+            raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    except AttributeError:
+        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED") from None
     return observation
 
 
@@ -92,7 +95,7 @@ def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authori
 
 from scripts.mst_remote_mcp_dcr1199 import (
     RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
-    prepare_registration, registered_client,
+    prepare_registration, registered_client, require_registration_binding,
 )
 
 def registration_binding(q: DnseQualification, redirect_uri: str, *,
@@ -120,8 +123,14 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
                             status: int, content_type: str, body: bytes, *,
                             requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
     """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
-    if type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding:
+    if (type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding
+            or type(intent.endpoint) is not str or type(intent.body) is not bytes
+            or type(intent.content_type) is not str):
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
+    try:
+        require_registration_binding(intent.binding)
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED") from None
     expected = registration_binding(q,intent.binding.redirect_uri,allow_refresh=allow_refresh)
     if intent != prepare_registration(expected):
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
