@@ -131,7 +131,7 @@ def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
 
 
 def _utc(value: datetime) -> datetime:
-    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+    if type(value) is not datetime or value.tzinfo is not timezone.utc:
         raise TokenDenied("TOKEN_CLOCK_DENIED")
     return value
 
