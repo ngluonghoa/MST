@@ -139,7 +139,8 @@ def _object_shape(schema: dict) -> tuple[dict, list, bool]:
 
 
 def object_children(schema: dict, value: object) -> tuple:
-    if output_kind(schema) != "object" or type(value) is not dict or len(value) > 100:
+    if (output_kind(schema) != "object" or type(value) is not dict or len(value) > 100
+            or any(not _valid_field(k) for k in value)):
         raise OutputDenied("OUTPUT_OBJECT_DENIED")
     props, required, extra = _object_shape(schema)
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
