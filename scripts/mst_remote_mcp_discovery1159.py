@@ -326,9 +326,9 @@ def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dic
         resource = _first_metadata(resource_metadata_urls(p), p, reader)
         issuer = resource_issuer(resource, p)
         metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
-        if metadata.get("issuer") != issuer:
-            candidate = metadata.get("issuer")
-            if isinstance(candidate, str) and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):
+        candidate = metadata.get("issuer")
+        if type(candidate) is not str or candidate != issuer:
+            if type(candidate) is str and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):
                 report["issuer_mismatch_category"] = "TRAILING_SLASH_VARIANT"
             else:
                 report["issuer_mismatch_category"] = "OTHER_OR_MISSING"
