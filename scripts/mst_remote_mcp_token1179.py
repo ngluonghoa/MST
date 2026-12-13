@@ -178,7 +178,7 @@ class TokenLease:
     secrets: SecretTokens = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.policy,TokenPolicy) or not isinstance(self.secrets,SecretTokens):
+        if type(self.policy) is not TokenPolicy or type(self.secrets) is not SecretTokens:
             raise TokenDenied("LEASE_INVALID")
         if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
             raise TokenDenied("LEASE_LIFETIME_DENIED")
