@@ -301,6 +301,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             if not 0 < expected <= _MAX_METADATA_BYTES:
                 raise DiscoveryError("METADATA_SIZE_DENIED")
         body = response.read(_MAX_METADATA_BYTES + 1)
+        if type(body) is not bytes:
+            raise DiscoveryError("METADATA_SIZE_DENIED")
         if expected is not None and len(body) != expected:
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         return decode_metadata(body)
