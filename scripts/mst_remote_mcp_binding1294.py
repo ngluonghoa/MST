@@ -22,6 +22,7 @@ def wire_snapshot(request: WireRequest) -> tuple:
         if (type(row) is not tuple or len(row) != 2
                 or any(type(v) is not str for v in row)
                 or not re.fullmatch(r"[A-Za-z0-9!#$%&\x27*+.^_`|~-]{1,64}", row[0])
+                or len(row[1]) > 4096 or not re.fullmatch(r"[ -~]*", row[1])
                 or row[0].lower() in names):
             raise BindingDenied("BINDING_WIRE_HEADERS_DENIED")
         names.add(row[0].lower())
