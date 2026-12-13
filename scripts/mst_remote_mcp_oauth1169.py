@@ -54,6 +54,10 @@ class PublicClient:
     redirect_uri: str
 
     def __post_init__(self) -> None:
+        if any(type(value) is not str for value in (
+                self.provider, self.resource, self.issuer, self.authorization_endpoint,
+                self.token_endpoint, self.client_id, self.redirect_uri)):
+            raise OAuthDenied("CLIENT_IDENTITY_TYPE_DENIED")
         p = remote_provider(self.provider)
         if self.resource != p.resource:
             raise OAuthDenied("CLIENT_RESOURCE_MISMATCH")
@@ -70,9 +74,13 @@ def bind_public_client(provider: str, endpoints: AuthorizationMetadata,
                        capabilities: AdvertisedCapabilities, client_id: str,
                        registered_redirect: str) -> PublicClient:
     """Caller supplies independently verified registration; never registers."""
-    if not isinstance(capabilities, AdvertisedCapabilities) or not all(
-            getattr(capabilities, k) is True for k in (
-                "authorization_code", "pkce_s256", "public_client")):
+    if (type(endpoints) is not AuthorizationMetadata
+            or type(capabilities) is not AdvertisedCapabilities
+            or any(type(getattr(capabilities, k)) is not bool for k in (
+                "authorization_code", "pkce_s256", "dynamic_registration",
+                "refresh_token", "public_client"))
+            or not all(getattr(capabilities, k) is True for k in (
+                "authorization_code", "pkce_s256", "public_client"))):
         raise OAuthDenied("PUBLIC_PKCE_CAPABILITY_UNVERIFIED")
     p = remote_provider(provider)
     return PublicClient(provider, p.resource, endpoints.issuer,

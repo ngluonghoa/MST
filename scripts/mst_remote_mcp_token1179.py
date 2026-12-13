@@ -49,13 +49,29 @@ class TokenPolicy:
 from scripts.mst_remote_mcp_oauth1169 import authorization_url, prepare_code_exchange, CodeExchangeIntent
 
 
+def require_token_policy(policy: TokenPolicy) -> TokenPolicy:
+    try:
+        if (type(policy) is not TokenPolicy or type(policy.client) is not PublicClient
+                or type(policy.requested_scopes) is not str):
+            raise TokenDenied("POLICY_INVALID")
+        PublicClient.__post_init__(policy.client)
+        TokenPolicy.__post_init__(policy)
+    except (ValueError, TypeError, AttributeError):
+        raise TokenDenied("POLICY_INVALID") from None
+    return policy
+
+
 def scoped_authorization_url(policy: TokenPolicy, session: AuthorizationSession, now: datetime) -> str:
+    require_token_policy(policy)
+    require_live_session(session, now)
     if session.client != policy.client:
         raise TokenDenied("CLIENT_BINDING_MISMATCH")
     return authorization_url(session,now)+"&"+urlencode({"scope":policy.requested_scopes})
 
 
 def scoped_code_exchange(policy: TokenPolicy, result: CallbackCode, now: datetime) -> CodeExchangeIntent:
+    require_token_policy(policy)
+    require_callback_code(result, now)
     if result.session.client != policy.client:
         raise TokenDenied("CLIENT_BINDING_MISMATCH")
     # RFC6749 authorization_code exchange has no scope parameter.
@@ -101,6 +117,7 @@ class SecretTokens:
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
+    require_token_policy(policy)
     kind=obj.get("token_type")
     if not isinstance(kind,str) or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
@@ -120,6 +137,7 @@ def _utc(value: datetime) -> datetime:
 
 
 def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datetime) -> datetime:
+    require_token_policy(policy)
     seconds=obj.get("expires_in")
     if type(seconds) is not int or not 1 <= seconds <= policy.max_access_seconds:
         raise TokenDenied("TOKEN_EXPIRY_DENIED")
@@ -130,6 +148,7 @@ def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datet
 
 
 def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[str]:
+    require_token_policy(policy)
     # Conservative first qualification requires explicit echo, not inferred scope.
     granted=_scope_set(obj.get("scope"))
     if granted != _scope_set(policy.requested_scopes):
@@ -162,6 +181,7 @@ class TokenLease:
 def initial_lease(policy: TokenPolicy, result: CallbackCode, body: bytes,
                   received: datetime) -> TokenLease:
     """Parse caller-supplied bytes, not proof of trusted endpoint response."""
+    require_token_policy(policy)
     try:
         require_callback_code(result, received)
     except ValueError:
@@ -234,7 +254,9 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
 
 def rotated_lease(old: TokenLease, intent: RefreshIntent, body: bytes,
                   received: datetime) -> TokenLease:
-    if not isinstance(intent,RefreshIntent) or intent != prepare_refresh(old,received):
+    if (type(intent) is not RefreshIntent or type(intent.endpoint) is not str
+            or type(intent.generation) is not int or type(intent.body) is not bytes
+            or intent != prepare_refresh(old,received)):
         raise TokenDenied("REFRESH_INTENT_MISMATCH")
     obj=token_response(body)
     new_secrets=extract_tokens(obj,old.policy)
