@@ -85,11 +85,14 @@ _INTEGER = _COMMON | {"minimum", "maximum"}
 
 
 def require_property_types(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    require_property_policy(schema, rules)
     props = schema.get("properties", {})
     for prop in props.values():
-        if not isinstance(prop, dict):
+        if type(prop) is not dict or any(type(k) is not str for k in prop):
             raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
         kind = prop.get("type")
+        if type(kind) is not str:
+            raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
         allowed = _STRING if kind == "string" else _INTEGER if kind == "integer" else ()
         if not allowed or not set(prop) <= allowed:
             raise SchemaDenied("SCHEMA_PROPERTY_TYPE_DENIED")
