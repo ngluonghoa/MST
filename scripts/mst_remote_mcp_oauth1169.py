@@ -105,7 +105,7 @@ _STATE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def _utc(value: datetime) -> datetime:
-    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+    if type(value) is not datetime or value.tzinfo is not timezone.utc:
         raise OAuthDenied("UTC_CLOCK_REQUIRED")
     return value
 
