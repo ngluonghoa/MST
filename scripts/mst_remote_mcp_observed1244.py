@@ -203,6 +203,7 @@ class ObservedRegistrationGuard:
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
     initial_lease, InMemoryRefreshGuard, RefreshIntent,
+    require_token_policy as require_standalone_token_policy,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -220,10 +221,16 @@ def observed_token_policy(c: ObservedClient, requested_scopes: str, *,
                                c.intent.binding.policy.allow_refresh, max_access_seconds))
 
 def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
-    if (not isinstance(p, ObservedTokenPolicy) or not isinstance(p.policy, TokenPolicy)
-            or p != observed_token_policy(p.registered, p.policy.requested_scopes,
-                                          max_access_seconds=p.policy.max_access_seconds)):
+    if type(p) is not ObservedTokenPolicy or type(p.policy) is not TokenPolicy:
         raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
+    try:
+        require_standalone_token_policy(p.policy)
+        expected = observed_token_policy(p.registered, p.policy.requested_scopes,
+                                         max_access_seconds=p.policy.max_access_seconds)
+        if auth_snapshot(p) != auth_snapshot(expected):
+            raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED") from None
     return p
 
 @dataclass(frozen=True)
