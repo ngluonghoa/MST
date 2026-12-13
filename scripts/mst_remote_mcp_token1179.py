@@ -116,10 +116,16 @@ class SecretTokens:
                 raise TokenDenied("TOKEN_ROLE_COLLISION")
 
 
+def _require_token_object(obj: dict[str, object]) -> None:
+    if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise TokenDenied("TOKEN_RESPONSE_INVALID")
+
+
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
     require_token_policy(policy)
+    _require_token_object(obj)
     kind=obj.get("token_type")
-    if not isinstance(kind,str) or kind.lower() != "bearer":
+    if type(kind) is not str or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
     access=_token_string(obj.get("access_token"),bearer=True)
     refresh=None
@@ -138,6 +144,7 @@ def _utc(value: datetime) -> datetime:
 
 def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datetime) -> datetime:
     require_token_policy(policy)
+    _require_token_object(obj)
     seconds=obj.get("expires_in")
     if type(seconds) is not int or not 1 <= seconds <= policy.max_access_seconds:
         raise TokenDenied("TOKEN_EXPIRY_DENIED")
@@ -149,6 +156,7 @@ def validated_expiry(obj: dict[str,object], policy: TokenPolicy, received: datet
 
 def validated_scopes(obj: dict[str,object], policy: TokenPolicy) -> frozenset[str]:
     require_token_policy(policy)
+    _require_token_object(obj)
     # Conservative first qualification requires explicit echo, not inferred scope.
     granted=_scope_set(obj.get("scope"))
     if granted != _scope_set(policy.requested_scopes):
