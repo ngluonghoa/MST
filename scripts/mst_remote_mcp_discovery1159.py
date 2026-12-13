@@ -288,7 +288,7 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         length = response.getheader("Content-Length", None)
         transfer = response.getheader("Transfer-Encoding", None)
-        if transfer is not None and (transfer.lower() != "chunked" or length is not None):
+        if transfer is not None and (type(transfer) is not str or transfer.lower() != "chunked" or length is not None):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         expected = None
         if length is not None:
