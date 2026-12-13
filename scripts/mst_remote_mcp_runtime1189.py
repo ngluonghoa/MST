@@ -11,16 +11,21 @@ class RuntimeDenied(ValueError):
     """Fixed non-sensitive diagnostic."""
 
 
-def _require_json_keys(value: object) -> None:
+def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None = None) -> None:
+    if budget is None:
+        budget = [65536]
+    budget[0] -= 1
+    if depth > 64 or budget[0] < 0:
+        raise ValueError
     if type(value) is dict:
         for key, child in value.items():
             if type(key) is not str:
                 raise ValueError
             key.encode("utf-8")
-            _require_json_keys(child)
+            _require_json_keys(child, depth + 1, budget)
     elif type(value) in (list, tuple):
         for child in value:
-            _require_json_keys(child)
+            _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
         value.encode("utf-8")
     elif value is not None and type(value) not in (bool, int, float):
@@ -117,7 +122,8 @@ class LegacySession:
                 or type(self.capabilities.version) is not str
                 or self.capabilities.version not in _LEGACY_VERSIONS
                 or type(self.capabilities.tools_supported) is not bool
-                or type(self.capabilities.list_changed) is not bool):
+                or type(self.capabilities.list_changed) is not bool
+                or (self.capabilities.list_changed and not self.capabilities.tools_supported)):
             raise RuntimeDenied("SESSION_INVALID")
         if self.session_id is not None and (type(self.session_id) is not str or not _SESSION.fullmatch(self.session_id)):
             raise RuntimeDenied("SESSION_ID_DENIED")
@@ -220,6 +226,8 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
         raise RuntimeDenied("INVENTORY_TOOL_LIMIT_OR_DUPLICATE")
     if cursor is not None and cursor in inventory.cursors:
         raise RuntimeDenied("INVENTORY_CURSOR_CYCLE")
+    if cursor is not None and inventory.pages == 4:
+        raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     return ToolInventory(inventory.tools+tools,inventory.cursors+((cursor,) if cursor else ()),inventory.pages+1,cursor is None)
 
 
@@ -274,6 +282,8 @@ class ArgumentRule:
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
         typ=str if self.kind=="string" else int
         if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+        if len(set(self.allowed)) != len(self.allowed):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
 
 
@@ -339,6 +349,9 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     if (type(intent) is not ReadCallIntent or type(intent.provider) is not str
             or type(intent.resource) is not str or type(intent.body) is not bytes
             or type(intent.headers) is not tuple):
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
+    if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
+            or any(type(v) is not str for v in row) for row in intent.headers)):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     try:
         if remote_provider(intent.provider).resource != intent.resource:

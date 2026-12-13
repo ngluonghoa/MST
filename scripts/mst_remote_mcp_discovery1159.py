@@ -251,8 +251,6 @@ class MetadataNotFound(DiscoveryError):
 
 def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
     """Only unauthenticated HTTPS GET, no credentials, redirects or proxy."""
-    if not isinstance(provider, RemoteProvider) or provider != discovery_provider(provider.name):
-        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     parts = urlsplit(require_provider_url(url, provider))
     if not (re.fullmatch(r"/\.well-known/(?:oauth-protected-resource|oauth-authorization-server|openid-configuration)(?:/[A-Za-z0-9._~/-]+)?", parts.path)
             or re.fullmatch(r"/[A-Za-z0-9._~/-]+/\.well-known/openid-configuration", parts.path)):
@@ -274,6 +272,12 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         if (type(headers) is not list or len(headers) > 100
                 or any(type(row) is not tuple or len(row) != 2
                        or any(type(v) is not str for v in row) for row in headers)):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        if any(not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}", name)
+               for name, _ in headers):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
+        if any(len(value) > 4096 or not re.fullmatch(r"[\t -~]*", value)
+               for _, value in headers):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
@@ -297,6 +301,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             if not 0 < expected <= _MAX_METADATA_BYTES:
                 raise DiscoveryError("METADATA_SIZE_DENIED")
         body = response.read(_MAX_METADATA_BYTES + 1)
+        if type(body) is not bytes:
+            raise DiscoveryError("METADATA_SIZE_DENIED")
         if expected is not None and len(body) != expected:
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         return decode_metadata(body)
