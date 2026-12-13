@@ -28,7 +28,8 @@ class RegistrationPolicy:
     allow_refresh: bool = False
 
     def __post_init__(self):
-        if self.provider not in ("VCBS", "DNSE") or not isinstance(self.endpoints, AuthorizationMetadata):
+        if (type(self.provider) is not str or self.provider not in ("VCBS", "DNSE")
+                or type(self.endpoints) is not AuthorizationMetadata):
             raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
         p = remote_provider(self.provider)
         e = self.endpoints
