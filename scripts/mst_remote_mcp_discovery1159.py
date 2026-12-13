@@ -94,7 +94,7 @@ def _finite_float(value: str) -> float:
 
 
 def decode_metadata(body: bytes) -> dict[str, object]:
-    if not isinstance(body, bytes) or not 0 < len(body) <= _MAX_METADATA_BYTES:
+    if type(body) is not bytes or not 0 < len(body) <= _MAX_METADATA_BYTES:
         raise DiscoveryError("METADATA_SIZE_DENIED")
     try:
         obj = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
@@ -124,11 +124,16 @@ def decode_metadata(body: bytes) -> dict[str, object]:
 
 
 def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> str:
-    if metadata.get("resource") != provider.resource:
+    if type(provider) is not RemoteProvider:
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
+    require_provider_url(provider.resource, provider)
+    if type(metadata) is not dict:
+        raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
     servers = metadata.get("authorization_servers")
-    if (not isinstance(servers, list) or len(servers) != 1
-            or not isinstance(servers[0], str)):
+    if (type(servers) is not list or len(servers) != 1
+            or type(servers[0]) is not str):
         raise DiscoveryError("ISSUER_SELECTION_UNVERIFIED")
     return require_provider_url(servers[0], provider)
 
@@ -161,7 +166,9 @@ def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvide
 def authorization_metadata(metadata: dict[str, object], issuer: str,
                            provider: RemoteProvider) -> AuthorizationMetadata:
     require_provider_url(issuer, provider)
-    if metadata.get("issuer") != issuer:
+    if type(metadata) is not dict:
+        raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
     registration = None
     if "registration_endpoint" in metadata:
@@ -183,10 +190,10 @@ class AdvertisedCapabilities:
 
 
 def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
-    items = metadata.get(key)
-    if items is None:
+    if key not in metadata:
         return False
-    if (not isinstance(items, list) or any(not isinstance(item, str) or not 1 <= len(item) <= 256
+    items = metadata[key]
+    if (type(items) is not list or any(type(item) is not str or not 1 <= len(item) <= 256
                 or not re.fullmatch(r"[!-~]+", item) for item in items)
             or len(items) > 100 or len(set(items)) != len(items)):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
@@ -195,6 +202,8 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
+    if type(metadata) is not dict or type(endpoints) is not AuthorizationMetadata:
+        raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
     code_response = _advertised(metadata, "response_types_supported", "code")
     return AdvertisedCapabilities(
@@ -285,9 +294,12 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
                     reader: MetadataReader) -> dict[str, object]:
     for url in urls:
         try:
-            return reader(url, provider)
+            obj = reader(url, provider)
         except MetadataNotFound:
             continue
+        if type(obj) is not dict:
+            raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+        return obj
     raise DiscoveryError("METADATA_NOT_FOUND")
 
 
