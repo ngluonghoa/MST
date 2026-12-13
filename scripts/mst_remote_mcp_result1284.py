@@ -20,6 +20,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
 
 
 def structured_payload(result: dict) -> dict:
+    if type(result) is not dict or any(type(k) is not str for k in result):
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
@@ -29,6 +31,8 @@ def structured_payload(result: dict) -> dict:
 
 
 def content_block(result: dict) -> dict | None:
+    if type(result) is not dict or any(type(k) is not str for k in result):
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if "content" not in result:
         return None
     blocks = result["content"]
@@ -38,7 +42,8 @@ def content_block(result: dict) -> dict | None:
 
 
 def text_content(block: dict) -> str:
-    if (type(block) is not dict or set(block) != {"type", "text"}
+    if (type(block) is not dict or any(type(k) is not str for k in block)
+            or set(block) != {"type", "text"} or type(block.get("type")) is not str
             or block.get("type") != "text" or type(block.get("text")) is not str):
         raise ResultDenied("RESULT_TEXT_BLOCK_UNSUPPORTED")
     return block["text"]
@@ -75,6 +80,8 @@ def content_matches(data: dict, text_obj: dict) -> str:
 
 
 def metadata_presence(result: dict) -> bool:
+    if type(result) is not dict or any(type(k) is not str for k in result):
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if "_meta" not in result:
         return False
     meta = result["_meta"]
