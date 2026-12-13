@@ -225,9 +225,7 @@ def advertised_capabilities(metadata: dict[str, object],
 def require_utf8_media_type(value: object, allowed: tuple[str, ...]) -> str:
     """Bounded UTF-8 media subset; reject ambiguous or unsupported parameters."""
     if (type(allowed) is not tuple or not 1 <= len(allowed) <= 16
-            or any(type(item) is not str or not re.fullmatch(r"[a-z0-9!#    if (type(allowed) is not tuple or not allowed
-            or any(type(item) is not str or not item.isascii() or not item for item in allowed)):^_.+-]+/[a-z0-9!#    if (type(allowed) is not tuple or not allowed
-            or any(type(item) is not str or not item.isascii() or not item for item in allowed)):^_.+-]+", item)
+            or any(type(item) is not str or not re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", item)
                    or len(item) > 128 for item in allowed)
             or len(set(allowed)) != len(allowed)):
         raise DiscoveryError("MEDIA_TYPE_DENIED")
