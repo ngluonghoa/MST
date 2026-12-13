@@ -20,7 +20,7 @@ class OAuthDenied(ValueError):
 
 
 def callback_uri(uri: str) -> str:
-    if not isinstance(uri, str) or not uri.isascii() or len(uri) > 2048:
+    if type(uri) is not str or not uri.isascii() or len(uri) > 2048:
         raise OAuthDenied("CALLBACK_URI_DENIED")
     if any(ord(c) <= 32 or ord(c) == 127 for c in uri):
         raise OAuthDenied("CALLBACK_URI_DENIED")
