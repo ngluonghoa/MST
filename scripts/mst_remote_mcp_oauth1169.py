@@ -201,7 +201,7 @@ class CallbackCode:
     code: str = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.code,str) or not re.fullmatch(r"[!-~]{1,2048}",self.code):
+        if type(self.code) is not str or not re.fullmatch(r"[!-~]{1,2048}",self.code):
             raise OAuthDenied("CALLBACK_CODE_DENIED")
 
 
