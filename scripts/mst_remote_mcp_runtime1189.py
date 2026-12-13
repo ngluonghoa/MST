@@ -205,7 +205,8 @@ def require_inventory(inventory: ToolInventory) -> ToolInventory:
             for c in inventory.cursors)
             or len(set(inventory.cursors)) != len(inventory.cursors)
             or len(inventory.cursors) != inventory.pages - int(inventory.complete)
-            or len(inventory.tools) > inventory.pages * 100):
+            or len(inventory.tools) > inventory.pages * 100
+            or (inventory.pages == 5 and not inventory.complete)):
         raise RuntimeDenied("INVENTORY_STATE_INVALID")
     for t in inventory.tools:
         if (type(t) is not ListedTool or type(t.name) is not str
