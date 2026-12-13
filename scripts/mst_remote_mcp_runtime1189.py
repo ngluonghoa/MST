@@ -212,7 +212,7 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
     if inventory.complete or inventory.pages>=5:
         raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     expected=inventory.cursors[-1] if inventory.cursors else None
-    if sent_cursor!=expected:
+    if (sent_cursor is not None and type(sent_cursor) is not str) or sent_cursor != expected:
         raise RuntimeDenied("INVENTORY_CURSOR_MISMATCH")
     tools,cursor=tools_page(body,request_id)
     names={t.name for t in inventory.tools}
