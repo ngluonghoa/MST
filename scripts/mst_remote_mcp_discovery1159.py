@@ -204,7 +204,8 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
-    if type(metadata) is not dict or type(endpoints) is not AuthorizationMetadata:
+    if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
+            or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
     code_response = _advertised(metadata, "response_types_supported", "code")
