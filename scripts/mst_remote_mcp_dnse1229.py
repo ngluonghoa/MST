@@ -1,7 +1,8 @@
 """DNSE public-discovery-bound offline qualification; never dispatch or grant authority."""
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import Lock
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, decode_metadata, DiscoveryError,
     discovery_provider, resource_issuer, authorization_metadata, advertised_capabilities,
@@ -30,7 +31,7 @@ class DiscoveryObservation:
 
 def dnse_observation(run: int, job: int, checkout: str, body: bytes) -> DiscoveryObservation:
     """Parse the independently inspected sanitized run; caller bytes are not attestation."""
-    if (type(run) is not int or type(job) is not int
+    if (type(run) is not int or type(job) is not int or type(checkout) is not str
             or (run, job, checkout) != (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)):
         raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
     try:
@@ -61,13 +62,22 @@ class DnseQualification:
     endpoints: AuthorizationMetadata
     capabilities: AdvertisedCapabilities
 
-def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authorization: bytes) -> DnseQualification:
-    """Require freshly supplied raw metadata; this does not authenticate its transport."""
-    if (not isinstance(observation, DiscoveryObservation)
+def require_discovery_observation(observation: DiscoveryObservation) -> DiscoveryObservation:
+    if (type(observation) is not DiscoveryObservation
+            or type(observation.run) is not int or type(observation.job) is not int
+            or type(observation.checkout) is not str
             or (observation.run, observation.job, observation.checkout) !=
             (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
-            or observation.capabilities != AdvertisedCapabilities(True, True, True, True, True)):
+            or type(observation.capabilities) is not AdvertisedCapabilities
+            or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
+            or observation.authenticated is not False or observation.trading_authorized is not False):
         raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    return observation
+
+
+def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authorization: bytes) -> DnseQualification:
+    """Require freshly supplied raw metadata; this does not authenticate its transport."""
+    require_discovery_observation(observation)
     p = discovery_provider("DNSE")
     try:
         issuer = resource_issuer(decode_metadata(resource), p)
@@ -88,18 +98,19 @@ from scripts.mst_remote_mcp_dcr1199 import (
 def registration_binding(q: DnseQualification, redirect_uri: str, *,
                          allow_refresh: bool = False) -> RedirectBinding:
     """Explicit policy, no network or approval claim."""
-    if (not isinstance(q, DnseQualification)
-            or not isinstance(q.observation, DiscoveryObservation)
-            or (q.observation.run,q.observation.job,q.observation.checkout) !=
-               (DISCOVERY_RUN,DISCOVERY_JOB,DISCOVERY_CHECKOUT)
-            or q.capabilities != q.observation.capabilities
-            or q.capabilities != AdvertisedCapabilities(True,True,True,True,True)):
+    if (type(q) is not DnseQualification
+            or type(q.endpoints) is not AuthorizationMetadata
+            or type(q.capabilities) is not AdvertisedCapabilities
+            or any(getattr(q.capabilities, k) is not True for k in _CAPS)):
+        raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
+    require_discovery_observation(q.observation)
+    if q.capabilities != q.observation.capabilities:
         raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
     return RedirectBinding(RegistrationPolicy("DNSE",q.endpoints,q.capabilities,allow_refresh),redirect_uri)
 
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, initial_lease, scoped_authorization_url,
-    scoped_code_exchange, InMemoryRefreshGuard,
+    scoped_code_exchange, InMemoryRefreshGuard, require_token_lease,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -131,7 +142,10 @@ def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
     return AuthorizationIntent(policy,s,scoped_authorization_url(policy,s,now))
 
 def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> None:
-    if (not isinstance(intent,AuthorizationIntent)
+    if (type(intent) is not AuthorizationIntent
+            or type(intent.policy) is not TokenPolicy
+            or type(intent.session) is not AuthorizationSession
+            or type(intent.url) is not str
             or intent.policy.client.provider != "DNSE"
             or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
         raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
@@ -146,28 +160,62 @@ class DnseCodeGuard:
     def __init__(self, intent: AuthorizationIntent, now: datetime):
         require_authorization_intent(intent,now)
         self._intent = intent
+        self._authorization_pin = self._snapshot(intent)
         self._consumer = CallbackConsumer(intent.session)
         self._pending = None
+        self._pending_pin = None
         self._closed = False
+        self._last_now = now
         self._lock = Lock()
+
+    @staticmethod
+    def _snapshot(value: object) -> tuple:
+        from scripts.mst_remote_mcp_oauth1169 import PublicClient
+        return offline_pin(value, (AuthorizationIntent, TokenPolicy, AuthorizationSession, PublicClient,
+                                   PendingCodeExchange, CallbackCode, CodeExchangeIntent), allow_tuples=True)
+
+    def _check_authorization(self, now: datetime) -> None:
+        try:
+            if (type(now) is not datetime or now.tzinfo is not timezone.utc
+                    or self._last_now is None or now < self._last_now):
+                raise QualificationDenied("DNSE_CODE_CLOCK_ROLLBACK")
+            self._last_now = now
+            if self._authorization_pin != self._snapshot(self._intent):
+                raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT")
+            require_authorization_intent(self._intent, now)
+        except (ValueError, TypeError, AttributeError):
+            self._closed = True
+            self._pending = None
+            self._pending_pin = None
+            self._authorization_pin = None
+            raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT") from None
 
     def begin(self, callback: str, now: datetime) -> PendingCodeExchange:
         with self._lock:
             if self._closed or self._pending is not None:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
-            require_authorization_intent(self._intent,now)
+            self._check_authorization(now)
             result = self._consumer.consume(callback,now,require_issuer=True)
             self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
+            self._pending_pin = self._snapshot(self._pending)
             return self._pending
 
     def complete(self, pending: PendingCodeExchange, body: bytes, now: datetime) -> TokenLease:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
+            self._check_authorization(now)
             self._closed = True
             self._pending = None
-            if pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now):
-                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+            self._authorization_pin = None
+            pin = self._pending_pin
+            self._pending_pin = None
+            try:
+                if (pin != self._snapshot(pending)
+                        or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
+                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+            except (ValueError, TypeError, AttributeError):
+                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
             return initial_lease(self._intent.policy,pending.result,body,now)
 
     def abandon_ambiguous(self, pending: PendingCodeExchange) -> None:
@@ -176,10 +224,16 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
             self._closed = True
             self._pending = None
+            self._pending_pin = None
+            self._authorization_pin = None
 
 def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
     """Refresh only if the observed capability, endpoints and lease all agree."""
-    if not isinstance(lease,TokenLease) or not lease.policy.allow_refresh:
+    try:
+        require_token_lease(lease)
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_REFRESH_DENIED") from None
+    if not lease.policy.allow_refresh:
         raise QualificationDenied("DNSE_REFRESH_DENIED")
     c = lease.policy.client
     b = registration_binding(q,c.redirect_uri,allow_refresh=True)
