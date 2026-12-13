@@ -49,6 +49,8 @@ def response_header(reply: ResponseEnvelope, name: str) -> str | None:
         ResponseEnvelope.__post_init__(reply)
     except (ValueError, TypeError, AttributeError):
         raise HttpDenied("HTTP_ENVELOPE_DENIED") from None
+    if type(name) is not str or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}", name):
+        raise HttpDenied("HTTP_HEADER_NAME_DENIED")
     matches=[value for key,value in reply.headers if key.lower()==name.lower()]
     if len(matches)>1:
         raise HttpDenied("HTTP_HEADER_AMBIGUOUS")
@@ -146,6 +148,7 @@ def _wire_matches(request: WireRequest, expected: WireRequest) -> bool:
 
 
 def _wire(lease: TokenLease, body: bytes, now: datetime, session: LegacySession | None=None) -> WireRequest:
+    require_token_lease(lease)
     c=lease.policy.client
     provider=remote_provider(c.provider)
     if c.resource!=provider.resource:
@@ -250,7 +253,8 @@ def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) ->
 class InventoryGuard:
     """Single process, one pending exact list request; no live dispatch or authority."""
     def __init__(self,bound: BoundSession):
-        if not isinstance(bound,BoundSession) or not bound.ready:
+        require_bound_session(bound)
+        if not bound.ready:
             raise HttpDenied("HTTP_SESSION_STATE_DENIED")
         self._bound=bound
         self._inventory=ToolInventory()
