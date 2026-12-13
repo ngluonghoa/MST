@@ -28,7 +28,10 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         return kind, value
     if kind is datetime and isinstance(value, datetime) and value.tzinfo is timezone.utc:
         return kind, value
-    if kind is frozenset and isinstance(value, frozenset) and all(type(v) is str for v in value):
+    if kind is frozenset and isinstance(value, frozenset):
+        budget[0] -= len(value)
+        if len(value) > 256 or budget[0] < 0 or any(type(v) is not str for v in value):
+            raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
     if allow_tuples and kind is tuple and isinstance(value, tuple) and len(value) <= 256:
         return kind, tuple(_pin(v, allowed, True, depth + 1, budget)
