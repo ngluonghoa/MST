@@ -76,17 +76,19 @@ def canonical_bytes(obj: dict) -> bytes:
     def check(value: object, depth: int = 0) -> None:
         if depth > 64:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        if isinstance(value, dict):
+        if type(value) is dict:
             for key, child in value.items():
                 if type(key) is not str:
                     raise EvidenceDenied("METADATA_CANONICAL_DENIED")
                 key.encode("utf-8")
                 check(child, depth + 1)
-        elif isinstance(value, (list, tuple)):
+        elif type(value) in (list, tuple):
             for child in value:
                 check(child, depth + 1)
-        elif isinstance(value, str):
+        elif type(value) is str:
             value.encode("utf-8")
+        elif value is not None and type(value) not in (bool, int, float):
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
         check(obj)
         return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
