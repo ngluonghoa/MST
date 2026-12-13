@@ -35,8 +35,9 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
                     body: bytes) -> ObservedBundle:
     """Match the independently inspected public projection bytes; not live attestation."""
     if (any(type(x) is not int for x in (run, job, artifact))
+            or type(checkout) is not str or type(body) is not bytes
             or (run, job, artifact, checkout) != (RUN, JOB, ARTIFACT, CHECKOUT)
-            or not isinstance(body, bytes) or sha256(body).hexdigest() != BODY_SHA256):
+            or sha256(body).hexdigest() != BODY_SHA256):
         raise ObservedDenied("OBSERVED_IDENTITY_DENIED")
     try:
         verify_bundle(body, run, 1, checkout)
@@ -45,7 +46,7 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
     return ObservedBundle(run, job, artifact, checkout, body)
 
 def require_bundle(bundle: ObservedBundle) -> ObservedBundle:
-    if not isinstance(bundle, ObservedBundle):
+    if type(bundle) is not ObservedBundle:
         raise ObservedDenied("OBSERVED_BUNDLE_DENIED")
     return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
 
