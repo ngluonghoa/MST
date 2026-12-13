@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from threading import Lock
+from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, decode_metadata, DiscoveryError,
     discovery_provider, resource_issuer, authorization_metadata, advertised_capabilities,
@@ -159,16 +160,34 @@ class DnseCodeGuard:
     def __init__(self, intent: AuthorizationIntent, now: datetime):
         require_authorization_intent(intent,now)
         self._intent = intent
+        self._authorization_pin = self._snapshot(intent)
         self._consumer = CallbackConsumer(intent.session)
         self._pending = None
         self._closed = False
         self._lock = Lock()
 
+    @staticmethod
+    def _snapshot(value: object) -> tuple:
+        from scripts.mst_remote_mcp_oauth1169 import PublicClient
+        return offline_pin(value, (AuthorizationIntent, TokenPolicy, AuthorizationSession, PublicClient,
+                                   PendingCodeExchange, CallbackCode, CodeExchangeIntent), allow_tuples=True)
+
+    def _check_authorization(self, now: datetime) -> None:
+        try:
+            if self._authorization_pin != self._snapshot(self._intent):
+                raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT")
+            require_authorization_intent(self._intent, now)
+        except (ValueError, TypeError, AttributeError):
+            self._closed = True
+            self._pending = None
+            self._authorization_pin = None
+            raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT") from None
+
     def begin(self, callback: str, now: datetime) -> PendingCodeExchange:
         with self._lock:
             if self._closed or self._pending is not None:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
-            require_authorization_intent(self._intent,now)
+            self._check_authorization(now)
             result = self._consumer.consume(callback,now,require_issuer=True)
             self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
             return self._pending
@@ -177,8 +196,10 @@ class DnseCodeGuard:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
+            self._check_authorization(now)
             self._closed = True
             self._pending = None
+            self._authorization_pin = None
             if pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now):
                 raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
             return initial_lease(self._intent.policy,pending.result,body,now)
