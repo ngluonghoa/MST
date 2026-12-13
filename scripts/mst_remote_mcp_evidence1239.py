@@ -100,6 +100,8 @@ def canonical_bytes(obj: dict) -> bytes:
         elif value is not None and type(value) not in (bool, int, float):
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
+        if type(obj) is not dict:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         check(obj)
         return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
                           allow_nan=False).encode("ascii")
