@@ -124,7 +124,7 @@ def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
 
 from scripts.mst_remote_mcp_dcr1199 import (
     RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
-    prepare_registration,
+    prepare_registration, require_registration_binding,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient
 
@@ -149,6 +149,7 @@ def require_client(c: ObservedClient) -> ObservedClient:
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
     try:
         PublicClient.__post_init__(c.client)
+        require_registration_binding(c.intent.binding)
     except (ValueError, TypeError, AttributeError):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED") from None
     q = require_qualified(c.qualification)
