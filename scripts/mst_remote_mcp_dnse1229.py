@@ -92,7 +92,7 @@ def qualify_metadata(observation: DiscoveryObservation, resource: bytes, authori
 
 from scripts.mst_remote_mcp_dcr1199 import (
     RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
-    prepare_registration, registered_client,
+    prepare_registration, registered_client, require_registration_binding,
 )
 
 def registration_binding(q: DnseQualification, redirect_uri: str, *,
@@ -120,8 +120,14 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
                             status: int, content_type: str, body: bytes, *,
                             requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
     """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
-    if type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding:
+    if (type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding
+            or type(intent.endpoint) is not str or type(intent.body) is not bytes
+            or type(intent.content_type) is not str):
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
+    try:
+        require_registration_binding(intent.binding)
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED") from None
     expected = registration_binding(q,intent.binding.redirect_uri,allow_refresh=allow_refresh)
     if intent != prepare_registration(expected):
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
