@@ -120,7 +120,7 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
                             status: int, content_type: str, body: bytes, *,
                             requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
     """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
-    if not isinstance(intent, RegistrationIntent):
+    if type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding:
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
     expected = registration_binding(q,intent.binding.redirect_uri,allow_refresh=allow_refresh)
     if intent != prepare_registration(expected):
