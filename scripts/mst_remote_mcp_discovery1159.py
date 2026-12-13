@@ -292,7 +292,7 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         expected = None
         if length is not None:
-            if not re.fullmatch(r"[0-9]{1,6}", length):
+            if type(length) is not str or not re.fullmatch(r"[0-9]{1,6}", length):
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
             expected = int(length)
             if not 0 < expected <= _MAX_METADATA_BYTES:
