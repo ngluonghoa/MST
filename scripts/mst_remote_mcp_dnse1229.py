@@ -120,7 +120,7 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
                             status: int, content_type: str, body: bytes, *,
                             requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
     """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
-    if not isinstance(intent, RegistrationIntent):
+    if type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding:
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
     expected = registration_binding(q,intent.binding.redirect_uri,allow_refresh=allow_refresh)
     if intent != prepare_registration(expected):
@@ -149,10 +149,15 @@ def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> 
     if (type(intent) is not AuthorizationIntent
             or type(intent.policy) is not TokenPolicy
             or type(intent.session) is not AuthorizationSession
-            or type(intent.url) is not str
-            or intent.policy.client.provider != "DNSE"
-            or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
+            or type(intent.url) is not str):
         raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
+    try:
+        require_token_policy(intent.policy)
+        if (intent.policy.client.provider != "DNSE"
+                or intent.url != scoped_authorization_url(intent.policy,intent.session,now)):
+            raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise QualificationDenied("DNSE_AUTHORIZATION_BINDING_DENIED") from None
 
 @dataclass(frozen=True)
 class PendingCodeExchange:
