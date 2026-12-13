@@ -22,7 +22,7 @@ _SCOPE = re.compile(r"[\x21\x23-\x5b\x5d-\x7e]{1,128}")
 
 
 def _scope_set(value: object) -> frozenset[str]:
-    if not isinstance(value, str) or len(value) > 2048:
+    if type(value) is not str or len(value) > 2048:
         raise TokenDenied("SCOPE_INVALID")
     parts = value.split(" ")
     if not parts or len(parts) > 16 or any(not _SCOPE.fullmatch(x) for x in parts) or len(set(parts)) != len(parts):
