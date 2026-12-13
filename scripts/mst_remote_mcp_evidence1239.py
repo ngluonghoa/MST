@@ -19,6 +19,10 @@ class SelectedMetadata:
 
 def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> SelectedMetadata:
     """Record exact successful candidate; only a missing resource permits fallback."""
+    if (type(urls) is not tuple or not 1 <= len(urls) <= 3
+            or any(type(url) is not str or not url for url in urls)
+            or len(set(urls)) != len(urls)):
+        raise EvidenceDenied("METADATA_CANDIDATES_DENIED")
     for url in urls:
         try:
             obj=reader(url,provider)
