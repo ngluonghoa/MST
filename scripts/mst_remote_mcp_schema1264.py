@@ -35,7 +35,9 @@ def _annotations(obj: dict) -> None:
 
 
 def load_reviewed_schema(body: bytes, expected_sha256: str) -> dict:
-    if not isinstance(body, bytes) or sha256(body).hexdigest() != expected_sha256:
+    if (type(body) is not bytes or type(expected_sha256) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256)
+            or sha256(body).hexdigest() != expected_sha256):
         raise SchemaDenied("SCHEMA_IDENTITY_DENIED")
     obj = decode_message(body)
     if (encode_message(obj) != body or obj.get("type") != "object"
