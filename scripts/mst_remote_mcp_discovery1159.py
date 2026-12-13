@@ -307,7 +307,7 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
             obj = reader(url, provider)
         except MetadataNotFound:
             continue
-        if type(obj) is not dict:
+        if type(obj) is not dict or any(type(k) is not str for k in obj):
             raise DiscoveryError("METADATA_OBJECT_REQUIRED")
         return obj
     raise DiscoveryError("METADATA_NOT_FOUND")
