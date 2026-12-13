@@ -20,7 +20,7 @@ class OAuthDenied(ValueError):
 
 
 def callback_uri(uri: str) -> str:
-    if not isinstance(uri, str) or not uri.isascii() or len(uri) > 2048:
+    if type(uri) is not str or not uri.isascii() or len(uri) > 2048:
         raise OAuthDenied("CALLBACK_URI_DENIED")
     if any(ord(c) <= 32 or ord(c) == 127 for c in uri):
         raise OAuthDenied("CALLBACK_URI_DENIED")
@@ -92,7 +92,7 @@ _VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}")
 
 
 def pkce_challenge(verifier: str) -> str:
-    if not isinstance(verifier,str) or not _VERIFIER.fullmatch(verifier):
+    if type(verifier) is not str or not _VERIFIER.fullmatch(verifier):
         raise OAuthDenied("PKCE_VERIFIER_DENIED")
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
 
@@ -105,7 +105,7 @@ _STATE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def _utc(value: datetime) -> datetime:
-    if not isinstance(value,datetime) or value.tzinfo is not timezone.utc:
+    if type(value) is not datetime or value.tzinfo is not timezone.utc:
         raise OAuthDenied("UTC_CLOCK_REQUIRED")
     return value
 
@@ -119,12 +119,13 @@ class AuthorizationSession:
     verifier: str = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.client,PublicClient):
+        if type(self.client) is not PublicClient:
             raise OAuthDenied("CLIENT_REQUIRED")
+        PublicClient.__post_init__(self.client)
         start,end=_utc(self.created_at),_utc(self.expires_at)
         if not timedelta(seconds=1) <= end-start <= timedelta(minutes=10):
             raise OAuthDenied("SESSION_TTL_DENIED")
-        if not isinstance(self.state,str) or not _STATE.fullmatch(self.state):
+        if type(self.state) is not str or not _STATE.fullmatch(self.state):
             raise OAuthDenied("SESSION_STATE_DENIED")
         pkce_challenge(self.verifier)
         if hmac.compare_digest(self.state,self.verifier):
@@ -171,7 +172,7 @@ def authorization_url(session: AuthorizationSession, now: datetime) -> str:
 
 def callback_parameters(session: AuthorizationSession, received_uri: str) -> dict[str,str]:
     require_session(session)
-    if not isinstance(received_uri,str) or not received_uri.isascii() or len(received_uri)>8192:
+    if type(received_uri) is not str or not received_uri.isascii() or len(received_uri)>8192:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
     if any(ord(c)<=32 or ord(c)==127 for c in received_uri) or "#" in received_uri:
         raise OAuthDenied("CALLBACK_RESPONSE_DENIED")
@@ -200,7 +201,7 @@ class CallbackCode:
     code: str = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.code,str) or not re.fullmatch(r"[!-~]{1,2048}",self.code):
+        if type(self.code) is not str or not re.fullmatch(r"[!-~]{1,2048}",self.code):
             raise OAuthDenied("CALLBACK_CODE_DENIED")
 
 
@@ -226,6 +227,7 @@ def validate_callback(session: AuthorizationSession, received_uri: str, now: dat
 class CallbackConsumer:
     """Process-local one-shot latch only; not durable distributed replay protection."""
     def __init__(self, session: AuthorizationSession) -> None:
+        require_session(session)
         self._session=session
         self._pin: tuple | None = offline_pin(session, (AuthorizationSession, PublicClient))
         self._lock=Lock()
