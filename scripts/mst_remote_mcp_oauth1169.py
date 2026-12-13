@@ -135,7 +135,12 @@ class AuthorizationSession:
 def new_session(client: PublicClient, now: datetime, ttl_seconds: int=300) -> AuthorizationSession:
     if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 600:
         raise OAuthDenied("SESSION_TTL_DENIED")
-    return AuthorizationSession(client,_utc(now),now+timedelta(seconds=ttl_seconds),
+    start = _utc(now)
+    try:
+        end = start + timedelta(seconds=ttl_seconds)
+    except OverflowError:
+        raise OAuthDenied("SESSION_TTL_DENIED") from None
+    return AuthorizationSession(client,start,end,
                                 secrets.token_urlsafe(32),new_pkce_verifier())
 
 
