@@ -28,7 +28,8 @@ class RegistrationPolicy:
     allow_refresh: bool = False
 
     def __post_init__(self):
-        if self.provider not in ("VCBS", "DNSE") or not isinstance(self.endpoints, AuthorizationMetadata):
+        if (type(self.provider) is not str or self.provider not in ("VCBS", "DNSE")
+                or type(self.endpoints) is not AuthorizationMetadata):
             raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
         p = remote_provider(self.provider)
         e = self.endpoints
@@ -40,7 +41,7 @@ class RegistrationPolicy:
         if len({e.authorization_endpoint, e.token_endpoint, e.registration_endpoint}) != 3:
             raise RegistrationDenied("REGISTRATION_ENDPOINT_COLLISION")
         c = self.capabilities
-        if not isinstance(c, AdvertisedCapabilities) or not all(
+        if type(c) is not AdvertisedCapabilities or type(c.refresh_token) is not bool or not all(
             getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
@@ -54,8 +55,9 @@ class RedirectBinding:
     redirect_uri: str
 
     def __post_init__(self):
-        if not isinstance(self.policy, RegistrationPolicy):
+        if type(self.policy) is not RegistrationPolicy:
             raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
+        RegistrationPolicy.__post_init__(self.policy)
         callback_uri(self.redirect_uri)
 
 def require_registration_binding(binding: RedirectBinding) -> RedirectBinding:
@@ -111,8 +113,10 @@ def registration_response(status: int, content_type: str, body: bytes) -> dict[s
     return obj
 
 def registered_client_id(obj: dict[str, object]) -> str:
+    if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID")
     value=obj.get("client_id")
-    if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
+    if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
         raise RegistrationDenied("REGISTRATION_CLIENT_ID_DENIED")
     # This subset cannot safely retain or use confidential or management credentials.
     if any(k in obj for k in ("client_secret","client_secret_expires_at","registration_access_token","registration_client_uri")):
@@ -121,8 +125,16 @@ def registered_client_id(obj: dict[str, object]) -> str:
 
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
     expected=registration_metadata(binding)
+    if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
-        if obj.get(key)!=expected[key]:
+        value = obj.get(key)
+        if type(expected[key]) is list:
+            if type(value) is not list or any(type(item) is not str for item in value):
+                raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+        elif type(value) is not str:
+            raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+        if value != expected[key]:
             raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
