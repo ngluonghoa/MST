@@ -12,19 +12,24 @@ class RuntimeDenied(ValueError):
 
 
 def _require_json_keys(value: object) -> None:
-    if isinstance(value, dict):
-        if any(type(key) is not str for key in value):
-            raise ValueError
-        for child in value.values():
+    if type(value) is dict:
+        for key, child in value.items():
+            if type(key) is not str:
+                raise ValueError
+            key.encode("utf-8")
             _require_json_keys(child)
-    elif isinstance(value, (list, tuple)):
+    elif type(value) in (list, tuple):
         for child in value:
             _require_json_keys(child)
+    elif type(value) is str:
+        value.encode("utf-8")
+    elif value is not None and type(value) not in (bool, int, float):
+        raise ValueError
 
 
 def encode_message(obj: dict[str, object]) -> bytes:
     try:
-        if not isinstance(obj,dict):
+        if type(obj) is not dict:
             raise ValueError
         _require_json_keys(obj)
         body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
