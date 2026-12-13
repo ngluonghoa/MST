@@ -180,6 +180,8 @@ class TokenLease:
     def __post_init__(self) -> None:
         if type(self.policy) is not TokenPolicy or type(self.secrets) is not SecretTokens:
             raise TokenDenied("LEASE_INVALID")
+        require_token_policy(self.policy)
+        SecretTokens.__post_init__(self.secrets)
         if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
             raise TokenDenied("LEASE_LIFETIME_DENIED")
         if not isinstance(self.scopes,frozenset) or self.scopes != _scope_set(self.policy.requested_scopes):
