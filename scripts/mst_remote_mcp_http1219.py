@@ -146,6 +146,7 @@ def _wire_matches(request: WireRequest, expected: WireRequest) -> bool:
 
 
 def _wire(lease: TokenLease, body: bytes, now: datetime, session: LegacySession | None=None) -> WireRequest:
+    require_token_lease(lease)
     c=lease.policy.client
     provider=remote_provider(c.provider)
     if c.resource!=provider.resource:
