@@ -52,7 +52,7 @@ def output_kind(schema: dict) -> str:
     if type(schema) is not dict or any(type(k) is not str for k in schema):
         raise OutputDenied("OUTPUT_NODE_DENIED")
     kind = schema.get("type")
-    if not isinstance(kind, str) or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
+    if type(kind) is not str or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
         raise OutputDenied("OUTPUT_VOCABULARY_DENIED")
     for key in ("title", "description"):
         if key in schema and (not isinstance(schema[key], str) or len(schema[key]) > 4096):
