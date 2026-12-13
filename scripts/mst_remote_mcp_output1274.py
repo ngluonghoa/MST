@@ -108,10 +108,10 @@ def scalar_constraints(schema: dict, value: object) -> None:
 
 def _object_shape(schema: dict) -> tuple[dict, list, bool]:
     props, required, extra = schema.get("properties", {}), schema.get("required", []), schema.get("additionalProperties", True)
-    if (not isinstance(props, dict) or len(props) > 100
-            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in props)
-            or not isinstance(required, list) or len(required) > 100
-            or any(not isinstance(k, str) or not 1 <= len(k) <= 128 for k in required)
+    if (type(props) is not dict or len(props) > 100
+            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in props)
+            or type(required) is not list or len(required) > 100
+            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in required)
             or len(set(required)) != len(required) or type(extra) is not bool
             or (not extra and not set(required) <= set(props))):
         raise OutputDenied("OUTPUT_OBJECT_SHAPE_DENIED")
