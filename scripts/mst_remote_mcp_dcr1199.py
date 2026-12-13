@@ -55,8 +55,9 @@ class RedirectBinding:
     redirect_uri: str
 
     def __post_init__(self):
-        if not isinstance(self.policy, RegistrationPolicy):
+        if type(self.policy) is not RegistrationPolicy:
             raise RegistrationDenied("REGISTRATION_POLICY_REQUIRED")
+        RegistrationPolicy.__post_init__(self.policy)
         callback_uri(self.redirect_uri)
 
 def require_registration_binding(binding: RedirectBinding) -> RedirectBinding:
