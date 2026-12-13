@@ -99,6 +99,8 @@ def _enum(schema: dict, kind: str) -> list | None:
             or any(not scalar_matches(kind, v) for v in values)
             or len(set(values)) != len(values)):
         raise OutputDenied("OUTPUT_ENUM_DENIED")
+    if kind == "string" and sum(len(v.encode("utf-8")) for v in values) > 65536:
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
     return values
 
 
