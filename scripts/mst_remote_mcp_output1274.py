@@ -49,7 +49,7 @@ _KEYS = {
 
 
 def output_kind(schema: dict) -> str:
-    if not isinstance(schema, dict):
+    if type(schema) is not dict or any(type(k) is not str for k in schema):
         raise OutputDenied("OUTPUT_NODE_DENIED")
     kind = schema.get("type")
     if not isinstance(kind, str) or kind not in _KEYS or not set(schema) <= _KEYS[kind]:
