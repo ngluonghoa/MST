@@ -16,6 +16,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
         raise ResultDenied("RESULT_FIELDS_UNSUPPORTED")
     if type(obj.get("isError", False)) is not bool or obj.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in obj and type(obj["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     return obj
 
 
