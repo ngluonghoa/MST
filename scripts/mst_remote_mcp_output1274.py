@@ -180,6 +180,12 @@ def _payload_budget(value: object) -> None:
 def validate_output(body: bytes, digest: str, value: dict) -> None:
     root = prepare_output(body, digest)
     _payload_budget(value)
+    # Direct callers have not necessarily passed through the bounded JSON decoder.
+    # Enforce the same Unicode and wire-size boundaries as parsed results.
+    try:
+        decode_message(encode_message(value))
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
     stack = [(root, value)]
     while stack:
         schema, node = stack.pop()

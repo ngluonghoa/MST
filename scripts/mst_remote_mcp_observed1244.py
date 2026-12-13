@@ -35,8 +35,9 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
                     body: bytes) -> ObservedBundle:
     """Match the independently inspected public projection bytes; not live attestation."""
     if (any(type(x) is not int for x in (run, job, artifact))
+            or type(checkout) is not str or type(body) is not bytes
             or (run, job, artifact, checkout) != (RUN, JOB, ARTIFACT, CHECKOUT)
-            or not isinstance(body, bytes) or sha256(body).hexdigest() != BODY_SHA256):
+            or sha256(body).hexdigest() != BODY_SHA256):
         raise ObservedDenied("OBSERVED_IDENTITY_DENIED")
     try:
         verify_bundle(body, run, 1, checkout)
@@ -45,7 +46,7 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
     return ObservedBundle(run, job, artifact, checkout, body)
 
 def require_bundle(bundle: ObservedBundle) -> ObservedBundle:
-    if not isinstance(bundle, ObservedBundle):
+    if type(bundle) is not ObservedBundle:
         raise ObservedDenied("OBSERVED_BUNDLE_DENIED")
     return observed_bundle(bundle.run, bundle.job, bundle.artifact, bundle.checkout, bundle.body)
 
@@ -61,7 +62,7 @@ class ObservedProvider:
 
 def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
     checked = require_bundle(bundle)
-    if name not in ("DNSE", "VCBS"):
+    if type(name) is not str or name not in ("DNSE", "VCBS"):
         raise ObservedDenied("OBSERVED_PROVIDER_HOLD")
     rows = verify_bundle(checked.body, RUN, 1, CHECKOUT)
     p = rows[1 if name == "DNSE" else 2]
@@ -75,9 +76,14 @@ def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
                             endpoints, caps, sha256(canonical_bytes(p)).hexdigest())
 
 def require_provider(observed: ObservedProvider) -> ObservedProvider:
-    if (not isinstance(observed, ObservedProvider)
-            or observed != observed_provider(observed.bundle, observed.provider)):
+    if type(observed) is not ObservedProvider:
         raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
+    try:
+        expected = observed_provider(observed.bundle, observed.provider)
+        if auth_snapshot(observed) != auth_snapshot(expected):
+            raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_PROVIDER_DENIED") from None
     return observed
 
 @dataclass(frozen=True)
@@ -90,7 +96,9 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
                      authorization_url: str, authorization: bytes) -> QualifiedMetadata:
     """Compare caller bytes only; no claim of fresh HTTP provenance."""
     o = require_provider(observed)
-    if (resource_url, authorization_url) != (o.resource_url, o.authorization_url):
+    if (type(resource_url) is not str or type(authorization_url) is not str
+            or type(resource) is not bytes or type(authorization) is not bytes
+            or (resource_url, authorization_url) != (o.resource_url, o.authorization_url)):
         raise ObservedDenied("OBSERVED_SOURCE_DRIFT")
     try:
         p = public_projection(o.provider, SelectedMetadata(resource_url, decode_metadata(resource)),
@@ -102,7 +110,7 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
     return QualifiedMetadata(o, resource, authorization)
 
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
-    if not isinstance(q, QualifiedMetadata):
+    if type(q) is not QualifiedMetadata:
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
     return qualify_observed(q.observed, q.observed.resource_url, q.resource,
                             q.observed.authorization_url, q.authorization)
@@ -129,13 +137,18 @@ class ObservedClient:
     client: PublicClient = field(repr=False)
 
 def require_client(c: ObservedClient) -> ObservedClient:
-    if not isinstance(c, ObservedClient) or not isinstance(c.intent, RegistrationIntent):
+    if (type(c) is not ObservedClient or type(c.intent) is not RegistrationIntent
+            or type(c.client) is not PublicClient):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
+    try:
+        PublicClient.__post_init__(c.client)
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_CLIENT_DENIED") from None
     q = require_qualified(c.qualification)
     b = observed_registration(q, c.intent.binding.redirect_uri,
                               allow_refresh=c.intent.binding.policy.allow_refresh)
     o = q.observed
-    if (c.intent != prepare_registration(b) or not isinstance(c.client, PublicClient)
+    if (auth_snapshot(c.intent) != auth_snapshot(prepare_registration(b))
             or (c.client.provider, c.client.resource, c.client.issuer,
                 c.client.authorization_endpoint, c.client.token_endpoint, c.client.redirect_uri) !=
                (o.provider, discovery_provider(o.provider).resource, o.endpoints.issuer,
@@ -190,6 +203,7 @@ class ObservedRegistrationGuard:
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
     initial_lease, InMemoryRefreshGuard, RefreshIntent,
+    require_token_policy as require_standalone_token_policy, require_token_lease,
 )
 from scripts.mst_remote_mcp_oauth1169 import (
     AuthorizationSession, CallbackConsumer, CallbackCode, CodeExchangeIntent, new_session,
@@ -207,10 +221,16 @@ def observed_token_policy(c: ObservedClient, requested_scopes: str, *,
                                c.intent.binding.policy.allow_refresh, max_access_seconds))
 
 def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
-    if (not isinstance(p, ObservedTokenPolicy) or not isinstance(p.policy, TokenPolicy)
-            or p != observed_token_policy(p.registered, p.policy.requested_scopes,
-                                          max_access_seconds=p.policy.max_access_seconds)):
+    if type(p) is not ObservedTokenPolicy or type(p.policy) is not TokenPolicy:
         raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
+    try:
+        require_standalone_token_policy(p.policy)
+        expected = observed_token_policy(p.registered, p.policy.requested_scopes,
+                                         max_access_seconds=p.policy.max_access_seconds)
+        if auth_snapshot(p) != auth_snapshot(expected):
+            raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED") from None
     return p
 
 @dataclass(frozen=True)
@@ -226,7 +246,8 @@ def observed_authorization(p: ObservedTokenPolicy, now: datetime, *,
     return ObservedAuthorization(p, s, scoped_authorization_url(p.policy, s, now))
 
 def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
-    if not isinstance(a, ObservedAuthorization):
+    if (type(a) is not ObservedAuthorization or type(a.url) is not str
+            or type(a.session) is not AuthorizationSession):
         raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
     p = require_token_policy(a.policy)
     if a.url != scoped_authorization_url(p.policy, a.session, now):
@@ -238,11 +259,15 @@ class ObservedLease:
     lease: TokenLease = field(repr=False)
 
 def require_observed_lease(value: ObservedLease) -> ObservedLease:
-    if not isinstance(value, ObservedLease) or not isinstance(value.lease, TokenLease):
+    if type(value) is not ObservedLease or type(value.lease) is not TokenLease:
         raise ObservedDenied("OBSERVED_LEASE_DENIED")
-    p = require_token_policy(value.policy)
-    if value.lease.policy != p.policy:
-        raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    try:
+        p = require_token_policy(value.policy)
+        require_token_lease(value.lease)
+        if auth_snapshot(value.lease.policy) != auth_snapshot(p.policy):
+            raise ObservedDenied("OBSERVED_LEASE_DENIED")
+    except (ValueError, TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_LEASE_DENIED") from None
     return value
 
 @dataclass(frozen=True)
