@@ -11,16 +11,18 @@ class RuntimeDenied(ValueError):
     """Fixed non-sensitive diagnostic."""
 
 
-def _require_json_keys(value: object) -> None:
+def _require_json_keys(value: object, depth: int = 0) -> None:
+    if depth > 64:
+        raise ValueError
     if type(value) is dict:
         for key, child in value.items():
             if type(key) is not str:
                 raise ValueError
             key.encode("utf-8")
-            _require_json_keys(child)
+            _require_json_keys(child, depth + 1)
     elif type(value) in (list, tuple):
         for child in value:
-            _require_json_keys(child)
+            _require_json_keys(child, depth + 1)
     elif type(value) is str:
         value.encode("utf-8")
     elif value is not None and type(value) not in (bool, int, float):
