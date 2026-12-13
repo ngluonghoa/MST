@@ -97,12 +97,13 @@ from scripts.mst_remote_mcp_dcr1199 import (
 def registration_binding(q: DnseQualification, redirect_uri: str, *,
                          allow_refresh: bool = False) -> RedirectBinding:
     """Explicit policy, no network or approval claim."""
-    if (not isinstance(q, DnseQualification)
-            or not isinstance(q.observation, DiscoveryObservation)
-            or (q.observation.run,q.observation.job,q.observation.checkout) !=
-               (DISCOVERY_RUN,DISCOVERY_JOB,DISCOVERY_CHECKOUT)
-            or q.capabilities != q.observation.capabilities
-            or q.capabilities != AdvertisedCapabilities(True,True,True,True,True)):
+    if (type(q) is not DnseQualification
+            or type(q.endpoints) is not AuthorizationMetadata
+            or type(q.capabilities) is not AdvertisedCapabilities
+            or any(getattr(q.capabilities, k) is not True for k in _CAPS)):
+        raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
+    require_discovery_observation(q.observation)
+    if q.capabilities != q.observation.capabilities:
         raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
     return RedirectBinding(RegistrationPolicy("DNSE",q.endpoints,q.capabilities,allow_refresh),redirect_uri)
 
