@@ -138,13 +138,14 @@ def require_integer_bounds(schema: dict, rules: tuple[ArgumentRule, ...]) -> Non
             raise SchemaDenied("SCHEMA_INTEGER_VALUE_DENIED")
 
 def require_enum_values(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
+    require_property_types(schema, rules)
     by_name = {r.name: r for r in rules}
     for name, prop in schema.get("properties", {}).items():
         if "enum" not in prop:
             continue
         values = prop["enum"]
         typ = str if prop["type"] == "string" else int
-        if (not isinstance(values, list) or not 1 <= len(values) <= 100
+        if (type(values) is not list or not 1 <= len(values) <= 100
                 or any(type(v) is not typ for v in values)
                 or len(set(values)) != len(values)):
             raise SchemaDenied("SCHEMA_ENUM_DENIED")
