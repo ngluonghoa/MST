@@ -20,6 +20,8 @@ class SelectedMetadata:
 
 def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> SelectedMetadata:
     """Record exact successful candidate; only a missing resource permits fallback."""
+    if not callable(reader):
+        raise EvidenceDenied("METADATA_READER_DENIED")
     if (type(urls) is not tuple or not 1 <= len(urls) <= 3
             or any(type(url) is not str or not url for url in urls)
             or len(set(urls)) != len(urls)):
@@ -89,6 +91,13 @@ def canonical_bytes(obj: dict) -> bytes:
     # Keep the exact JSON key identity; JSON's implicit integer/bool/null key
     # conversion is not a canonical representation of caller-held evidence.
     budget = 65536
+    text_budget = 65536
+    def consume_text(value: str) -> None:
+        nonlocal text_budget
+        if len(value) > text_budget:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        text_budget -= len(value)
+        value.encode("utf-8")
     def check(value: object, depth: int = 0) -> None:
         nonlocal budget
         budget -= 1
@@ -98,13 +107,13 @@ def canonical_bytes(obj: dict) -> bytes:
             for key, child in value.items():
                 if type(key) is not str:
                     raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-                key.encode("utf-8")
+                consume_text(key)
                 check(child, depth + 1)
         elif type(value) in (list, tuple):
             for child in value:
                 check(child, depth + 1)
         elif type(value) is str:
-            value.encode("utf-8")
+            consume_text(value)
         elif value is not None and type(value) not in (bool, int, float):
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
@@ -139,7 +148,7 @@ def verify_receipt(receipt: dict, name: str) -> dict:
     except EvidenceDenied:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
-        return receipt
+        return dict(receipt)
     if (set(receipt)!={"projection","projection_sha256"} or type(receipt["projection"]) is not dict
             or type(receipt["projection_sha256"]) is not str
             or not re.fullmatch(r"[0-9a-f]{64}", receipt["projection_sha256"])):
@@ -155,7 +164,7 @@ def verify_receipt(receipt: dict, name: str) -> dict:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if actual_bytes!=expected_bytes or receipt["projection_sha256"]!=digest:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
-    return p
+    return expected
 
 _PROVIDERS=("SSI","DNSE","VCBS")
 _SCHEMA="mst.public_mcp.metadata.v1"
