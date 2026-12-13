@@ -271,6 +271,10 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         if response.status != 200:
             raise DiscoveryError("METADATA_HTTP_DENIED")
         headers = response.getheaders()
+        if (type(headers) is not list or len(headers) > 100
+                or any(type(row) is not tuple or len(row) != 2
+                       or any(type(v) is not str for v in row) for row in headers)):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
