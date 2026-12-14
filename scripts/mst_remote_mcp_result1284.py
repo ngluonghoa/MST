@@ -103,6 +103,8 @@ def content_matches(data: dict, text_obj: dict) -> str:
 def metadata_presence(result: dict) -> bool:
     if not _direct_result_shape(result):
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
     if "_meta" not in result:
         return False
     meta = result["_meta"]
