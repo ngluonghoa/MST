@@ -369,9 +369,11 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
 
 def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],dict[str,object]]:
     """Caller-supplied response; no source semantics or transport authenticity proof."""
-    if (type(intent) is not ReadCallIntent or type(intent.provider) is not str
-            or type(intent.resource) is not str or type(intent.body) is not bytes
-            or len(intent.body) > 65536 or type(intent.headers) is not tuple):
+    if (type(intent) is not ReadCallIntent or type(getattr(intent, "provider", None)) is not str
+            or type(getattr(intent, "resource", None)) is not str
+            or type(getattr(intent, "body", None)) is not bytes
+            or len(intent.body) > 65536 or type(getattr(intent, "headers", None)) is not tuple
+            or not hasattr(intent, "request_id")):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
             or any(type(v) is not str for v in row) for row in intent.headers)):
