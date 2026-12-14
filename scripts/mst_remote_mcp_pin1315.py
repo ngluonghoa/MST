@@ -25,7 +25,12 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         raise ValueError("OFFLINE_PIN_DENIED")
     kind = type(value)
     if kind in (str, bytes):
-        budget[1] -= len(value)
+        if len(value) > budget[1]:
+            raise ValueError("OFFLINE_PIN_DENIED")
+        try:
+            budget[1] -= len(value.encode("utf-8")) if kind is str else len(value)
+        except UnicodeError:
+            raise ValueError("OFFLINE_PIN_DENIED") from None
         if budget[1] < 0:
             raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
