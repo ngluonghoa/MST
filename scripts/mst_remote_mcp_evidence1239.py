@@ -59,6 +59,7 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
     """Whitelist only public, verified URL fields and normalized advertised capabilities."""
     if (type(resource) is not SelectedMetadata or type(auth) is not SelectedMetadata
             or type(getattr(resource, "url", None)) is not str or type(getattr(auth, "url", None)) is not str
+            or not 1 <= len(resource.url) <= 2048 or not 1 <= len(auth.url) <= 2048
             or type(getattr(resource, "metadata", None)) is not dict
             or type(getattr(auth, "metadata", None)) is not dict):
         raise EvidenceDenied("METADATA_SOURCE_DENIED")
