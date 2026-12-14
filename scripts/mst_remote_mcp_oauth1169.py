@@ -267,7 +267,8 @@ class CodeExchangeIntent:
 
 
 def require_callback_code(result: CallbackCode, now: datetime) -> CallbackCode:
-    if type(result) is not CallbackCode or type(result.code) is not str:
+    if (type(result) is not CallbackCode or type(getattr(result, "code", None)) is not str
+            or type(getattr(result, "session", None)) is not AuthorizationSession):
         raise OAuthDenied("CALLBACK_CODE_REQUIRED")
     CallbackCode.__post_init__(result)
     require_live_session(result.session, now)
