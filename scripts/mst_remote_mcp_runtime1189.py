@@ -145,7 +145,7 @@ class LegacySession:
 
 
 def require_legacy_session(session: LegacySession) -> LegacySession:
-    if type(session) is not LegacySession:
+    if type(session) is not LegacySession or not {"capabilities", "session_id"} <= vars(session).keys():
         raise RuntimeDenied("SESSION_INVALID")
     try:
         LegacySession.__post_init__(session)
