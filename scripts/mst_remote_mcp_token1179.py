@@ -111,6 +111,8 @@ class SecretTokens:
     refresh_token: str | None = field(repr=False, default=None)
 
     def __post_init__(self) -> None:
+        if not {"access_token", "refresh_token"} <= vars(self).keys():
+            raise TokenDenied("TOKEN_VALUE_INVALID")
         _token_string(self.access_token,bearer=True)
         if self.refresh_token is not None:
             _token_string(self.refresh_token,bearer=False)
