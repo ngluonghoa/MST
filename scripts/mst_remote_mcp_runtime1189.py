@@ -309,7 +309,8 @@ def require_argument_rules(rules: tuple[ArgumentRule,...]) -> None:
 
 def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
     require_argument_rules(rules)
-    if type(args) is not dict or any(type(k) is not str for k in args):
+    if (type(args) is not dict or len(args) != len(rules)
+            or any(type(k) is not str for k in args)):
         raise RuntimeDenied("ARGUMENTS_DENIED")
     names={r.name for r in rules}
     if set(args)!=names:
