@@ -59,6 +59,11 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
             or type(resource.url) is not str or type(auth.url) is not str
             or type(resource.metadata) is not dict or type(auth.metadata) is not dict):
         raise EvidenceDenied("METADATA_SOURCE_DENIED")
+    try:
+        canonical_bytes(resource.metadata)
+        canonical_bytes(auth.metadata)
+    except EvidenceDenied:
+        raise EvidenceDenied("METADATA_SOURCE_DENIED") from None
     p=discovery_provider(name)
     issuer=resource_issuer(resource.metadata,p)
     e=authorization_metadata(auth.metadata,issuer,p)
