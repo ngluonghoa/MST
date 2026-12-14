@@ -13,7 +13,12 @@ class RuntimeDenied(ValueError):
 
 def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None = None) -> None:
     if budget is None:
-        budget = [65536]
+        budget = [65536, 65536]
+    def consume_text(text: str) -> None:
+        if len(text) > budget[1]:
+            raise ValueError
+        budget[1] -= len(text)
+        text.encode("utf-8")
     budget[0] -= 1
     if depth > 64 or budget[0] < 0:
         raise ValueError
@@ -21,13 +26,13 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
         for key, child in value.items():
             if type(key) is not str:
                 raise ValueError
-            key.encode("utf-8")
+            consume_text(key)
             _require_json_keys(child, depth + 1, budget)
     elif type(value) in (list, tuple):
         for child in value:
             _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
-        value.encode("utf-8")
+        consume_text(value)
     elif value is not None and type(value) not in (bool, int, float):
         raise ValueError
 
