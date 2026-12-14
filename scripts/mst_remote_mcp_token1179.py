@@ -184,7 +184,8 @@ class TokenLease:
         SecretTokens.__post_init__(self.secrets)
         if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
             raise TokenDenied("LEASE_LIFETIME_DENIED")
-        if not isinstance(self.scopes,frozenset) or self.scopes != _scope_set(self.policy.requested_scopes):
+        if (type(self.scopes) is not frozenset or any(type(v) is not str for v in self.scopes)
+                or self.scopes != _scope_set(self.policy.requested_scopes)):
             raise TokenDenied("TOKEN_SCOPE_MISMATCH")
         if type(self.generation) is not int or self.generation < 0:
             raise TokenDenied("LEASE_GENERATION_DENIED")
