@@ -63,15 +63,18 @@ class DnseQualification:
     capabilities: AdvertisedCapabilities
 
 def require_discovery_observation(observation: DiscoveryObservation) -> DiscoveryObservation:
-    if (type(observation) is not DiscoveryObservation
-            or type(observation.run) is not int or type(observation.job) is not int
-            or type(observation.checkout) is not str
-            or (observation.run, observation.job, observation.checkout) !=
-            (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
-            or type(observation.capabilities) is not AdvertisedCapabilities
-            or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
-            or observation.authenticated is not False or observation.trading_authorized is not False):
-        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    try:
+        if (type(observation) is not DiscoveryObservation
+                or type(observation.run) is not int or type(observation.job) is not int
+                or type(observation.checkout) is not str
+                or (observation.run, observation.job, observation.checkout) !=
+                (DISCOVERY_RUN, DISCOVERY_JOB, DISCOVERY_CHECKOUT)
+                or type(observation.capabilities) is not AdvertisedCapabilities
+                or any(getattr(observation.capabilities, k) is not True for k in _CAPS)
+                or observation.authenticated is not False or observation.trading_authorized is not False):
+            raise QualificationDenied("DISCOVERY_IDENTITY_DENIED")
+    except AttributeError:
+        raise QualificationDenied("DISCOVERY_IDENTITY_DENIED") from None
     return observation
 
 
