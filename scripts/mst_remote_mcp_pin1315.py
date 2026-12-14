@@ -65,5 +65,8 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
     members = fields(value)
     if len(members) > 256 or len(members) > budget[0]:
         raise ValueError("OFFLINE_PIN_DENIED")
-    return kind, tuple(_pin(getattr(value, f.name), allowed, allow_tuples, depth + 1, budget)
-                       for f in members)
+    try:
+        return kind, tuple(_pin(getattr(value, f.name), allowed, allow_tuples, depth + 1, budget)
+                           for f in members)
+    except AttributeError:
+        raise ValueError("OFFLINE_PIN_DENIED") from None

@@ -36,6 +36,10 @@ def structured_payload(result: dict) -> dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "content" in result and type(result["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
@@ -49,6 +53,10 @@ def content_block(result: dict) -> dict | None:
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "structuredContent" in result and type(result["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if "content" not in result:
         return None
     blocks = result["content"]
@@ -107,6 +115,10 @@ def metadata_presence(result: dict) -> bool:
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "structuredContent" in result and type(result["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
+    if "content" in result and type(result["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if "_meta" not in result:
         return False
     meta = result["_meta"]
