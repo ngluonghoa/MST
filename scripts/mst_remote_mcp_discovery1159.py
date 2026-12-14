@@ -328,7 +328,8 @@ MetadataReader = Callable[[str, RemoteProvider], dict[str, object]]
 def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
                     reader: MetadataReader) -> dict[str, object]:
     if (type(urls) is not tuple or not 1 <= len(urls) <= 3
-            or any(type(url) is not str for url in urls) or len(set(urls)) != len(urls)):
+            or any(type(url) is not str or not 1 <= len(url) <= 2048 for url in urls)
+            or len(set(urls)) != len(urls)):
         raise DiscoveryError("URL_DENIED")
     for url in urls:
         require_provider_url(url, provider)
