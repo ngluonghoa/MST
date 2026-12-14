@@ -68,6 +68,14 @@ def output_kind(schema: dict) -> str:
 def scalar_matches(kind: str, value: object) -> bool:
     if type(kind) is not str:
         return False
+    if kind == "string":
+        if type(value) is not str:
+            return False
+        try:
+            value.encode("utf-8")
+        except UnicodeError:
+            return False
+        return True
     if kind == "number":
         return type(value) is int or (type(value) is float and math.isfinite(value))
     return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
