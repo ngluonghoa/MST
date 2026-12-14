@@ -264,6 +264,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             "User-Agent": "MST-remote-mcp-discovery/1",
         })
         response = connection.getresponse()
+        if type(response.status) is not int:
+            raise DiscoveryError("METADATA_HTTP_DENIED")
         if response.status in (404, 410):
             raise MetadataNotFound("METADATA_NOT_FOUND")
         if response.status != 200:
