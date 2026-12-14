@@ -62,6 +62,7 @@ def content_block(result: dict) -> dict | None:
     blocks = result["content"]
     if type(blocks) is not list or len(blocks) != 1 or type(blocks[0]) is not dict:
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
+    text_content(blocks[0])
     return blocks[0]
 
 
