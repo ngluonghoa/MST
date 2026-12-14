@@ -18,8 +18,9 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
     def consume_text(text: str) -> None:
         if len(text) > budget[1]:
             raise ValueError
-        budget[1] -= len(text)
-        text.encode("utf-8")
+        budget[1] -= len(text.encode("utf-8"))
+        if budget[1] < 0:
+            raise ValueError
     budget[0] -= 1
     if depth > 64 or budget[0] < 0:
         raise ValueError
