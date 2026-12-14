@@ -346,9 +346,15 @@ class InMemoryRefreshGuard:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
             lease = self._checked_lease()
             self._clock(now)
-            self._pending=prepare_refresh(lease,now)
-            self._intent_pin = self._snapshot(self._pending)
-            return self._pending
+            try:
+                pending=prepare_refresh(lease,now)
+                pin=self._snapshot(pending)
+            except BaseException:
+                self._hold()
+                raise
+            self._pending=pending
+            self._intent_pin=pin
+            return pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> TokenLease:
         with self._lock:
