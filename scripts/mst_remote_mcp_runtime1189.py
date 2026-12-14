@@ -381,6 +381,8 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     names = [name.lower() for name, _ in intent.headers]
     if len(set(names)) != len(names):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
+    if sum(len(name) + len(value) for name, value in intent.headers) > 65536:
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
     try:
         if remote_provider(intent.provider).resource != intent.resource:
             raise RuntimeDenied("READ_INTENT_REQUIRED")
