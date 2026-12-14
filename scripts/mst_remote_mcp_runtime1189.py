@@ -206,7 +206,9 @@ class ToolInventory:
 
 
 def require_inventory(inventory: ToolInventory) -> ToolInventory:
-    if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
+    if (type(inventory) is not ToolInventory
+            or not {"tools", "cursors", "pages", "complete"} <= vars(inventory).keys()
+            or type(inventory.tools) is not tuple
             or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
             or len(inventory.cursors) > 5 or type(inventory.pages) is not int
             or not 0 <= inventory.pages <= 5 or type(inventory.complete) is not bool):
