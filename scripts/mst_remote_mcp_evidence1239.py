@@ -100,7 +100,7 @@ def canonical_bytes(obj: dict) -> bytes:
         if text_budget < 0:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     def check(value: object, depth: int = 0) -> None:
-        nonlocal budget
+        nonlocal budget, text_budget
         budget -= 1
         if depth > 64 or budget < 0:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
@@ -115,7 +115,12 @@ def canonical_bytes(obj: dict) -> bytes:
                 check(child, depth + 1)
         elif type(value) is str:
             consume_text(value)
-        elif value is not None and type(value) not in (bool, int, float):
+        elif type(value) is int:
+            digits = max(1, (value.bit_length() * 30103 + 99999) // 100000)
+            text_budget -= digits + int(value < 0)
+            if text_budget < 0:
+                raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        elif value is not None and type(value) not in (bool, float):
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
         if type(obj) is not dict:
