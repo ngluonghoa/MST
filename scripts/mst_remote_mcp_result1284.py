@@ -20,6 +20,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if "content" in obj and type(obj["content"]) is not list:
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
+    if "structuredContent" in obj and type(obj["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     return obj
 
 
