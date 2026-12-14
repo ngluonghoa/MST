@@ -13,7 +13,12 @@ class RuntimeDenied(ValueError):
 
 def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None = None) -> None:
     if budget is None:
-        budget = [65536]
+        budget = [65536, 65536]
+    def consume_text(text: str) -> None:
+        if len(text) > budget[1]:
+            raise ValueError
+        budget[1] -= len(text)
+        text.encode("utf-8")
     budget[0] -= 1
     if depth > 64 or budget[0] < 0:
         raise ValueError
@@ -21,13 +26,13 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
         for key, child in value.items():
             if type(key) is not str:
                 raise ValueError
-            key.encode("utf-8")
+            consume_text(key)
             _require_json_keys(child, depth + 1, budget)
     elif type(value) in (list, tuple):
         for child in value:
             _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
-        value.encode("utf-8")
+        consume_text(value)
     elif value is not None and type(value) not in (bool, int, float):
         raise ValueError
 
@@ -200,7 +205,8 @@ def require_inventory(inventory: ToolInventory) -> ToolInventory:
             for c in inventory.cursors)
             or len(set(inventory.cursors)) != len(inventory.cursors)
             or len(inventory.cursors) != inventory.pages - int(inventory.complete)
-            or len(inventory.tools) > inventory.pages * 100):
+            or len(inventory.tools) > inventory.pages * 100
+            or (inventory.pages == 5 and not inventory.complete)):
         raise RuntimeDenied("INVENTORY_STATE_INVALID")
     for t in inventory.tools:
         if (type(t) is not ListedTool or type(t.name) is not str
@@ -303,7 +309,8 @@ def require_argument_rules(rules: tuple[ArgumentRule,...]) -> None:
 
 def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
     require_argument_rules(rules)
-    if type(args) is not dict or any(type(k) is not str for k in args):
+    if (type(args) is not dict or len(args) != len(rules)
+            or any(type(k) is not str for k in args)):
         raise RuntimeDenied("ARGUMENTS_DENIED")
     names={r.name for r in rules}
     if set(args)!=names:
@@ -369,6 +376,9 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
         raise RuntimeDenied("READ_INTENT_REQUIRED") from None
     obj=rpc_result(body,intent.request_id)
     if not set(obj) <= {"structuredContent", "content", "isError", "_meta"}:
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
+    if (("content" in obj and type(obj["content"]) is not list)
+            or ("_meta" in obj and type(obj["_meta"]) is not dict)):
         raise RuntimeDenied("TOOL_RESULT_DENIED")
     error=obj.get("isError",False)
     if type(error) is not bool or error:

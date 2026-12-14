@@ -118,8 +118,18 @@ class SecretTokens:
 
 
 def _require_token_object(obj: dict[str, object]) -> None:
-    if type(obj) is not dict or any(type(key) is not str for key in obj):
+    if type(obj) is not dict or len(obj)>65536:
         raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    budget=65536
+    try:
+        for key in obj:
+            if type(key) is not str or len(key)>budget:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+            budget-=len(key.encode("utf-8"))
+            if budget<0:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    except UnicodeError:
+        raise TokenDenied("TOKEN_RESPONSE_INVALID") from None
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         if any(k in obj for k in ("access_token","refresh_token","token_type")):
             raise TokenDenied("TOKEN_RESPONSE_AMBIGUOUS")
@@ -346,9 +356,15 @@ class InMemoryRefreshGuard:
                 raise TokenDenied("REFRESH_GUARD_HOLD")
             lease = self._checked_lease()
             self._clock(now)
-            self._pending=prepare_refresh(lease,now)
-            self._intent_pin = self._snapshot(self._pending)
-            return self._pending
+            try:
+                pending=prepare_refresh(lease,now)
+                pin=self._snapshot(pending)
+            except BaseException:
+                self._hold()
+                raise
+            self._pending=pending
+            self._intent_pin=pin
+            return pending
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> TokenLease:
         with self._lock:
