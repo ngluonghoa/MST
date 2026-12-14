@@ -36,6 +36,10 @@ def structured_payload(result: dict) -> dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "content" in result and type(result["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
