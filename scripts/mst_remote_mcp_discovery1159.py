@@ -198,9 +198,10 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
     if key not in metadata:
         return False
     items = metadata[key]
-    if (type(items) is not list or any(type(item) is not str or not 1 <= len(item) <= 256
-                or not re.fullmatch(r"[!-~]+", item) for item in items)
-            or len(items) > 100 or len(set(items)) != len(items)):
+    if (type(items) is not list or len(items) > 100
+            or any(type(item) is not str or not 1 <= len(item) <= 256
+                   or not re.fullmatch(r"[!-~]+", item) for item in items)
+            or len(set(items)) != len(items)):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     return value in items
 
@@ -233,8 +234,9 @@ def advertised_capabilities(metadata: dict[str, object],
 def require_utf8_media_type(value: object, allowed: tuple[str, ...]) -> str:
     """Bounded UTF-8 media subset; reject ambiguous or unsupported parameters."""
     if (type(allowed) is not tuple or not 1 <= len(allowed) <= 16
-            or any(type(item) is not str or not re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", item)
-                   or len(item) > 128 for item in allowed)
+            or any(type(item) is not str or not 1 <= len(item) <= 128
+                   or not re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", item)
+                   for item in allowed)
             or len(set(allowed)) != len(allowed)):
         raise DiscoveryError("MEDIA_TYPE_DENIED")
     if type(value) is not str or not value.isascii() or len(value) > 256:
@@ -287,6 +289,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         if any(len(value) > 4096 or not re.fullmatch(r"[\t -~]*", value)
                for _, value in headers):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
+        if sum(len(name) + len(value) for name, value in headers) > 65536:
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
@@ -326,7 +330,8 @@ MetadataReader = Callable[[str, RemoteProvider], dict[str, object]]
 def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
                     reader: MetadataReader) -> dict[str, object]:
     if (type(urls) is not tuple or not 1 <= len(urls) <= 3
-            or any(type(url) is not str for url in urls) or len(set(urls)) != len(urls)):
+            or any(type(url) is not str or not 1 <= len(url) <= 2048 for url in urls)
+            or len(set(urls)) != len(urls)):
         raise DiscoveryError("URL_DENIED")
     for url in urls:
         require_provider_url(url, provider)

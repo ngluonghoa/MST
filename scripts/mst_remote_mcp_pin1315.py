@@ -25,11 +25,21 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         raise ValueError("OFFLINE_PIN_DENIED")
     kind = type(value)
     if kind in (str, bytes):
-        budget[1] -= len(value)
+        if len(value) > budget[1]:
+            raise ValueError("OFFLINE_PIN_DENIED")
+        try:
+            budget[1] -= len(value.encode("utf-8")) if kind is str else len(value)
+        except UnicodeError:
+            raise ValueError("OFFLINE_PIN_DENIED") from None
         if budget[1] < 0:
             raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
-    if value is None or kind in (bool, int):
+    if kind is int:
+        budget[1] -= max(1, (value.bit_length() + 7) // 8)
+        if budget[1] < 0:
+            raise ValueError("OFFLINE_PIN_DENIED")
+        return kind, value
+    if value is None or kind is bool:
         return kind, value
     if kind is datetime and isinstance(value, datetime) and value.tzinfo is timezone.utc:
         return kind, value
@@ -37,14 +47,26 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         budget[0] -= len(value)
         if len(value) > 256 or budget[0] < 0 or any(type(v) is not str for v in value):
             raise ValueError("OFFLINE_PIN_DENIED")
-        budget[1] -= sum(len(v) for v in value)
-        if budget[1] < 0:
-            raise ValueError("OFFLINE_PIN_DENIED")
+        for member in value:
+            if len(member) > budget[1]:
+                raise ValueError("OFFLINE_PIN_DENIED")
+            try:
+                budget[1] -= len(member.encode("utf-8"))
+            except UnicodeError:
+                raise ValueError("OFFLINE_PIN_DENIED") from None
+            if budget[1] < 0:
+                raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
     if allow_tuples and kind is tuple and isinstance(value, tuple) and len(value) <= 256:
         return kind, tuple(_pin(v, allowed, True, depth + 1, budget)
                            for v in value)
     if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
         raise ValueError("OFFLINE_PIN_DENIED")
-    return kind, tuple(_pin(getattr(value, f.name), allowed, allow_tuples, depth + 1, budget)
-                       for f in fields(value))
+    members = fields(value)
+    if len(members) > 256 or len(members) > budget[0]:
+        raise ValueError("OFFLINE_PIN_DENIED")
+    try:
+        return kind, tuple(_pin(getattr(value, f.name), allowed, allow_tuples, depth + 1, budget)
+                           for f in members)
+    except AttributeError:
+        raise ValueError("OFFLINE_PIN_DENIED") from None

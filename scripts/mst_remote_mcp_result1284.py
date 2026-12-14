@@ -20,6 +20,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
     if "content" in obj and type(obj["content"]) is not list:
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
+    if "structuredContent" in obj and type(obj["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     return obj
 
 
@@ -34,6 +36,10 @@ def structured_payload(result: dict) -> dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "content" in result and type(result["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
@@ -45,6 +51,12 @@ def structured_payload(result: dict) -> dict:
 def content_block(result: dict) -> dict | None:
     if not _direct_result_shape(result):
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "structuredContent" in result and type(result["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if "content" not in result:
         return None
     blocks = result["content"]
@@ -54,7 +66,7 @@ def content_block(result: dict) -> dict | None:
 
 
 def text_content(block: dict) -> str:
-    if (type(block) is not dict or any(type(k) is not str for k in block)
+    if (type(block) is not dict or len(block) != 2 or any(type(k) is not str for k in block)
             or set(block) != {"type", "text"} or type(block.get("type")) is not str
             or block.get("type") != "text" or type(block.get("text")) is not str):
         raise ResultDenied("RESULT_TEXT_BLOCK_UNSUPPORTED")
@@ -101,6 +113,12 @@ def content_matches(data: dict, text_obj: dict) -> str:
 def metadata_presence(result: dict) -> bool:
     if not _direct_result_shape(result):
         raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
+    if "structuredContent" in result and type(result["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
+    if "content" in result and type(result["content"]) is not list:
+        raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if "_meta" not in result:
         return False
     meta = result["_meta"]
