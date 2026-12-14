@@ -33,6 +33,9 @@ class RegistrationPolicy:
             raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
         p = remote_provider(self.provider)
         e = self.endpoints
+        if any(type(getattr(e, key, None)) is not str for key in
+               ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint")):
+            raise RegistrationDenied("REGISTRATION_ENDPOINT_DENIED")
         for url in (e.issuer, e.authorization_endpoint, e.token_endpoint, e.registration_endpoint):
             try:
                 require_provider_url(url, p)
