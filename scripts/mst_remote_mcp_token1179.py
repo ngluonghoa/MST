@@ -145,7 +145,7 @@ def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
     require_token_policy(policy)
     _require_token_object(obj)
     kind=obj.get("token_type")
-    if type(kind) is not str or kind.lower() != "bearer":
+    if type(kind) is not str or len(kind) != 6 or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
     access=_token_string(obj.get("access_token"),bearer=True)
     refresh=None
