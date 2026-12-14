@@ -221,6 +221,8 @@ def append_page(inventory: ToolInventory, body: bytes, request_id: int,
         raise RuntimeDenied("INVENTORY_TOOL_LIMIT_OR_DUPLICATE")
     if cursor is not None and cursor in inventory.cursors:
         raise RuntimeDenied("INVENTORY_CURSOR_CYCLE")
+    if cursor is not None and inventory.pages == 4:
+        raise RuntimeDenied("INVENTORY_PAGE_LIMIT")
     return ToolInventory(inventory.tools+tools,inventory.cursors+((cursor,) if cursor else ()),inventory.pages+1,cursor is None)
 
 
