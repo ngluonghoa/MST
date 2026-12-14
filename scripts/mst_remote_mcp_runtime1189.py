@@ -377,6 +377,9 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     obj=rpc_result(body,intent.request_id)
     if not set(obj) <= {"structuredContent", "content", "isError", "_meta"}:
         raise RuntimeDenied("TOOL_RESULT_DENIED")
+    if (("content" in obj and type(obj["content"]) is not list)
+            or ("_meta" in obj and type(obj["_meta"]) is not dict)):
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
     error=obj.get("isError",False)
     if type(error) is not bool or error:
         raise RuntimeDenied("TOOL_RESULT_DENIED")
