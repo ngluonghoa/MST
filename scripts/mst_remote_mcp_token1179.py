@@ -123,6 +123,10 @@ class SecretTokens:
 def _require_token_object(obj: dict[str, object]) -> None:
     if type(obj) is not dict or any(type(key) is not str for key in obj):
         raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    if "error" in obj:
+        if any(k in obj for k in ("access_token","refresh_token","token_type")):
+            raise TokenDenied("TOKEN_RESPONSE_AMBIGUOUS")
+        raise TokenDenied("TOKEN_GRANT_DENIED")
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
