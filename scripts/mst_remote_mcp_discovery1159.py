@@ -150,7 +150,7 @@ def issuer_metadata_urls(issuer: str, provider: RemoteProvider) -> tuple[str, ..
     candidates = (origin + "/.well-known/oauth-authorization-server" + path,
                   origin + "/.well-known/openid-configuration" + path,
                   origin + path + "/.well-known/openid-configuration")
-    return tuple(dict.fromkeys(candidates))
+    return tuple(require_provider_url(url, provider) for url in dict.fromkeys(candidates))
 
 
 @dataclass(frozen=True)
