@@ -97,9 +97,21 @@ def canonical_bytes(obj: dict) -> bytes:
         nonlocal text_budget
         if len(value) > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        text_budget -= len(value.encode("utf-8"))
-        if text_budget < 0:
+        utf8_size = len(value.encode("utf-8"))
+        if utf8_size > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        escaped_size = 0
+        for ch in value:
+            code = ord(ch)
+            if ch in ('"', '\\', '\b', '\f', '\n', '\r', '\t'):
+                escaped_size += 2
+            elif code < 32 or code >= 127:
+                escaped_size += 12 if code > 65535 else 6
+            else:
+                escaped_size += 1
+            if escaped_size > text_budget:
+                raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        text_budget -= escaped_size
     def check(value: object, depth: int = 0) -> None:
         nonlocal budget, text_budget
         budget -= 1
