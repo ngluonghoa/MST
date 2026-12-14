@@ -157,7 +157,7 @@ def object_children(schema: dict, value: object) -> tuple:
 
 def _array_shape(schema: dict) -> tuple:
     item = schema.get("items")
-    if type(item) is not dict or any(type(k) is not str for k in item):
+    if type(item) is not dict or len(item) > 7 or any(type(k) is not str for k in item):
         raise OutputDenied("OUTPUT_ITEMS_DENIED")
     low, high = _bounds(schema, "minItems", "maxItems", "integer")
     return item, low, high
