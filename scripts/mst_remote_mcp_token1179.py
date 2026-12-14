@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import hmac
+import math
 import re
 from urllib.parse import urlencode
 
@@ -139,6 +140,58 @@ def _require_token_object(obj: dict[str, object]) -> None:
         raise TokenDenied("TOKEN_GRANT_DENIED")
     if any(k in obj for k in ("id_token", "issued_token_type")):
         raise TokenDenied("TOKEN_CREDENTIAL_UNSUPPORTED")
+    _require_token_extensions(obj)
+
+
+def _require_token_extensions(obj: dict[str, object]) -> None:
+    # Direct callers may not have passed through the JSON decoder. Unknown
+    # extension values remain ignored, but must be bounded JSON values.
+    known = {"access_token", "refresh_token", "token_type", "expires_in", "scope"}
+    budget = 65536
+    text_budget = 65536
+    def consume_text(value: str) -> None:
+        nonlocal text_budget
+        if len(value) > text_budget:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        text_budget -= len(value.encode("utf-8"))
+        if text_budget < 0:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    def check(value: object, depth: int) -> None:
+        nonlocal budget, text_budget
+        budget -= 1
+        if budget < 0 or depth > 64:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        if type(value) is dict:
+            if len(value) > budget:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+            for key, child in value.items():
+                if type(key) is not str:
+                    raise TokenDenied("TOKEN_RESPONSE_INVALID")
+                consume_text(key)
+                check(child, depth + 1)
+        elif type(value) is list:
+            if len(value) > budget:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+            for child in value:
+                check(child, depth + 1)
+        elif type(value) is str:
+            consume_text(value)
+        elif type(value) is int:
+            text_budget -= max(1, (value.bit_length() * 30103 + 99999) // 100000) + int(value < 0)
+            if text_budget < 0:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        elif type(value) is float:
+            if not math.isfinite(value):
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        elif value is not None and type(value) is not bool:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    try:
+        for key, child in obj.items():
+            if key not in known:
+                consume_text(key)
+                check(child, 0)
+    except (UnicodeError, RecursionError):
+        raise TokenDenied("TOKEN_RESPONSE_INVALID") from None
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
