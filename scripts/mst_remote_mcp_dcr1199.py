@@ -44,8 +44,8 @@ class RegistrationPolicy:
         if len({e.authorization_endpoint, e.token_endpoint, e.registration_endpoint}) != 3:
             raise RegistrationDenied("REGISTRATION_ENDPOINT_COLLISION")
         c = self.capabilities
-        if type(c) is not AdvertisedCapabilities or type(c.refresh_token) is not bool or not all(
-            getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
+        if type(c) is not AdvertisedCapabilities or type(getattr(c, "refresh_token", None)) is not bool or not all(
+            getattr(c, k, None) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
         if (type(self.allow_refresh) is not bool or (self.allow_refresh and
