@@ -276,7 +276,10 @@ def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: To
     require_inventory(inventory)
     if type(review) is not ReviewedReadTool:
         raise RuntimeDenied("REVIEWED_TOOL_INVALID")
-    ReviewedReadTool.__post_init__(review)
+    try:
+        ReviewedReadTool.__post_init__(review)
+    except AttributeError:
+        raise RuntimeDenied("REVIEWED_TOOL_INVALID") from None
     if type(provider) is not str or review.provider != provider or not inventory.complete:
         raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
     matches=[t for t in inventory.tools if t.name==review.name]
