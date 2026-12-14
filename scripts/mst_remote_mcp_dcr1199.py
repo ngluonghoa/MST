@@ -48,7 +48,7 @@ class RegistrationPolicy:
             getattr(c, k, None) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
-        if (type(self.allow_refresh) is not bool or (self.allow_refresh and
+        if ("allow_refresh" not in vars(self) or type(self.allow_refresh) is not bool or (self.allow_refresh and
                 (self.provider != "DNSE" or c.refresh_token is not True))):
             raise RegistrationDenied("REGISTRATION_REFRESH_DENIED")
 
