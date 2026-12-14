@@ -30,7 +30,7 @@ _PROVIDERS = {
 
 def remote_provider(name: str) -> RemoteProvider:
     """Offline request-intent registry; no live provider authorization."""
-    if type(name) is not str or name not in _PROVIDERS:
+    if type(name) is not str or not 1 <= len(name) <= max(map(len, _PROVIDERS)) or name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     resource, host = _PROVIDERS[name]
     return RemoteProvider(name, resource, host)
