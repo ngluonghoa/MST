@@ -283,6 +283,8 @@ class ArgumentRule:
         typ=str if self.kind=="string" else int
         if any(type(v) is not typ or (isinstance(v,str) and (not v.isascii() or not 1<=len(v)<=128 or any(ord(c)<32 or ord(c)==127 for c in v))) for v in self.allowed):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
+        if typ is int and any(abs(v) > 2**53-1 for v in self.allowed):
+            raise RuntimeDenied("ARGUMENT_RULE_INVALID")
         if len(set(self.allowed)) != len(self.allowed):
             raise RuntimeDenied("ARGUMENT_RULE_INVALID")
 
@@ -366,6 +368,8 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     except DiscoveryError:
         raise RuntimeDenied("READ_INTENT_REQUIRED") from None
     obj=rpc_result(body,intent.request_id)
+    if not set(obj) <= {"structuredContent", "content", "isError", "_meta"}:
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
     error=obj.get("isError",False)
     if type(error) is not bool or error:
         raise RuntimeDenied("TOOL_RESULT_DENIED")

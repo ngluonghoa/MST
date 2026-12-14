@@ -27,7 +27,8 @@ def output_rows(body: bytes, request_id: int) -> tuple[tuple[str, bytes | None],
     return tuple(rows)
 
 def load_output(body: bytes, digest: str) -> dict:
-    if (type(body) is not bytes or type(digest) is not str
+    if (type(body) is not bytes or not 0 < len(body) <= 65536
+            or type(digest) is not str
             or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or sha256(body).hexdigest() != digest):
         raise OutputDenied("OUTPUT_IDENTITY_DENIED")
