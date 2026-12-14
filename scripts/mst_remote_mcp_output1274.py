@@ -145,7 +145,10 @@ def object_children(schema: dict, value: object) -> tuple:
     props, required, extra = _object_shape(schema)
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
-    return tuple((props[k], v) for k, v in value.items() if k in props)
+    children = tuple((props[k], v) for k, v in value.items() if k in props)
+    for child, _ in children:
+        output_kind(child)
+    return children
 
 def _array_shape(schema: dict) -> tuple:
     item = schema.get("items")
