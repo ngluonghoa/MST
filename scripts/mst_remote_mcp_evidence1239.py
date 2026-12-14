@@ -189,7 +189,7 @@ _PROVIDERS=("SSI","DNSE","VCBS")
 _SCHEMA="mst.public_mcp.metadata.v1"
 
 def _identity(run:int,attempt:int,checkout:str) -> None:
-    if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
+    if (type(run) is not int or not 1 <= run <= 2**63 - 1 or type(attempt) is not int or attempt!=1
             or type(checkout) is not str or not re.fullmatch(r"[0-9a-f]{40}",checkout)
             or checkout=="0"*40):
         raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")
