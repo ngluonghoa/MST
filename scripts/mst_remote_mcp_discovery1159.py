@@ -316,7 +316,7 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
 def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dict[str, object]:
     """Emit only fixed statuses and flags, never remote bodies, URLs or tokens."""
     report: dict[str, object] = {
-        "provider": name if name in ("SSI", "DNSE", "VCBS") else "UNKNOWN",
+        "provider": name if type(name) is str and name in _PROVIDERS else "UNKNOWN",
         "status": "HOLD", "authenticated": False, "live_market_data_read": False,
         "retention_authorized": False, "cache_publication_authorized": False,
         "trading_authorized": False,
