@@ -198,7 +198,8 @@ def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
         raise HttpDenied("HTTP_SESSION_MISMATCH")
 
 def require_bound_session(bound: BoundSession) -> BoundSession:
-    if (type(bound) is not BoundSession or type(bound.ready) is not bool
+    if (type(bound) is not BoundSession or not {"ready", "last_id", "session"} <= vars(bound).keys()
+            or type(bound.ready) is not bool
             or type(bound.last_id) is not int or not 1 <= bound.last_id <= 2**31-1):
         raise HttpDenied("HTTP_SESSION_STATE_DENIED")
     require_legacy_session(bound.session)
