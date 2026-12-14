@@ -290,8 +290,9 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
 
 def rotated_lease(old: TokenLease, intent: RefreshIntent, body: bytes,
                   received: datetime) -> TokenLease:
-    if (type(intent) is not RefreshIntent or type(intent.endpoint) is not str
-            or type(intent.generation) is not int or type(intent.body) is not bytes
+    if (type(intent) is not RefreshIntent or type(getattr(intent, "endpoint", None)) is not str
+            or type(getattr(intent, "generation", None)) is not int
+            or type(getattr(intent, "body", None)) is not bytes
             or intent != prepare_refresh(old,received)):
         raise TokenDenied("REFRESH_INTENT_MISMATCH")
     obj=token_response(body)
