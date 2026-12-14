@@ -33,6 +33,9 @@ class RegistrationPolicy:
             raise RegistrationDenied("REGISTRATION_PROVIDER_DENIED")
         p = remote_provider(self.provider)
         e = self.endpoints
+        if any(type(getattr(e, key, None)) is not str for key in
+               ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint")):
+            raise RegistrationDenied("REGISTRATION_ENDPOINT_DENIED")
         for url in (e.issuer, e.authorization_endpoint, e.token_endpoint, e.registration_endpoint):
             try:
                 require_provider_url(url, p)
@@ -41,8 +44,8 @@ class RegistrationPolicy:
         if len({e.authorization_endpoint, e.token_endpoint, e.registration_endpoint}) != 3:
             raise RegistrationDenied("REGISTRATION_ENDPOINT_COLLISION")
         c = self.capabilities
-        if type(c) is not AdvertisedCapabilities or type(c.refresh_token) is not bool or not all(
-            getattr(c, k) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
+        if type(c) is not AdvertisedCapabilities or type(getattr(c, "refresh_token", None)) is not bool or not all(
+            getattr(c, k, None) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
         if (type(self.allow_refresh) is not bool or (self.allow_refresh and
@@ -134,7 +137,8 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
         if type(expected[key]) is list:
-            if type(value) is not list or any(type(item) is not str for item in value):
+            if (type(value) is not list or len(value) != len(expected[key])
+                    or any(type(item) is not str for item in value)):
                 raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
         elif type(value) is not str:
             raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
@@ -143,8 +147,10 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
     """Offline parser: caller bytes do not attest transport provenance."""
-    if (type(intent) is not RegistrationIntent or type(intent.body) is not bytes
-            or type(intent.endpoint) is not str or type(intent.content_type) is not str
+    if (type(intent) is not RegistrationIntent or type(getattr(intent, "body", None)) is not bytes
+            or type(getattr(intent, "endpoint", None)) is not str
+            or type(intent.content_type) is not str
+            or type(getattr(intent, "binding", None)) is not RedirectBinding
             or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
     obj=registration_response(status,content_type,body)

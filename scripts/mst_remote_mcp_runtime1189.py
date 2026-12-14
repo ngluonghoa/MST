@@ -219,8 +219,9 @@ def require_inventory(inventory: ToolInventory) -> ToolInventory:
             or (inventory.pages == 5 and not inventory.complete)):
         raise RuntimeDenied("INVENTORY_STATE_INVALID")
     for t in inventory.tools:
-        if (type(t) is not ListedTool or type(t.name) is not str
-                or not _TOOL_NAME.fullmatch(t.name) or type(t.schema_sha256) is not str
+        if (type(t) is not ListedTool or type(getattr(t, "name", None)) is not str
+                or not _TOOL_NAME.fullmatch(t.name)
+                or type(getattr(t, "schema_sha256", None)) is not str
                 or not re.fullmatch(r"[0-9a-f]{64}", t.schema_sha256)):
             raise RuntimeDenied("INVENTORY_TOOL_INVALID")
     if len({t.name for t in inventory.tools}) != len(inventory.tools):
@@ -275,7 +276,10 @@ def require_reviewed_tool(review: ReviewedReadTool, provider: str, inventory: To
     require_inventory(inventory)
     if type(review) is not ReviewedReadTool:
         raise RuntimeDenied("REVIEWED_TOOL_INVALID")
-    ReviewedReadTool.__post_init__(review)
+    try:
+        ReviewedReadTool.__post_init__(review)
+    except AttributeError:
+        raise RuntimeDenied("REVIEWED_TOOL_INVALID") from None
     if type(provider) is not str or review.provider != provider or not inventory.complete:
         raise RuntimeDenied("TOOL_REVIEW_UNVERIFIED")
     matches=[t for t in inventory.tools if t.name==review.name]
@@ -365,9 +369,11 @@ def prepare_read_call(lease: TokenLease, session: LegacySession, review: Reviewe
 
 def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],dict[str,object]]:
     """Caller-supplied response; no source semantics or transport authenticity proof."""
-    if (type(intent) is not ReadCallIntent or type(intent.provider) is not str
-            or type(intent.resource) is not str or type(intent.body) is not bytes
-            or len(intent.body) > 65536 or type(intent.headers) is not tuple):
+    if (type(intent) is not ReadCallIntent or type(getattr(intent, "provider", None)) is not str
+            or type(getattr(intent, "resource", None)) is not str
+            or type(getattr(intent, "body", None)) is not bytes
+            or len(intent.body) > 65536 or type(getattr(intent, "headers", None)) is not tuple
+            or not hasattr(intent, "request_id")):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
             or any(type(v) is not str for v in row) for row in intent.headers)):

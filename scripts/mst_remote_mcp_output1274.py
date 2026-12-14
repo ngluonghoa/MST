@@ -153,8 +153,7 @@ def object_children(schema: dict, value: object) -> tuple:
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
     for child in props.values():
         output_kind(child)
-    if extra:
-        _payload_budget({k: v for k, v in value.items() if k not in props})
+    _payload_budget(value)
     return tuple((props[k], v) for k, v in value.items() if k in props)
 
 def _array_shape(schema: dict) -> tuple:
@@ -173,6 +172,7 @@ def array_children(schema: dict, value: object) -> tuple:
     output_kind(item)
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
+    _payload_budget(value)
     return tuple((item, v) for v in value)
 
 def prepare_output(body: bytes, digest: str) -> dict:
