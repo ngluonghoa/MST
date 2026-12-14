@@ -276,6 +276,9 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
         if any(not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}", name)
                for name, _ in headers):
             raise DiscoveryError("METADATA_CONTENT_DENIED")
+        if any(len(value) > 4096 or not re.fullmatch(r"[\t -~]*", value)
+               for _, value in headers):
+            raise DiscoveryError("METADATA_CONTENT_DENIED")
         for key in ("content-type", "content-encoding", "content-length", "transfer-encoding"):
             if sum(name.lower() == key for name, _ in headers) > 1:
                 raise DiscoveryError("METADATA_CONTENT_DENIED")
