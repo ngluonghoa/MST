@@ -204,7 +204,7 @@ class TokenLease:
                 or any(type(v) is not str for v in self.scopes)
                 or self.scopes != _scope_set(self.policy.requested_scopes)):
             raise TokenDenied("TOKEN_SCOPE_MISMATCH")
-        if type(self.generation) is not int or self.generation < 0:
+        if type(self.generation) is not int or not 0 <= self.generation <= 2**63 - 1:
             raise TokenDenied("LEASE_GENERATION_DENIED")
         if self.secrets.refresh_token is not None and not self.policy.allow_refresh:
             raise TokenDenied("REFRESH_NOT_APPROVED")
