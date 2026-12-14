@@ -66,6 +66,16 @@ def output_kind(schema: dict) -> str:
 
 
 def scalar_matches(kind: str, value: object) -> bool:
+    if type(kind) is not str:
+        return False
+    if kind == "string":
+        if type(value) is not str:
+            return False
+        try:
+            value.encode("utf-8")
+        except UnicodeError:
+            return False
+        return True
     if kind == "number":
         return type(value) is int or (type(value) is float and math.isfinite(value))
     return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
@@ -106,12 +116,22 @@ def scalar_constraints(schema: dict, value: object) -> None:
     if values is not None and value not in values:
         raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
 
+def _valid_field(value: object) -> bool:
+    if type(value) is not str or not 1 <= len(value) <= 128:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
 def _object_shape(schema: dict) -> tuple[dict, list, bool]:
     props, required, extra = schema.get("properties", {}), schema.get("required", []), schema.get("additionalProperties", True)
     if (type(props) is not dict or len(props) > 100
-            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in props)
+            or any(not _valid_field(k) for k in props)
             or type(required) is not list or len(required) > 100
-            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in required)
+            or any(not _valid_field(k) for k in required)
             or len(set(required)) != len(required) or type(extra) is not bool
             or (not extra and not set(required) <= set(props))):
         raise OutputDenied("OUTPUT_OBJECT_SHAPE_DENIED")
@@ -119,12 +139,17 @@ def _object_shape(schema: dict) -> tuple[dict, list, bool]:
 
 
 def object_children(schema: dict, value: object) -> tuple:
-    if output_kind(schema) != "object" or type(value) is not dict or len(value) > 100:
+    if (output_kind(schema) != "object" or type(value) is not dict or len(value) > 100
+            or any(not _valid_field(k) for k in value)):
         raise OutputDenied("OUTPUT_OBJECT_DENIED")
+    _enum(schema, "object")
     props, required, extra = _object_shape(schema)
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
-    return tuple((props[k], v) for k, v in value.items() if k in props)
+    children = tuple((props[k], v) for k, v in value.items() if k in props)
+    for child, _ in children:
+        output_kind(child)
+    return children
 
 def _array_shape(schema: dict) -> tuple:
     item = schema.get("items")
@@ -137,7 +162,9 @@ def _array_shape(schema: dict) -> tuple:
 def array_children(schema: dict, value: object) -> tuple:
     if output_kind(schema) != "array" or type(value) is not list or len(value) > 250:
         raise OutputDenied("OUTPUT_ARRAY_DENIED")
+    _enum(schema, "array")
     item, low, high = _array_shape(schema)
+    output_kind(item)
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
     return tuple((item, v) for v in value)
