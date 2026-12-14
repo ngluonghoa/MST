@@ -117,7 +117,8 @@ class LegacySession:
                 or type(self.capabilities.version) is not str
                 or self.capabilities.version not in _LEGACY_VERSIONS
                 or type(self.capabilities.tools_supported) is not bool
-                or type(self.capabilities.list_changed) is not bool):
+                or type(self.capabilities.list_changed) is not bool
+                or (self.capabilities.list_changed and not self.capabilities.tools_supported)):
             raise RuntimeDenied("SESSION_INVALID")
         if self.session_id is not None and (type(self.session_id) is not str or not _SESSION.fullmatch(self.session_id)):
             raise RuntimeDenied("SESSION_ID_DENIED")
