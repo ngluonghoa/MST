@@ -124,6 +124,8 @@ def _require_token_object(obj: dict[str, object]) -> None:
         if any(k in obj for k in ("access_token","refresh_token","token_type")):
             raise TokenDenied("TOKEN_RESPONSE_AMBIGUOUS")
         raise TokenDenied("TOKEN_GRANT_DENIED")
+    if any(k in obj for k in ("id_token", "issued_token_type")):
+        raise TokenDenied("TOKEN_CREDENTIAL_UNSUPPORTED")
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
