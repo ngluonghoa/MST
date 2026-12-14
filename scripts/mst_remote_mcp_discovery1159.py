@@ -133,7 +133,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     if type(provider) is not RemoteProvider or not hasattr(provider, "resource"):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     require_provider_url(provider.resource, provider)
-    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
+    if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
@@ -172,7 +172,7 @@ def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvide
 def authorization_metadata(metadata: dict[str, object], issuer: str,
                            provider: RemoteProvider) -> AuthorizationMetadata:
     require_provider_url(issuer, provider)
-    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
+    if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
@@ -209,7 +209,7 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
-    if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
+    if (type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     if (not all(hasattr(endpoints, name) for name in
