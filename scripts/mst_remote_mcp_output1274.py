@@ -208,7 +208,7 @@ def _payload_budget(value: object) -> None:
         if count > 4096 or depth > 8:
             raise OutputDenied("OUTPUT_PAYLOAD_BUDGET_DENIED")
         if type(node) is dict:
-            if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
+            if len(node) > 100 or any(not isinstance(k, str) or (type(k) is str and len(k) > 128) for k in node):
                 raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
             try:
                 for key in node:
