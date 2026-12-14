@@ -130,7 +130,7 @@ def registered_client_id(obj: dict[str, object]) -> str:
 
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
     expected=registration_metadata(binding)
-    if type(obj) is not dict or any(type(key) is not str for key in obj):
+    if type(obj) is not dict or len(obj) > 65536 or any(type(key) is not str for key in obj):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
