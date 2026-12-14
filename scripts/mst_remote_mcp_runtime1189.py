@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import re
 from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
 
@@ -33,6 +34,8 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
             _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
         consume_text(value)
+    elif type(value) is float and not math.isfinite(value):
+        raise ValueError
     elif value is not None and type(value) not in (bool, int, float):
         raise ValueError
 
