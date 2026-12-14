@@ -203,6 +203,7 @@ class CallbackCode:
     def __post_init__(self) -> None:
         if type(self.code) is not str or not re.fullmatch(r"[!-~]{1,2048}",self.code):
             raise OAuthDenied("CALLBACK_CODE_DENIED")
+        require_session(self.session)
 
 
 def validate_callback(session: AuthorizationSession, received_uri: str, now: datetime,
