@@ -219,8 +219,9 @@ def require_inventory(inventory: ToolInventory) -> ToolInventory:
             or (inventory.pages == 5 and not inventory.complete)):
         raise RuntimeDenied("INVENTORY_STATE_INVALID")
     for t in inventory.tools:
-        if (type(t) is not ListedTool or type(t.name) is not str
-                or not _TOOL_NAME.fullmatch(t.name) or type(t.schema_sha256) is not str
+        if (type(t) is not ListedTool or type(getattr(t, "name", None)) is not str
+                or not _TOOL_NAME.fullmatch(t.name)
+                or type(getattr(t, "schema_sha256", None)) is not str
                 or not re.fullmatch(r"[0-9a-f]{64}", t.schema_sha256)):
             raise RuntimeDenied("INVENTORY_TOOL_INVALID")
     if len({t.name for t in inventory.tools}) != len(inventory.tools):
