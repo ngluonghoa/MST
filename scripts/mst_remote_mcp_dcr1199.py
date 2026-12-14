@@ -108,13 +108,15 @@ def registration_response(status: int, content_type: str, body: bytes) -> dict[s
         obj=decode_metadata(body)
     except DiscoveryError:
         raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID") from None
-    if "error" in obj or "error_description" in obj:
+    if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
     return obj
 
 def registered_client_id(obj: dict[str, object]) -> str:
     if type(obj) is not dict or any(type(key) is not str for key in obj):
         raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID")
+    if any(k in obj for k in ("error", "error_description", "error_uri")):
+        raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
     value=obj.get("client_id")
     if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
         raise RegistrationDenied("REGISTRATION_CLIENT_ID_DENIED")
@@ -126,6 +128,8 @@ def registered_client_id(obj: dict[str, object]) -> str:
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
     expected=registration_metadata(binding)
     if type(obj) is not dict or any(type(key) is not str for key in obj):
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+    if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
