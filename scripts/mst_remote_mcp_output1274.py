@@ -203,6 +203,13 @@ def _payload_budget(value: object) -> None:
         if type(node) is dict:
             if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
                 raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
+            try:
+                for key in node:
+                    if type(key) is not str:
+                        raise ValueError
+                    key.encode("utf-8")
+            except (ValueError, UnicodeError):
+                raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
             stack.extend((v, depth + 1) for v in node.values())
         elif type(node) is list:
             if len(node) > 250:
