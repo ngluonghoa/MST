@@ -231,6 +231,11 @@ def _payload_budget(value: object) -> None:
             text_budget -= len(node.encode("utf-8"))
             if text_budget < 0:
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
+        elif type(node) is int:
+            digits = max(1, (node.bit_length() * 30103 + 99999) // 100000)
+            text_budget -= digits + int(node < 0)
+            if text_budget < 0:
+                raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
 
 
 def validate_output(body: bytes, digest: str, value: dict) -> None:
