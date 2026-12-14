@@ -72,7 +72,7 @@ _METHODS=frozenset({"initialize","tools/list","tools/call"})
 def rpc_request(request_id: int, method: str, params: dict[str,object]) -> bytes:
     if type(request_id) is not int or not 1 <= request_id <= 2**31-1:
         raise RuntimeDenied("REQUEST_ID_DENIED")
-    if type(method) is not str or method not in _METHODS or type(params) is not dict:
+    if type(method) is not str or len(method) != 10 or method not in _METHODS or type(params) is not dict:
         raise RuntimeDenied("METHOD_DENIED")
     return encode_message({"jsonrpc":"2.0","id":request_id,"method":method,"params":params})
 
