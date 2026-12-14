@@ -36,6 +36,7 @@ def observed_bundle(run: int, job: int, artifact: int, checkout: str,
     """Match the independently inspected public projection bytes; not live attestation."""
     if (any(type(x) is not int for x in (run, job, artifact))
             or type(checkout) is not str or type(body) is not bytes
+            or not 0 < len(body) <= 65536
             or (run, job, artifact, checkout) != (RUN, JOB, ARTIFACT, CHECKOUT)
             or sha256(body).hexdigest() != BODY_SHA256):
         raise ObservedDenied("OBSERVED_IDENTITY_DENIED")
