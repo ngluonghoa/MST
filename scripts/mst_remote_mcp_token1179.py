@@ -39,8 +39,12 @@ class TokenPolicy:
     max_access_seconds: int = 3600
 
     def __post_init__(self) -> None:
-        if not isinstance(self.client, PublicClient) or type(self.allow_refresh) is not bool:
+        if type(self.client) is not PublicClient or type(self.allow_refresh) is not bool:
             raise TokenDenied("POLICY_INVALID")
+        try:
+            PublicClient.__post_init__(self.client)
+        except (ValueError, TypeError, AttributeError):
+            raise TokenDenied("POLICY_INVALID") from None
         _scope_set(self.requested_scopes)
         if type(self.max_access_seconds) is not int or not 1 <= self.max_access_seconds <= 86400:
             raise TokenDenied("POLICY_INVALID")
@@ -119,6 +123,10 @@ class SecretTokens:
 def _require_token_object(obj: dict[str, object]) -> None:
     if type(obj) is not dict or any(type(key) is not str for key in obj):
         raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    if "error" in obj:
+        if any(k in obj for k in ("access_token","refresh_token","token_type")):
+            raise TokenDenied("TOKEN_RESPONSE_AMBIGUOUS")
+        raise TokenDenied("TOKEN_GRANT_DENIED")
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
@@ -174,11 +182,14 @@ class TokenLease:
     secrets: SecretTokens = field(repr=False)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.policy,TokenPolicy) or not isinstance(self.secrets,SecretTokens):
+        if type(self.policy) is not TokenPolicy or type(self.secrets) is not SecretTokens:
             raise TokenDenied("LEASE_INVALID")
+        require_token_policy(self.policy)
+        SecretTokens.__post_init__(self.secrets)
         if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
             raise TokenDenied("LEASE_LIFETIME_DENIED")
-        if not isinstance(self.scopes,frozenset) or self.scopes != _scope_set(self.policy.requested_scopes):
+        if (type(self.scopes) is not frozenset or any(type(v) is not str for v in self.scopes)
+                or self.scopes != _scope_set(self.policy.requested_scopes)):
             raise TokenDenied("TOKEN_SCOPE_MISMATCH")
         if type(self.generation) is not int or self.generation < 0:
             raise TokenDenied("LEASE_GENERATION_DENIED")
@@ -227,12 +238,19 @@ def bearer_value(lease: TokenLease, client: PublicClient, target: str,
                  now: datetime, *, safety_seconds: int=5) -> str:
     """Header value only; caller must not log, redirect or forward it."""
     require_token_lease(lease)
-    if type(client) is not PublicClient or type(target) is not str or client != lease.policy.client or target != client.resource:
+    if type(client) is not PublicClient or type(target) is not str:
+        raise TokenDenied("BEARER_TARGET_DENIED")
+    try:
+        PublicClient.__post_init__(client)
+    except (ValueError, TypeError, AttributeError):
+        raise TokenDenied("BEARER_TARGET_DENIED") from None
+    if client != lease.policy.client or target != client.resource:
         raise TokenDenied("BEARER_TARGET_DENIED")
     if type(safety_seconds) is not int or not 0 <= safety_seconds <= 60:
         raise TokenDenied("LEASE_MARGIN_DENIED")
     t=_utc(now)
-    if not lease.received_at <= t < lease.expires_at-timedelta(seconds=safety_seconds):
+    if (not lease.received_at <= t < lease.expires_at
+            or lease.expires_at-t <= timedelta(seconds=safety_seconds)):
         raise TokenDenied("LEASE_UNUSABLE")
     return "Bearer "+lease.secrets.access_token
 
@@ -286,6 +304,7 @@ class InMemoryRefreshGuard:
     Not a durable CAS, distributed lock, secret vault or live transport.
     """
     def __init__(self, lease: TokenLease) -> None:
+        require_token_lease(lease)
         self._lock=Lock()
         self._lease: TokenLease | None = lease
         self._lease_pin: tuple | None = self._snapshot(lease)
