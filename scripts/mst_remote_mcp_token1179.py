@@ -282,6 +282,8 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
         raise TokenDenied("TOKEN_CLOCK_DENIED")
     if not lease.policy.allow_refresh or lease.secrets.refresh_token is None:
         raise TokenDenied("REFRESH_UNAVAILABLE")
+    if lease.generation == 2**63 - 1:
+        raise TokenDenied("LEASE_GENERATION_DENIED")
     c=lease.policy.client
     body=urlencode({"grant_type":"refresh_token","refresh_token":lease.secrets.refresh_token,
                     "client_id":c.client_id,"resource":c.resource,
