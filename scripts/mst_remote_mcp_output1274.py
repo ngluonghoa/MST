@@ -212,8 +212,9 @@ def _payload_budget(value: object) -> None:
                 for key in node:
                     if type(key) is not str:
                         raise ValueError
-                    text_budget -= len(key.encode("utf-8"))
-                    if text_budget < 0:
+                    key_size = len(key.encode("utf-8"))
+                    text_budget -= key_size
+                    if key_size > 128 or text_budget < 0:
                         raise ValueError
             except (ValueError, UnicodeError):
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
