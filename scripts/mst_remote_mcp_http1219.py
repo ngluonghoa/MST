@@ -246,7 +246,9 @@ def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int,
 
 
 def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) -> tuple[BoundSession,ToolInventory]:
-    if (type(pending) is not PendingList or type(pending.request_id) is not int
+    if (type(pending) is not PendingList
+            or not {"request_id", "request", "bound", "inventory"} <= vars(pending).keys()
+            or type(pending.request_id) is not int
             or not _wire_matches(pending.request,
                                  prepare_list(pending.bound,pending.inventory,pending.request_id,now).request)):
         raise HttpDenied("HTTP_LIST_BINDING_DENIED")
