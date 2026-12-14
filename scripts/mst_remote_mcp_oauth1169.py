@@ -76,7 +76,7 @@ def bind_public_client(provider: str, endpoints: AuthorizationMetadata,
     """Caller supplies independently verified registration; never registers."""
     if (type(endpoints) is not AuthorizationMetadata
             or type(capabilities) is not AdvertisedCapabilities
-            or any(type(getattr(capabilities, k)) is not bool for k in (
+            or any(type(getattr(capabilities, k, None)) is not bool for k in (
                 "authorization_code", "pkce_s256", "dynamic_registration",
                 "refresh_token", "public_client"))
             or not all(getattr(capabilities, k) is True for k in (
