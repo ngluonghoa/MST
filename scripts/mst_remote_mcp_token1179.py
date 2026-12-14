@@ -249,7 +249,8 @@ def bearer_value(lease: TokenLease, client: PublicClient, target: str,
     if type(safety_seconds) is not int or not 0 <= safety_seconds <= 60:
         raise TokenDenied("LEASE_MARGIN_DENIED")
     t=_utc(now)
-    if not lease.received_at <= t < lease.expires_at-timedelta(seconds=safety_seconds):
+    if (not lease.received_at <= t < lease.expires_at
+            or lease.expires_at-t <= timedelta(seconds=safety_seconds)):
         raise TokenDenied("LEASE_UNUSABLE")
     return "Bearer "+lease.secrets.access_token
 
