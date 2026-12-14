@@ -116,12 +116,22 @@ def scalar_constraints(schema: dict, value: object) -> None:
     if values is not None and value not in values:
         raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
 
+def _valid_field(value: object) -> bool:
+    if type(value) is not str or not 1 <= len(value) <= 128:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
 def _object_shape(schema: dict) -> tuple[dict, list, bool]:
     props, required, extra = schema.get("properties", {}), schema.get("required", []), schema.get("additionalProperties", True)
     if (type(props) is not dict or len(props) > 100
-            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in props)
+            or any(not _valid_field(k) for k in props)
             or type(required) is not list or len(required) > 100
-            or any(type(k) is not str or not 1 <= len(k) <= 128 for k in required)
+            or any(not _valid_field(k) for k in required)
             or len(set(required)) != len(required) or type(extra) is not bool
             or (not extra and not set(required) <= set(props))):
         raise OutputDenied("OUTPUT_OBJECT_SHAPE_DENIED")
