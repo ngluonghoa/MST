@@ -73,6 +73,10 @@ def decode_text_object(body: bytes) -> dict:
 
 
 def content_matches(data: dict, text_obj: dict) -> str:
+    if type(data) is not dict or type(text_obj) is not dict:
+        raise ResultDenied("RESULT_REPRESENTATION_MISMATCH")
+    _payload_budget(data)
+    _payload_budget(text_obj)
     left = encode_message(data)
     right = encode_message(text_obj)
     if left != right:
