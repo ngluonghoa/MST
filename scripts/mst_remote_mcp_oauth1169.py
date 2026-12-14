@@ -30,7 +30,7 @@ def callback_uri(uri: str) -> str:
     except ValueError:
         raise OAuthDenied("CALLBACK_URI_DENIED") from None
     labels = host.split(".")
-    if (parts.scheme != "https" or parts.netloc != host or len(labels) < 2
+    if (parts.scheme != "https" or parts.netloc != host or len(labels) < 2 or len(host) > 253
             or not re.fullmatch(r"[a-z][a-z0-9-]*", labels[-1])
             or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", x) for x in labels)
             or "?" in uri or "#" in uri
