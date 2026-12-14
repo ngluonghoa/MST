@@ -45,6 +45,8 @@ def structured_payload(result: dict) -> dict:
 def content_block(result: dict) -> dict | None:
     if not _direct_result_shape(result):
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
     if "content" not in result:
         return None
     blocks = result["content"]
