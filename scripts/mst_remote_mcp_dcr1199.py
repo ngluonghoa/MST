@@ -134,7 +134,8 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
         if type(expected[key]) is list:
-            if type(value) is not list or any(type(item) is not str for item in value):
+            if (type(value) is not list or len(value) != len(expected[key])
+                    or any(type(item) is not str for item in value)):
                 raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
         elif type(value) is not str:
             raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
