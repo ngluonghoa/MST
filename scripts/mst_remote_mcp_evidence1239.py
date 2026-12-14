@@ -148,7 +148,7 @@ def verify_receipt(receipt: dict, name: str) -> dict:
     except EvidenceDenied:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if receipt == {"provider":name,"status":"HOLD","reason":"PUBLIC_METADATA_UNQUALIFIED"}:
-        return receipt
+        return dict(receipt)
     if (set(receipt)!={"projection","projection_sha256"} or type(receipt["projection"]) is not dict
             or type(receipt["projection_sha256"]) is not str
             or not re.fullmatch(r"[0-9a-f]{64}", receipt["projection_sha256"])):
@@ -164,7 +164,7 @@ def verify_receipt(receipt: dict, name: str) -> dict:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED") from None
     if actual_bytes!=expected_bytes or receipt["projection_sha256"]!=digest:
         raise EvidenceDenied("METADATA_RECEIPT_DENIED")
-    return p
+    return expected
 
 _PROVIDERS=("SSI","DNSE","VCBS")
 _SCHEMA="mst.public_mcp.metadata.v1"
