@@ -77,9 +77,12 @@ def scalar_matches(kind: str, value: object) -> bool:
             return len(value.encode("utf-8")) <= 65536
         except UnicodeError:
             return False
+    if kind in ("number", "integer") and type(value) is int:
+        # Keep direct numeric values within the reviewed JSON integer magnitude.
+        return value.bit_length() <= 14280
     if kind == "number":
-        return type(value) is int or (type(value) is float and math.isfinite(value))
-    return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
+        return type(value) is float and math.isfinite(value)
+    return type(value) is {"string": str, "boolean": bool, "null": type(None)}.get(kind)
 
 def _bounds(schema: dict, lo: str, hi: str, kind: str) -> tuple:
     low, high = schema.get(lo), schema.get(hi)
@@ -123,10 +126,9 @@ def _valid_field(value: object) -> bool:
     if type(value) is not str or not 1 <= len(value) <= 128:
         return False
     try:
-        value.encode("utf-8")
+        return len(value.encode("utf-8")) <= 128
     except UnicodeError:
         return False
-    return True
 
 
 def _object_shape(schema: dict) -> tuple[dict, list, bool]:
@@ -155,7 +157,7 @@ def object_children(schema: dict, value: object) -> tuple:
 
 def _array_shape(schema: dict) -> tuple:
     item = schema.get("items")
-    if type(item) is not dict or any(type(k) is not str for k in item):
+    if type(item) is not dict or len(item) > 7 or any(type(k) is not str for k in item):
         raise OutputDenied("OUTPUT_ITEMS_DENIED")
     low, high = _bounds(schema, "minItems", "maxItems", "integer")
     return item, low, high
