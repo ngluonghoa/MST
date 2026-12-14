@@ -234,7 +234,13 @@ def bearer_value(lease: TokenLease, client: PublicClient, target: str,
                  now: datetime, *, safety_seconds: int=5) -> str:
     """Header value only; caller must not log, redirect or forward it."""
     require_token_lease(lease)
-    if type(client) is not PublicClient or type(target) is not str or client != lease.policy.client or target != client.resource:
+    if type(client) is not PublicClient or type(target) is not str:
+        raise TokenDenied("BEARER_TARGET_DENIED")
+    try:
+        PublicClient.__post_init__(client)
+    except (ValueError, TypeError, AttributeError):
+        raise TokenDenied("BEARER_TARGET_DENIED") from None
+    if client != lease.policy.client or target != client.resource:
         raise TokenDenied("BEARER_TARGET_DENIED")
     if type(safety_seconds) is not int or not 0 <= safety_seconds <= 60:
         raise TokenDenied("LEASE_MARGIN_DENIED")
