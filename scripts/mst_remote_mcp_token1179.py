@@ -303,6 +303,7 @@ class InMemoryRefreshGuard:
     Not a durable CAS, distributed lock, secret vault or live transport.
     """
     def __init__(self, lease: TokenLease) -> None:
+        require_token_lease(lease)
         self._lock=Lock()
         self._lease: TokenLease | None = lease
         self._lease_pin: tuple | None = self._snapshot(lease)
