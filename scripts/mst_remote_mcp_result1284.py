@@ -53,6 +53,10 @@ def content_block(result: dict) -> dict | None:
         raise ResultDenied("RESULT_CONTENT_CARDINALITY_UNSUPPORTED")
     if type(result.get("isError", False)) is not bool or result.get("isError", False):
         raise ResultDenied("RESULT_ERROR_DENIED")
+    if "_meta" in result and type(result["_meta"]) is not dict:
+        raise ResultDenied("RESULT_METADATA_UNSUPPORTED")
+    if "structuredContent" in result and type(result["structuredContent"]) is not dict:
+        raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
     if "content" not in result:
         return None
     blocks = result["content"]
