@@ -29,7 +29,12 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         if budget[1] < 0:
             raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
-    if value is None or kind in (bool, int):
+    if kind is int:
+        budget[1] -= max(1, (value.bit_length() + 7) // 8)
+        if budget[1] < 0:
+            raise ValueError("OFFLINE_PIN_DENIED")
+        return kind, value
+    if value is None or kind is bool:
         return kind, value
     if kind is datetime and isinstance(value, datetime) and value.tzinfo is timezone.utc:
         return kind, value
