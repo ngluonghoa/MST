@@ -142,6 +142,7 @@ def object_children(schema: dict, value: object) -> tuple:
     if (output_kind(schema) != "object" or type(value) is not dict or len(value) > 100
             or any(not _valid_field(k) for k in value)):
         raise OutputDenied("OUTPUT_OBJECT_DENIED")
+    _enum(schema, "object")
     props, required, extra = _object_shape(schema)
     if not set(required) <= set(value) or (not extra and not set(value) <= set(props)):
         raise OutputDenied("OUTPUT_OBJECT_FIELDS_DENIED")
@@ -161,6 +162,7 @@ def _array_shape(schema: dict) -> tuple:
 def array_children(schema: dict, value: object) -> tuple:
     if output_kind(schema) != "array" or type(value) is not list or len(value) > 250:
         raise OutputDenied("OUTPUT_ARRAY_DENIED")
+    _enum(schema, "array")
     item, low, high = _array_shape(schema)
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
