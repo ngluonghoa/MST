@@ -34,11 +34,15 @@ class ResponseEnvelope:
                 or type(self.headers) is not tuple or len(self.headers)>64
                 or type(self.body) is not bytes or len(self.body)>65536):
             raise HttpDenied("HTTP_ENVELOPE_DENIED")
+        remaining = 65536
         for pair in self.headers:
             if (type(pair) is not tuple or len(pair)!=2
                     or type(pair[0]) is not str or not re.fullmatch(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}",pair[0])
                     or type(pair[1]) is not str or len(pair[1])>4096
                     or not re.fullmatch(r"[ -~]*",pair[1])):
+                raise HttpDenied("HTTP_HEADER_DENIED")
+            remaining -= len(pair[0]) + len(pair[1])
+            if remaining < 0:
                 raise HttpDenied("HTTP_HEADER_DENIED")
 
 def response_header(reply: ResponseEnvelope, name: str) -> str | None:

@@ -60,7 +60,8 @@ def output_kind(schema: dict) -> str:
             if type(schema[key]) is not str or len(schema[key]) > 4096:
                 raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
             try:
-                schema[key].encode("utf-8")
+                if len(schema[key].encode("utf-8")) > 4096:
+                    raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
             except UnicodeError:
                 raise OutputDenied("OUTPUT_ANNOTATION_DENIED") from None
     return kind
@@ -196,6 +197,7 @@ def prepare_output(body: bytes, digest: str) -> dict:
 def _payload_budget(value: object) -> None:
     stack = [(value, 0)]
     count = 0
+    text_budget = 65536
     while stack:
         node, depth = stack.pop()
         count += 1
@@ -208,7 +210,9 @@ def _payload_budget(value: object) -> None:
                 for key in node:
                     if type(key) is not str:
                         raise ValueError
-                    key.encode("utf-8")
+                    text_budget -= len(key.encode("utf-8"))
+                    if text_budget < 0:
+                        raise ValueError
             except (ValueError, UnicodeError):
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
             stack.extend((v, depth + 1) for v in node.values())
@@ -218,6 +222,10 @@ def _payload_budget(value: object) -> None:
             stack.extend((v, depth + 1) for v in node)
         elif not any(scalar_matches(k, node) for k in ("string", "number", "boolean", "null")):
             raise OutputDenied("OUTPUT_PAYLOAD_SCALAR_DENIED")
+        elif type(node) is str:
+            text_budget -= len(node.encode("utf-8"))
+            if text_budget < 0:
+                raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
 
 
 def validate_output(body: bytes, digest: str, value: dict) -> None:

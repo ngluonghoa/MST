@@ -29,7 +29,12 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
         if budget[1] < 0:
             raise ValueError("OFFLINE_PIN_DENIED")
         return kind, value
-    if value is None or kind in (bool, int):
+    if kind is int:
+        budget[1] -= max(1, (value.bit_length() + 7) // 8)
+        if budget[1] < 0:
+            raise ValueError("OFFLINE_PIN_DENIED")
+        return kind, value
+    if value is None or kind is bool:
         return kind, value
     if kind is datetime and isinstance(value, datetime) and value.tzinfo is timezone.utc:
         return kind, value
@@ -46,5 +51,8 @@ def _pin(value: object, allowed: tuple[type, ...], allow_tuples: bool,
                            for v in value)
     if kind not in allowed or not is_dataclass(value) or isinstance(value, type):
         raise ValueError("OFFLINE_PIN_DENIED")
+    members = fields(value)
+    if len(members) > 256 or len(members) > budget[0]:
+        raise ValueError("OFFLINE_PIN_DENIED")
     return kind, tuple(_pin(getattr(value, f.name), allowed, allow_tuples, depth + 1, budget)
-                       for f in fields(value))
+                       for f in members)

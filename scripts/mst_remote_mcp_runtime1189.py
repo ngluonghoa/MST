@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import re
 from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
 
@@ -33,6 +34,8 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
             _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
         consume_text(value)
+    elif type(value) is float and not math.isfinite(value):
+        raise ValueError
     elif value is not None and type(value) not in (bool, int, float):
         raise ValueError
 
@@ -357,7 +360,7 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     """Caller-supplied response; no source semantics or transport authenticity proof."""
     if (type(intent) is not ReadCallIntent or type(intent.provider) is not str
             or type(intent.resource) is not str or type(intent.body) is not bytes
-            or type(intent.headers) is not tuple):
+            or len(intent.body) > 65536 or type(intent.headers) is not tuple):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
             or any(type(v) is not str for v in row) for row in intent.headers)):
