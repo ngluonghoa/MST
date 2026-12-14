@@ -183,7 +183,9 @@ class BoundSession:
 
 
 def accept_initialize(pending: PendingInitialize, reply: ResponseEnvelope, now: datetime) -> BoundSession:
-    if (type(pending) is not PendingInitialize or type(pending.request_id) is not int
+    if (type(pending) is not PendingInitialize
+            or not {"request_id", "request", "lease"} <= vars(pending).keys()
+            or type(pending.request_id) is not int
             or not _wire_matches(pending.request, prepare_initialize(pending.lease,pending.request_id,now).request)):
         raise HttpDenied("HTTP_INITIALIZE_BINDING_DENIED")
     body=rpc_response(reply,pending.request_id)
