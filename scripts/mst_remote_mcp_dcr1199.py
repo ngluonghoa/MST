@@ -144,8 +144,10 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
 
 def registered_client(intent: RegistrationIntent, status: int, content_type: str, body: bytes) -> PublicClient:
     """Offline parser: caller bytes do not attest transport provenance."""
-    if (type(intent) is not RegistrationIntent or type(intent.body) is not bytes
-            or type(intent.endpoint) is not str or type(intent.content_type) is not str
+    if (type(intent) is not RegistrationIntent or type(getattr(intent, "body", None)) is not bytes
+            or type(getattr(intent, "endpoint", None)) is not str
+            or type(intent.content_type) is not str
+            or type(getattr(intent, "binding", None)) is not RedirectBinding
             or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
     obj=registration_response(status,content_type,body)
