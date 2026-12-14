@@ -96,8 +96,9 @@ def canonical_bytes(obj: dict) -> bytes:
         nonlocal text_budget
         if len(value) > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        text_budget -= len(value)
-        value.encode("utf-8")
+        text_budget -= len(value.encode("utf-8"))
+        if text_budget < 0:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     def check(value: object, depth: int = 0) -> None:
         nonlocal budget
         budget -= 1
