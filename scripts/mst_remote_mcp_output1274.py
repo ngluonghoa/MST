@@ -126,10 +126,9 @@ def _valid_field(value: object) -> bool:
     if type(value) is not str or not 1 <= len(value) <= 128:
         return False
     try:
-        value.encode("utf-8")
+        return len(value.encode("utf-8")) <= 128
     except UnicodeError:
         return False
-    return True
 
 
 def _object_shape(schema: dict) -> tuple[dict, list, bool]:
