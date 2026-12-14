@@ -366,6 +366,8 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     except DiscoveryError:
         raise RuntimeDenied("READ_INTENT_REQUIRED") from None
     obj=rpc_result(body,intent.request_id)
+    if not set(obj) <= {"structuredContent", "content", "isError", "_meta"}:
+        raise RuntimeDenied("TOOL_RESULT_DENIED")
     error=obj.get("isError",False)
     if type(error) is not bool or error:
         raise RuntimeDenied("TOOL_RESULT_DENIED")
