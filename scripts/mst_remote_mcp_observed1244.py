@@ -116,8 +116,11 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
     if type(q) is not QualifiedMetadata:
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
-    return qualify_observed(q.observed, q.observed.resource_url, q.resource,
-                            q.observed.authorization_url, q.authorization)
+    try:
+        o = require_provider(q.observed)
+        return qualify_observed(o, o.resource_url, q.resource, o.authorization_url, q.authorization)
+    except (TypeError, AttributeError):
+        raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED") from None
 
 from scripts.mst_remote_mcp_dcr1199 import (
     RegistrationPolicy, RedirectBinding, RegistrationIntent, RegistrationGuard,
