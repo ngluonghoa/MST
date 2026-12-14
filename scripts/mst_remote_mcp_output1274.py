@@ -164,6 +164,7 @@ def array_children(schema: dict, value: object) -> tuple:
         raise OutputDenied("OUTPUT_ARRAY_DENIED")
     _enum(schema, "array")
     item, low, high = _array_shape(schema)
+    output_kind(item)
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
     return tuple((item, v) for v in value)
