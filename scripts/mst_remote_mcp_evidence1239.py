@@ -59,6 +59,11 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
             or type(resource.url) is not str or type(auth.url) is not str
             or type(resource.metadata) is not dict or type(auth.metadata) is not dict):
         raise EvidenceDenied("METADATA_SOURCE_DENIED")
+    try:
+        canonical_bytes(resource.metadata)
+        canonical_bytes(auth.metadata)
+    except EvidenceDenied:
+        raise EvidenceDenied("METADATA_SOURCE_DENIED") from None
     p=discovery_provider(name)
     issuer=resource_issuer(resource.metadata,p)
     e=authorization_metadata(auth.metadata,issuer,p)
@@ -83,8 +88,11 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
 def canonical_bytes(obj: dict) -> bytes:
     # Keep the exact JSON key identity; JSON's implicit integer/bool/null key
     # conversion is not a canonical representation of caller-held evidence.
+    budget = 65536
     def check(value: object, depth: int = 0) -> None:
-        if depth > 64:
+        nonlocal budget
+        budget -= 1
+        if depth > 64 or budget < 0:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         if type(value) is dict:
             for key, child in value.items():
@@ -100,9 +108,14 @@ def canonical_bytes(obj: dict) -> bytes:
         elif value is not None and type(value) not in (bool, int, float):
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
+        if type(obj) is not dict:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         check(obj)
-        return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
+        body = json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
                           allow_nan=False).encode("ascii")
+        if not 0 < len(body) <= 65536:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        return body
     except (ValueError, TypeError, UnicodeError, RecursionError):
         raise EvidenceDenied("METADATA_CANONICAL_DENIED") from None
 
