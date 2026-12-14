@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from scripts.mst_remote_mcp_http1219 import WireRequest
+from scripts.mst_remote_mcp_discovery1159 import remote_provider, DiscoveryError
 from scripts.mst_remote_mcp_runtime1189 import ToolInventory, ListedTool, ReviewedReadTool, ArgumentRule, ReadCallIntent, require_inventory
 
 
@@ -88,5 +89,10 @@ def read_wire_snapshot(request: ReadCallIntent) -> tuple:
             or not request.provider or type(request.request_id) is not int
             or not 1 <= request.request_id <= 2**31 - 1):
         raise BindingDenied("BINDING_READ_WIRE_DENIED")
+    try:
+        if type(request.resource) is not str or request.resource != remote_provider(request.provider).resource:
+            raise BindingDenied("BINDING_READ_WIRE_DENIED")
+    except DiscoveryError:
+        raise BindingDenied("BINDING_READ_WIRE_DENIED") from None
     return (request.provider, request.request_id,
             wire_snapshot(WireRequest(request.resource, request.body, request.headers)))
