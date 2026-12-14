@@ -42,8 +42,9 @@ def discovery_provider(name: str) -> RemoteProvider:
 
 def require_provider_url(value: str, provider: RemoteProvider) -> str:
     """Conservative same-host policy; cross-host issuers require a reviewed pin."""
-    if (type(provider) is not RemoteProvider or type(provider.name) is not str
-            or type(provider.resource) is not str or type(provider.host) is not str
+    if (type(provider) is not RemoteProvider or type(getattr(provider, "name", None)) is not str
+            or type(getattr(provider, "resource", None)) is not str
+            or type(getattr(provider, "host", None)) is not str
             or provider != remote_provider(provider.name)):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     if type(value) is not str or not value.isascii() or len(value) > 2048:
@@ -65,7 +66,7 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
 
 def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
     """Try path-specific metadata before the root fallback."""
-    if type(provider) is not RemoteProvider:
+    if type(provider) is not RemoteProvider or not hasattr(provider, "resource"):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     endpoint = urlsplit(require_provider_url(provider.resource, provider))
     prefix = f"https://{provider.host}/.well-known/oauth-protected-resource"
@@ -129,7 +130,7 @@ def decode_metadata(body: bytes) -> dict[str, object]:
 
 
 def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> str:
-    if type(provider) is not RemoteProvider:
+    if type(provider) is not RemoteProvider or not hasattr(provider, "resource"):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     require_provider_url(provider.resource, provider)
     if type(metadata) is not dict or any(type(k) is not str for k in metadata):
