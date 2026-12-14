@@ -48,7 +48,7 @@ class RegistrationPolicy:
             getattr(c, k, None) is True for k in ("authorization_code", "pkce_s256", "dynamic_registration", "public_client")
         ):
             raise RegistrationDenied("REGISTRATION_CAPABILITY_UNVERIFIED")
-        if (type(self.allow_refresh) is not bool or (self.allow_refresh and
+        if ("allow_refresh" not in vars(self) or type(self.allow_refresh) is not bool or (self.allow_refresh and
                 (self.provider != "DNSE" or c.refresh_token is not True))):
             raise RegistrationDenied("REGISTRATION_REFRESH_DENIED")
 
@@ -116,7 +116,7 @@ def registration_response(status: int, content_type: str, body: bytes) -> dict[s
     return obj
 
 def registered_client_id(obj: dict[str, object]) -> str:
-    if type(obj) is not dict or any(type(key) is not str for key in obj):
+    if type(obj) is not dict or len(obj) > 65536 or any(type(key) is not str for key in obj):
         raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
@@ -130,7 +130,7 @@ def registered_client_id(obj: dict[str, object]) -> str:
 
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
     expected=registration_metadata(binding)
-    if type(obj) is not dict or any(type(key) is not str for key in obj):
+    if type(obj) is not dict or len(obj) > 65536 or any(type(key) is not str for key in obj):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
@@ -149,7 +149,7 @@ def registered_client(intent: RegistrationIntent, status: int, content_type: str
     """Offline parser: caller bytes do not attest transport provenance."""
     if (type(intent) is not RegistrationIntent or type(getattr(intent, "body", None)) is not bytes
             or type(getattr(intent, "endpoint", None)) is not str
-            or type(intent.content_type) is not str
+            or "content_type" not in vars(intent) or type(intent.content_type) is not str
             or type(getattr(intent, "binding", None)) is not RedirectBinding
             or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
