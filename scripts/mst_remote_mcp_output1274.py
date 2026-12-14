@@ -77,9 +77,12 @@ def scalar_matches(kind: str, value: object) -> bool:
             return len(value.encode("utf-8")) <= 65536
         except UnicodeError:
             return False
+    if kind in ("number", "integer") and type(value) is int:
+        # Keep direct numeric values within the reviewed JSON integer magnitude.
+        return value.bit_length() <= 14280
     if kind == "number":
-        return type(value) is int or (type(value) is float and math.isfinite(value))
-    return type(value) is {"string": str, "integer": int, "boolean": bool, "null": type(None)}.get(kind)
+        return type(value) is float and math.isfinite(value)
+    return type(value) is {"string": str, "boolean": bool, "null": type(None)}.get(kind)
 
 def _bounds(schema: dict, lo: str, hi: str, kind: str) -> tuple:
     low, high = schema.get(lo), schema.get(hi)
