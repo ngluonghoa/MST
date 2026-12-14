@@ -197,7 +197,8 @@ class TokenLease:
         SecretTokens.__post_init__(self.secrets)
         if not timedelta(seconds=1) <= _utc(self.expires_at)-_utc(self.received_at) <= timedelta(seconds=self.policy.max_access_seconds):
             raise TokenDenied("LEASE_LIFETIME_DENIED")
-        if (type(self.scopes) is not frozenset or any(type(v) is not str for v in self.scopes)
+        if (type(self.scopes) is not frozenset or not 1 <= len(self.scopes) <= 16
+                or any(type(v) is not str for v in self.scopes)
                 or self.scopes != _scope_set(self.policy.requested_scopes)):
             raise TokenDenied("TOKEN_SCOPE_MISMATCH")
         if type(self.generation) is not int or self.generation < 0:
@@ -227,7 +228,7 @@ def require_token_lease(lease: TokenLease) -> TokenLease:
     try:
         if (type(lease) is not TokenLease or type(lease.policy) is not TokenPolicy
                 or type(lease.policy.client) is not PublicClient or type(lease.secrets) is not SecretTokens
-                or type(lease.scopes) is not frozenset
+                or type(lease.scopes) is not frozenset or not 1 <= len(lease.scopes) <= 16
                 or any(type(v) is not str for v in lease.scopes)
                 or type(lease.received_at) is not datetime or type(lease.expires_at) is not datetime):
             raise TokenDenied("LEASE_INVALID")
@@ -289,8 +290,9 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
 
 def rotated_lease(old: TokenLease, intent: RefreshIntent, body: bytes,
                   received: datetime) -> TokenLease:
-    if (type(intent) is not RefreshIntent or type(intent.endpoint) is not str
-            or type(intent.generation) is not int or type(intent.body) is not bytes
+    if (type(intent) is not RefreshIntent or type(getattr(intent, "endpoint", None)) is not str
+            or type(getattr(intent, "generation", None)) is not int
+            or type(getattr(intent, "body", None)) is not bytes
             or intent != prepare_refresh(old,received)):
         raise TokenDenied("REFRESH_INTENT_MISMATCH")
     obj=token_response(body)

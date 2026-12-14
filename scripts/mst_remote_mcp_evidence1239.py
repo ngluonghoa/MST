@@ -58,8 +58,9 @@ def selected_public_metadata(name: str, reader: MetadataReader=fetch_metadata):
 def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetadata) -> dict:
     """Whitelist only public, verified URL fields and normalized advertised capabilities."""
     if (type(resource) is not SelectedMetadata or type(auth) is not SelectedMetadata
-            or type(resource.url) is not str or type(auth.url) is not str
-            or type(resource.metadata) is not dict or type(auth.metadata) is not dict):
+            or type(getattr(resource, "url", None)) is not str or type(getattr(auth, "url", None)) is not str
+            or type(getattr(resource, "metadata", None)) is not dict
+            or type(getattr(auth, "metadata", None)) is not dict):
         raise EvidenceDenied("METADATA_SOURCE_DENIED")
     try:
         canonical_bytes(resource.metadata)
@@ -96,10 +97,11 @@ def canonical_bytes(obj: dict) -> bytes:
         nonlocal text_budget
         if len(value) > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        text_budget -= len(value)
-        value.encode("utf-8")
+        text_budget -= len(value.encode("utf-8"))
+        if text_budget < 0:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     def check(value: object, depth: int = 0) -> None:
-        nonlocal budget
+        nonlocal budget, text_budget
         budget -= 1
         if depth > 64 or budget < 0:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
@@ -114,7 +116,12 @@ def canonical_bytes(obj: dict) -> bytes:
                 check(child, depth + 1)
         elif type(value) is str:
             consume_text(value)
-        elif value is not None and type(value) not in (bool, int, float):
+        elif type(value) is int:
+            digits = max(1, (value.bit_length() * 30103 + 99999) // 100000)
+            text_budget -= digits + int(value < 0)
+            if text_budget < 0:
+                raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        elif value is not None and type(value) not in (bool, float):
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
     try:
         if type(obj) is not dict:

@@ -76,12 +76,15 @@ def bind_public_client(provider: str, endpoints: AuthorizationMetadata,
     """Caller supplies independently verified registration; never registers."""
     if (type(endpoints) is not AuthorizationMetadata
             or type(capabilities) is not AdvertisedCapabilities
-            or any(type(getattr(capabilities, k)) is not bool for k in (
+            or any(type(getattr(capabilities, k, None)) is not bool for k in (
                 "authorization_code", "pkce_s256", "dynamic_registration",
                 "refresh_token", "public_client"))
             or not all(getattr(capabilities, k) is True for k in (
                 "authorization_code", "pkce_s256", "public_client"))):
         raise OAuthDenied("PUBLIC_PKCE_CAPABILITY_UNVERIFIED")
+    if any(type(getattr(endpoints, k, None)) is not str for k in
+           ("issuer", "authorization_endpoint", "token_endpoint")):
+        raise OAuthDenied("CLIENT_ENDPOINT_IDENTITY_DENIED")
     p = remote_provider(provider)
     return PublicClient(provider, p.resource, endpoints.issuer,
                         endpoints.authorization_endpoint, endpoints.token_endpoint,
@@ -264,7 +267,8 @@ class CodeExchangeIntent:
 
 
 def require_callback_code(result: CallbackCode, now: datetime) -> CallbackCode:
-    if type(result) is not CallbackCode or type(result.code) is not str:
+    if (type(result) is not CallbackCode or type(getattr(result, "code", None)) is not str
+            or type(getattr(result, "session", None)) is not AuthorizationSession):
         raise OAuthDenied("CALLBACK_CODE_REQUIRED")
     CallbackCode.__post_init__(result)
     require_live_session(result.session, now)
