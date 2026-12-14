@@ -198,9 +198,10 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
     if key not in metadata:
         return False
     items = metadata[key]
-    if (type(items) is not list or any(type(item) is not str or not 1 <= len(item) <= 256
-                or not re.fullmatch(r"[!-~]+", item) for item in items)
-            or len(items) > 100 or len(set(items)) != len(items)):
+    if (type(items) is not list or len(items) > 100
+            or any(type(item) is not str or not 1 <= len(item) <= 256
+                   or not re.fullmatch(r"[!-~]+", item) for item in items)
+            or len(set(items)) != len(items)):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     return value in items
 
