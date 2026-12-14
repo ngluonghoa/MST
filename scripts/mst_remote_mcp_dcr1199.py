@@ -116,7 +116,7 @@ def registration_response(status: int, content_type: str, body: bytes) -> dict[s
     return obj
 
 def registered_client_id(obj: dict[str, object]) -> str:
-    if type(obj) is not dict or any(type(key) is not str for key in obj):
+    if type(obj) is not dict or len(obj) > 65536 or any(type(key) is not str for key in obj):
         raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
