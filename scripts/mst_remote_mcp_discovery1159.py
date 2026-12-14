@@ -282,7 +282,8 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
             require_utf8_media_type(response.getheader("Content-Type", ""), ("application/json",))
         except DiscoveryError:
             raise DiscoveryError("METADATA_CONTENT_DENIED") from None
-        if response.getheader("Content-Encoding", "identity") != "identity":
+        encoding = response.getheader("Content-Encoding", "identity")
+        if type(encoding) is not str or encoding != "identity":
             raise DiscoveryError("METADATA_CONTENT_DENIED")
         length = response.getheader("Content-Length", None)
         transfer = response.getheader("Transfer-Encoding", None)
