@@ -375,9 +375,11 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     if any(len(value) > 4096 or not re.fullmatch(r"[ -~]*", value)
            for _, value in intent.headers):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
+    if any(not re.fullmatch(r"[A-Za-z0-9!#$%&\x27*+.^_`|~-]{1,64}", name)
+           for name, _ in intent.headers):
+        raise RuntimeDenied("READ_INTENT_REQUIRED")
     names = [name.lower() for name, _ in intent.headers]
-    if (any(not re.fullmatch(r"[A-Za-z0-9!#$%&\x27*+.^_`|~-]{1,64}", name)
-            for name, _ in intent.headers) or len(set(names)) != len(names)):
+    if len(set(names)) != len(names):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     try:
         if remote_provider(intent.provider).resource != intent.resource:
