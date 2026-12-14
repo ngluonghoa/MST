@@ -106,8 +106,11 @@ def canonical_bytes(obj: dict) -> bytes:
         if type(obj) is not dict:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         check(obj)
-        return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
+        body = json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
                           allow_nan=False).encode("ascii")
+        if not 0 < len(body) <= 65536:
+            raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        return body
     except (ValueError, TypeError, UnicodeError, RecursionError):
         raise EvidenceDenied("METADATA_CANONICAL_DENIED") from None
 
