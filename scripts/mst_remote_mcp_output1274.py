@@ -172,6 +172,7 @@ def array_children(schema: dict, value: object) -> tuple:
     output_kind(item)
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
+    _payload_budget(value)
     return tuple((item, v) for v in value)
 
 def prepare_output(body: bytes, digest: str) -> dict:
