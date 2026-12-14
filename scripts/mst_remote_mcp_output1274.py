@@ -60,7 +60,8 @@ def output_kind(schema: dict) -> str:
             if type(schema[key]) is not str or len(schema[key]) > 4096:
                 raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
             try:
-                schema[key].encode("utf-8")
+                if len(schema[key].encode("utf-8")) > 4096:
+                    raise OutputDenied("OUTPUT_ANNOTATION_DENIED")
             except UnicodeError:
                 raise OutputDenied("OUTPUT_ANNOTATION_DENIED") from None
     return kind
