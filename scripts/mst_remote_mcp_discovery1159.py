@@ -212,7 +212,9 @@ def advertised_capabilities(metadata: dict[str, object],
     if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
-    if (any(type(v) is not str or not v for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
+    if (not all(hasattr(endpoints, name) for name in
+                ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint"))
+            or any(type(v) is not str or not v for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
             or (endpoints.registration_endpoint is not None and
                 (type(endpoints.registration_endpoint) is not str or not endpoints.registration_endpoint))):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
