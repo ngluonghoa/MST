@@ -22,6 +22,8 @@ def result_envelope(body: bytes, request_id: int) -> dict:
 def structured_payload(result: dict) -> dict:
     if type(result) is not dict or any(type(k) is not str for k in result):
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
+    if type(result.get("isError", False)) is not bool or result.get("isError", False):
+        raise ResultDenied("RESULT_ERROR_DENIED")
     data = result.get("structuredContent")
     if type(data) is not dict:
         raise ResultDenied("RESULT_STRUCTURED_REQUIRED")
