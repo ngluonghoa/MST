@@ -34,6 +34,12 @@ def _require_json_keys(value: object, depth: int = 0, budget: list[int] | None =
             _require_json_keys(child, depth + 1, budget)
     elif type(value) is str:
         consume_text(value)
+    elif type(value) is int:
+        # Upper bound on decimal digits without converting untrusted integers.
+        digits = max(1, (value.bit_length() * 30103 + 99999) // 100000)
+        budget[1] -= digits + int(value < 0)
+        if budget[1] < 0:
+            raise ValueError
     elif type(value) is float and not math.isfinite(value):
         raise ValueError
     elif value is not None and type(value) not in (bool, int, float):
