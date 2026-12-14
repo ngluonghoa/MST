@@ -65,6 +65,8 @@ def require_provider_url(value: str, provider: RemoteProvider) -> str:
 
 def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
     """Try path-specific metadata before the root fallback."""
+    if type(provider) is not RemoteProvider:
+        raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     endpoint = urlsplit(require_provider_url(provider.resource, provider))
     prefix = f"https://{provider.host}/.well-known/oauth-protected-resource"
     return (prefix + endpoint.path, prefix)
@@ -127,7 +129,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     if type(provider) is not RemoteProvider:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     require_provider_url(provider.resource, provider)
-    if type(metadata) is not dict:
+    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
@@ -166,7 +168,7 @@ def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvide
 def authorization_metadata(metadata: dict[str, object], issuer: str,
                            provider: RemoteProvider) -> AuthorizationMetadata:
     require_provider_url(issuer, provider)
-    if type(metadata) is not dict:
+    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
@@ -202,7 +204,12 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
-    if type(metadata) is not dict or type(endpoints) is not AuthorizationMetadata:
+    if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
+            or type(endpoints) is not AuthorizationMetadata):
+        raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    if (any(type(v) is not str or not v for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
+            or (endpoints.registration_endpoint is not None and
+                (type(endpoints.registration_endpoint) is not str or not endpoints.registration_endpoint))):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     code_grant = _advertised(metadata, "grant_types_supported", "authorization_code")
     code_response = _advertised(metadata, "response_types_supported", "code")
