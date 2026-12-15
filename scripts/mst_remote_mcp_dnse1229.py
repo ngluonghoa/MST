@@ -102,8 +102,10 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
                          allow_refresh: bool = False) -> RedirectBinding:
     """Explicit policy, no network or approval claim."""
     if (type(q) is not DnseQualification
+            or not {"observation", "endpoints", "capabilities"} <= vars(q).keys()
             or type(q.endpoints) is not AuthorizationMetadata
             or type(q.capabilities) is not AdvertisedCapabilities
+            or not set(_CAPS) <= vars(q.capabilities).keys()
             or any(getattr(q.capabilities, k) is not True for k in _CAPS)):
         raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
     require_discovery_observation(q.observation)
@@ -123,7 +125,9 @@ def registered_token_policy(q: DnseQualification, intent: RegistrationIntent,
                             status: int, content_type: str, body: bytes, *,
                             requested_scopes: str, allow_refresh: bool = False) -> TokenPolicy:
     """Caller-reviewed exact scope names; fictional or caller bytes confer no rights."""
-    if (type(intent) is not RegistrationIntent or type(intent.binding) is not RedirectBinding
+    if (type(intent) is not RegistrationIntent
+            or not {"binding", "endpoint", "body", "content_type"} <= vars(intent).keys()
+            or type(intent.binding) is not RedirectBinding
             or type(intent.endpoint) is not str or type(intent.body) is not bytes
             or type(intent.content_type) is not str):
         raise QualificationDenied("DNSE_REGISTRATION_BINDING_DENIED")
@@ -156,6 +160,7 @@ def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
 
 def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> None:
     if (type(intent) is not AuthorizationIntent
+            or not {"policy", "session", "url"} <= vars(intent).keys()
             or type(intent.policy) is not TokenPolicy
             or type(intent.session) is not AuthorizationSession
             or type(intent.url) is not str):

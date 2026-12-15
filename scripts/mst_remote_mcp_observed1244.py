@@ -80,7 +80,9 @@ def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
                             endpoints, caps, sha256(canonical_bytes(p)).hexdigest())
 
 def require_provider(observed: ObservedProvider) -> ObservedProvider:
-    if type(observed) is not ObservedProvider:
+    if (type(observed) is not ObservedProvider
+            or not {"bundle", "provider", "resource_url", "authorization_url", "endpoints",
+                    "capabilities", "projection_sha256"} <= vars(observed).keys()):
         raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
     try:
         expected = observed_provider(observed.bundle, observed.provider)
@@ -114,7 +116,8 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
     return QualifiedMetadata(o, resource, authorization)
 
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
-    if type(q) is not QualifiedMetadata:
+    if (type(q) is not QualifiedMetadata
+            or not {"observed", "resource", "authorization"} <= vars(q).keys()):
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
     try:
         o = require_provider(q.observed)
@@ -144,7 +147,9 @@ class ObservedClient:
     client: PublicClient = field(repr=False)
 
 def require_client(c: ObservedClient) -> ObservedClient:
-    if (type(c) is not ObservedClient or type(c.intent) is not RegistrationIntent
+    if (type(c) is not ObservedClient
+            or not {"qualification", "intent", "client"} <= vars(c).keys()
+            or type(c.intent) is not RegistrationIntent
             or type(c.client) is not PublicClient):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
     try:
@@ -240,7 +245,9 @@ def observed_token_policy(c: ObservedClient, requested_scopes: str, *,
                                c.intent.binding.policy.allow_refresh, max_access_seconds))
 
 def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
-    if type(p) is not ObservedTokenPolicy or type(p.policy) is not TokenPolicy:
+    if (type(p) is not ObservedTokenPolicy
+            or not {"registered", "policy"} <= vars(p).keys()
+            or type(p.policy) is not TokenPolicy):
         raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
     try:
         require_standalone_token_policy(p.policy)
@@ -265,7 +272,9 @@ def observed_authorization(p: ObservedTokenPolicy, now: datetime, *,
     return ObservedAuthorization(p, s, scoped_authorization_url(p.policy, s, now))
 
 def require_authorization(a: ObservedAuthorization, now: datetime) -> None:
-    if (type(a) is not ObservedAuthorization or type(a.url) is not str
+    if (type(a) is not ObservedAuthorization
+            or not {"policy", "session", "url"} <= vars(a).keys()
+            or type(a.url) is not str
             or type(a.session) is not AuthorizationSession):
         raise ObservedDenied("OBSERVED_AUTHORIZATION_DENIED")
     try:
@@ -281,7 +290,9 @@ class ObservedLease:
     lease: TokenLease = field(repr=False)
 
 def require_observed_lease(value: ObservedLease) -> ObservedLease:
-    if type(value) is not ObservedLease or type(value.lease) is not TokenLease:
+    if (type(value) is not ObservedLease
+            or not {"policy", "lease"} <= vars(value).keys()
+            or type(value.lease) is not TokenLease):
         raise ObservedDenied("OBSERVED_LEASE_DENIED")
     try:
         p = require_token_policy(value.policy)
