@@ -77,7 +77,9 @@ def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
         raise BindingDenied("BINDING_RULES_DENIED")
     rows = []
     for rule in rules:
-        if (type(rule) is not ArgumentRule or type(rule.name) is not str
+        if (type(rule) is not ArgumentRule
+                or not {"name", "kind", "allowed"} <= vars(rule).keys()
+                or type(rule.name) is not str
                 or type(rule.kind) is not str or type(rule.allowed) is not tuple):
             raise BindingDenied("BINDING_RULES_DENIED")
         try:
