@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+import json
 import math
 import re
 
@@ -109,6 +110,15 @@ def _enum(schema: dict, kind: str) -> list | None:
             max(1, (v.bit_length() * 30103 + 99999) // 100000) + int(v < 0)
             if type(v) is int else 32 for v in values) > 65536:
         raise OutputDenied("OUTPUT_ENUM_DENIED")
+    # Preserve the reviewed direct enum text limit, including its exact boundary.
+    if kind == "string":
+        if sum(len(json.dumps(v, ensure_ascii=True)) - 2 for v in values) > 65536:
+            raise OutputDenied("OUTPUT_ENUM_DENIED")
+    else:
+        try:
+            bounded_json_wire_size(values)
+        except DiscoveryError:
+            raise OutputDenied("OUTPUT_ENUM_DENIED") from None
     if len(set(values)) != len(values):
         raise OutputDenied("OUTPUT_ENUM_DENIED")
     return values
