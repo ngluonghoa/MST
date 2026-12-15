@@ -234,6 +234,7 @@ def authorization_metadata(metadata: dict[str, object], issuer: str,
     require_provider_url(issuer, provider)
     if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    bounded_json_wire_size(metadata)
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
     registration = None
