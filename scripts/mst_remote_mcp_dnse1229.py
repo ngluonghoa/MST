@@ -102,6 +102,7 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
                          allow_refresh: bool = False) -> RedirectBinding:
     """Explicit policy, no network or approval claim."""
     if (type(q) is not DnseQualification
+            or not {"observation", "endpoints", "capabilities"} <= vars(q).keys()
             or type(q.endpoints) is not AuthorizationMetadata
             or type(q.capabilities) is not AdvertisedCapabilities
             or any(getattr(q.capabilities, k) is not True for k in _CAPS)):
