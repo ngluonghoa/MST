@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+from scripts.mst_remote_mcp_discovery1159 import bounded_json_wire_size, DiscoveryError
 from scripts.mst_remote_mcp_runtime1189 import rpc_result, decode_message, encode_message
 from scripts.mst_remote_mcp_output1274 import _payload_budget
 
@@ -26,9 +27,15 @@ def result_envelope(body: bytes, request_id: int) -> dict:
 
 
 def _direct_result_shape(result: object) -> bool:
-    return (type(result) is dict and len(result) <= 4
+    if not (type(result) is dict and len(result) <= 4
             and all(type(k) is str for k in result)
-            and set(result) <= {"structuredContent", "content", "isError", "_meta"})
+            and set(result) <= {"structuredContent", "content", "isError", "_meta"}):
+        return False
+    try:
+        bounded_json_wire_size(result)
+    except DiscoveryError:
+        return False
+    return True
 
 
 def structured_payload(result: dict) -> dict:

@@ -13,7 +13,9 @@ class BindingDenied(ValueError):
 
 
 def wire_snapshot(request: WireRequest) -> tuple:
-    if (type(request) is not WireRequest or type(request.resource) is not str
+    if (type(request) is not WireRequest
+            or not {"resource", "body", "headers"} <= vars(request).keys()
+            or type(request.resource) is not str
             or not request.resource or len(request.resource) > 2048
             or not request.resource.isascii()
             or any(ord(c) <= 32 or ord(c) == 127 for c in request.resource)
@@ -21,6 +23,7 @@ def wire_snapshot(request: WireRequest) -> tuple:
             or type(request.headers) is not tuple or len(request.headers) > 64):
         raise BindingDenied("BINDING_WIRE_DENIED")
     names = set()
+    remaining = 65536
     for row in request.headers:
         if (type(row) is not tuple or len(row) != 2
                 or any(type(v) is not str for v in row)
@@ -29,6 +32,9 @@ def wire_snapshot(request: WireRequest) -> tuple:
                 or row[0].lower() in names):
             raise BindingDenied("BINDING_WIRE_HEADERS_DENIED")
         names.add(row[0].lower())
+        remaining -= len(row[0]) + len(row[1])
+        if remaining < 0:
+            raise BindingDenied("BINDING_WIRE_HEADERS_DENIED")
     return request.resource, request.body, request.headers
 
 
@@ -56,6 +62,7 @@ def inventory_snapshot(inventory: ToolInventory) -> tuple:
 
 def tool_snapshot(tool: ReviewedReadTool) -> tuple[str, str, str]:
     if (type(tool) is not ReviewedReadTool
+            or not {"provider", "name", "schema_sha256"} <= vars(tool).keys()
             or any(type(v) is not str for v in (tool.provider, tool.name, tool.schema_sha256))):
         raise BindingDenied("BINDING_TOOL_DENIED")
     try:
@@ -70,7 +77,9 @@ def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
         raise BindingDenied("BINDING_RULES_DENIED")
     rows = []
     for rule in rules:
-        if (type(rule) is not ArgumentRule or type(rule.name) is not str
+        if (type(rule) is not ArgumentRule
+                or not {"name", "kind", "allowed"} <= vars(rule).keys()
+                or type(rule.name) is not str
                 or type(rule.kind) is not str or type(rule.allowed) is not tuple):
             raise BindingDenied("BINDING_RULES_DENIED")
         try:
@@ -85,7 +94,9 @@ def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
 
 
 def read_wire_snapshot(request: ReadCallIntent) -> tuple:
-    if (type(request) is not ReadCallIntent or type(request.provider) is not str
+    if (type(request) is not ReadCallIntent
+            or not {"provider", "resource", "request_id", "body", "headers"} <= vars(request).keys()
+            or type(request.provider) is not str
             or not request.provider or type(request.request_id) is not int
             or not 1 <= request.request_id <= 2**31 - 1):
         raise BindingDenied("BINDING_READ_WIRE_DENIED")
