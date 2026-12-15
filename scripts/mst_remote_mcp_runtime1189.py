@@ -386,7 +386,7 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     if (type(intent) is not ReadCallIntent or type(getattr(intent, "provider", None)) is not str
             or type(getattr(intent, "resource", None)) is not str
             or type(getattr(intent, "body", None)) is not bytes
-            or len(intent.body) > 65536 or type(getattr(intent, "headers", None)) is not tuple
+            or not 0 < len(intent.body) <= 65536 or type(getattr(intent, "headers", None)) is not tuple
             or not hasattr(intent, "request_id")):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
     if type(intent.request_id) is not int or not 1 <= intent.request_id <= 2**31-1:
