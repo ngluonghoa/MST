@@ -56,6 +56,15 @@ class ChunkReference:
     symbol: str
     native_tf: str
 
+    def __post_init__(self):
+        if (type(self.file_id) is not str or not c.DRIVE_ID.fullmatch(self.file_id)
+                or type(self.sha256) is not str or not c.HEX_SHA.fullmatch(self.sha256)
+                or type(self.bytes_verified) is not int or not 20 <= self.bytes_verified <= c.MAX_BYTES
+                or type(self.provider) is not str or self.provider not in c.PROVIDERS
+                or type(self.symbol) is not str or self.symbol not in c.SYMBOLS
+                or type(self.native_tf) is not str or self.native_tf not in c.TFS):
+            raise RestoreDenied("invalid private chunk reference")
+
 
 def _decode(raw, limit):
     if type(raw) is not bytes or not 20 <= len(raw) <= limit:
@@ -375,3 +384,28 @@ def recover_reference(session, current_pin, historical_pin, *, chunks_id, manife
     recovered = restore_partition(session, historical_pin, chunks_id=chunks_id,
                                   manifests_id=manifests_id, authorize=authorize, confirm=confirm)
     return RecoveredReference(current_pin, recovered)
+
+def read_restored_native(cache, pin, *, authorize, confirm):
+    """Private reference consumer. Returns an isolated decoded copy, never canonical bars."""
+    if type(cache) is not RestoredCache:
+        raise RestoreDenied("private restored cache required")
+    _authorize(pin, authorize, confirm)
+    matches = [x for x in cache.partitions if x.scope == pin.scope]
+    if len(matches) != 1 or matches[0].pin != pin:
+        raise RestoreDenied("requested pinned cache partition unavailable")
+    partition = matches[0]
+    ref = restore_manifest_bytes(partition.manifest_bytes, pin)
+    return restore_chunk_bytes(partition.chunk_bytes, ref)["raw_native"]
+
+
+def private_cache_inventory(cache):
+    """Redacted status for the operational UI: no source values, IDs or hashes."""
+    if type(cache) is not RestoredCache:
+        raise RestoreDenied("private restored cache required")
+    return {
+        "status": "UNPUBLISHED_REFERENCE_ONLY",
+        "partition_count": len(cache.partitions),
+        "native_timeframes": sorted({x.pin.native_tf for x in cache.partitions}),
+        "cache_head_published": False, "qualified_source": False,
+        "signal_eligible": False, "trade_orders": 0,
+    }
