@@ -320,3 +320,25 @@ def render_scanner_inbox(inbox):
             '<table><caption>Danh sách ứng viên chưa xác minh</caption><thead><tr>'
             '<th>Mã</th><th>Sàn</th><th>Trạng thái</th><th>Điểm theo chính sách</th><th>Watchlist</th>'
             '</tr></thead><tbody>'+"".join(rows)+'</tbody></table></main></html>')
+
+from swing_trading.validation_replay461 import ValidationPlan461
+from swing_trading.cross_zone_validation630 import replay_cross_zone630
+
+
+def replay_pinned_candidates(source, *, plan, m5_armed):
+    """Execute original cross-zone replay at frozen chronological cutoffs.
+    Retain source conflicts; no simulated fills, OOS certification or P&L.
+    """
+    if type(source) is not PinnedBacktestSource or type(plan) is not ValidationPlan461 or type(m5_armed) is not bool:
+        raise BacktestSourceDenied("pinned validation plan and source required")
+    frames=BASELINE_CORE_TF+((Timeframe.M5,) if m5_armed else ())
+    keys=tuple(k for k in source.keys if k.timeframe in frames)
+    if not keys:
+        raise BacktestSourceDenied("no baseline history in pinned inventory")
+    key_set=set(keys)
+    rows=tuple(r for r in source.rows if r.market_bar_key in key_set)
+    result=replay_cross_zone630(plan,instrument_id=source.instrument_id,exchange=source.exchange,
+              m5_armed=m5_armed,market_bar_keys=keys,source_rows=rows)
+    if result.action_eligible:
+        raise BacktestSourceDenied("unexpected validation authority")
+    return result
