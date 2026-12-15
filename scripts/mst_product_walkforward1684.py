@@ -207,3 +207,26 @@ def run_fold(source, window, trial, *, m5_armed):
                            trial.frozen_at,window.embargo_seconds,window.score)
     sequence=replay_pinned_candidates(source,plan=plan,m5_armed=m5_armed)
     return FoldResult(window,trial,training,sequence)
+
+@dataclass(frozen=True)
+class DevelopmentResult:
+    study: WalkForwardStudy
+    folds: tuple[FoldResult, ...]
+
+    def __post_init__(self):
+        if (type(self.study) is not WalkForwardStudy or type(self.folds) is not tuple
+                or any(type(f) is not FoldResult for f in self.folds)
+                or tuple(f.window for f in self.folds)!=self.study.development
+                or len({f.trial.trial_id for f in self.folds})!=len(self.folds)
+                or len({f.training.source_scope for f in self.folds})!=1):
+            raise WalkForwardDenied("development registry mismatch")
+
+
+def run_development(source, study, trials, *, m5_armed):
+    if (type(study) is not WalkForwardStudy or type(trials) is not tuple
+            or any(type(t) is not FrozenTrial for t in trials)
+            or tuple(t.number for t in trials)!=tuple(f.number for f in study.development)
+            or len({t.trial_id for t in trials})!=len(trials)):
+        raise WalkForwardDenied("one explicit trial per development fold required")
+    return DevelopmentResult(study,tuple(run_fold(source,w,t,m5_armed=m5_armed)
+                        for w,t in zip(study.development,trials)))
