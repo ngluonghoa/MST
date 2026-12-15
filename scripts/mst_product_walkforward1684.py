@@ -265,3 +265,18 @@ def lock_holdout(source, development, *, chosen_trial_id, final_trial_id, frozen
     final=freeze_trial(training_evidence(source,development.study.holdout),trial_id=final_trial_id,
                       profile=matches[0].trial.profile,frozen_at=frozen_at)
     return HoldoutLock(development_digest(development),chosen_trial_id,final)
+
+def run_holdout(source, development, lock, *, m5_armed):
+    """Separate explicit execution, no optimization or automatic selection.
+    A caller-supplied lock does not authenticate an untouched external holdout.
+    """
+    if type(lock) is not HoldoutLock or type(development) is not DevelopmentResult:
+        raise WalkForwardDenied("exact final holdout lock required")
+    expected=lock_holdout(source,development,chosen_trial_id=lock.chosen_trial_id,
+                          final_trial_id=lock.final_trial.trial_id,frozen_at=lock.final_trial.frozen_at)
+    if expected!=lock:
+        raise WalkForwardDenied("development or final holdout freeze differs")
+    if any(f.training.source_scope!=training_evidence(source,development.study.holdout).source_scope
+           for f in development.folds):
+        raise WalkForwardDenied("holdout source partition differs")
+    return run_fold(source,development.study.holdout,lock.final_trial,m5_armed=m5_armed)
