@@ -85,8 +85,12 @@ class ObservedRuntime:
 
     @staticmethod
     def _snapshot_bound(bound: BoundSession) -> tuple:
-        if (type(bound) is not BoundSession or type(bound.session) is not LegacySession
+        if (type(bound) is not BoundSession
+                or not {"lease", "session", "last_id", "ready"} <= vars(bound).keys()
+                or type(bound.session) is not LegacySession
+                or not {"capabilities", "session_id"} <= vars(bound.session).keys()
                 or type(bound.session.capabilities) is not LegacyCapabilities
+                or not {"version", "tools_supported", "list_changed"} <= vars(bound.session.capabilities).keys()
                 or type(bound.last_id) is not int or type(bound.ready) is not bool):
             raise BindingDenied("BINDING_SESSION_DENIED")
         session = bound.session
