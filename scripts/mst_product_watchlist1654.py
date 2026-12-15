@@ -112,3 +112,34 @@ def watchlist_delta(*, previous: FrozenWatchlist | None, current: FrozenWatchlis
         raise WatchlistContractError("watchlist revision below floor")
     return plan_incremental_refresh(prior=None if previous is None else _rechecked(previous),
                                     current=current)
+
+@dataclass(frozen=True)
+class WatchlistWork:
+    security: WatchSecurity
+    provider: str
+    action: str
+    native_timeframes: tuple[str, ...]
+    h4_derived_review: bool
+    snapshot_digest: str
+
+
+def plan_watchlist_work(*, previous: FrozenWatchlist | None, current: FrozenWatchlist,
+                        minimum_generation: int, provider: str,
+                        native_timeframes: tuple[str, ...], max_native_requests: int,
+                        h4_derived_review: bool = False) -> tuple[WatchlistWork, ...]:
+    """Plan only; source rights, H4 derivation and actual dispatcher are separate."""
+    if (type(provider) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", provider)
+            or type(native_timeframes) is not tuple or not native_timeframes
+            or any(type(t) is not str or t not in ("M5","M15","M30","H1","D1") for t in native_timeframes)
+            or len(set(native_timeframes)) != len(native_timeframes)
+            or type(max_native_requests) is not int or not 0 <= max_native_requests <= 5000
+            or type(h4_derived_review) is not bool):
+        raise WatchlistContractError("explicit bounded source plan required")
+    delta = watchlist_delta(previous=previous, current=current, minimum_generation=minimum_generation)
+    if len(current.enabled) * len(native_timeframes) > max_native_requests:
+        raise WatchlistContractError("watchlist refresh budget exceeded")
+    return tuple(WatchlistWork(s, provider, action, native_timeframes, h4_derived_review,
+                               current.snapshot_digest)
+                 for action, members in (("BOOTSTRAP", delta.to_start),
+                                         ("INCREMENTAL", delta.to_continue))
+                 for s in members)
