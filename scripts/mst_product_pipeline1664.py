@@ -122,3 +122,17 @@ def baseline_inputs(source, *, cutoff, m5_armed):
         return BaselineResolvedInputs(source.instrument_id,source.exchange,cutoff,m5_armed,buckets)
     except PrivateMultiTfDenied as exc:
         raise BacktestSourceDenied("baseline input HOLD") from exc
+
+from swing_trading.position_risk596 import evaluate_cross_zone598
+from swing_trading.unified_mode459 import CandidateProfile459, EngineMode
+
+
+def analyze_pinned_history(source, *, cutoff, m5_armed, profile):
+    """Run the existing 16-zone variant engine; no thresholds inferred or promoted."""
+    if type(profile) is not CandidateProfile459:
+        raise BacktestSourceDenied("explicit candidate profile required")
+    inputs = baseline_inputs(source,cutoff=cutoff,m5_armed=m5_armed)
+    result = evaluate_cross_zone598(inputs,mode=EngineMode.RESEARCH,profile=profile)
+    if result.action_eligible or result.decision != "NO_TRADE":
+        raise BacktestSourceDenied("candidate engine authority drift")
+    return inputs,result
