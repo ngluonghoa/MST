@@ -194,6 +194,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     require_provider_url(provider.resource, provider)
     if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    bounded_json_wire_size(metadata)
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
     servers = metadata.get("authorization_servers")
