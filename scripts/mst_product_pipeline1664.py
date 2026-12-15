@@ -298,3 +298,25 @@ def run_source_scanner(scan, *, bindings, load_d1, load_deep, reviewed_rank,
         return scoped_frame_reviews(s,b,cutoff=cutoff)
     reviews=run_deep_review(p,deep,max_frame_requests=max_frame_requests)
     return candidate_inbox(p,reviews,watchlist)
+
+def render_scanner_inbox(inbox):
+    """Private review-only HTML, not UI-1.0 alteration, signal or enrollment action."""
+    if (type(inbox) is not dict or inbox.get("review_only") is not True
+            or inbox.get("trading_authorized") is not False or inbox.get("watchlist_writes") != 0
+            or type(inbox.get("candidates")) is not list or len(inbox["candidates"])>50):
+        raise BacktestSourceDenied("private Scanner inbox required")
+    def cell(v):
+        return "<td>"+escape(str(v),quote=True)+"</td>"
+    rows=[]
+    for row in inbox["candidates"]:
+        if (type(row) is not dict or row.get("review_status") not in ("REVIEW_ONLY","ABSTAIN")
+                or row.get("membership") not in ("ENABLED","PAUSED","NOT_LISTED")
+                or row.get("watchlist_change")!="USER_REVIEW_REQUIRED"):
+            raise BacktestSourceDenied("invalid Scanner inbox row")
+        rows.append("<tr>"+"".join(cell(row[k]) for k in
+            ("symbol","venue","review_status","rank_value","membership"))+"</tr>")
+    return ('<!doctype html><html lang="vi"><meta charset="utf-8"><title>MST Scanner</title>'
+            '<main><h1>Scanner — PRIVATE REVIEW ONLY</h1><p>NO_TRADE · Không tự động thêm vào Watchlist.</p>'
+            '<table><caption>Danh sách ứng viên chưa xác minh</caption><thead><tr>'
+            '<th>Mã</th><th>Sàn</th><th>Trạng thái</th><th>Điểm theo chính sách</th><th>Watchlist</th>'
+            '</tr></thead><tbody>'+"".join(rows)+'</tbody></table></main></html>')
