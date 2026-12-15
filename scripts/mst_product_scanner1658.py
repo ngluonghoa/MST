@@ -174,3 +174,26 @@ def run_deep_review(pass_result: BroadPass, evaluate, *, max_frame_requests: int
         status = "REVIEW_ONLY" if seen == set(DEEP_TIMEFRAMES) else "ABSTAIN"
         results.append(DeepFinding(candidate, frames, status))
     return tuple(results)
+
+def candidate_inbox(pass_result: BroadPass, deep: tuple[DeepFinding, ...], watchlist) -> dict:
+    """Private UI payload; never enroll or mutate a Watchlist, never issue trades."""
+    from scripts.mst_product_watchlist1654 import _rechecked
+    frozen = _rechecked(watchlist)
+    selected = shortlist(pass_result)
+    if type(deep) is not tuple or tuple(row.broad for row in deep) != selected:
+        raise ScannerContractError("candidate inbox does not match shortlist")
+    enabled = {(s.venue, s.symbol) for s in frozen.enabled}
+    paused = {(s.venue, s.symbol) for s in frozen.paused}
+    rows = []
+    for row in deep:
+        key = (row.broad.security.venue, row.broad.security.symbol)
+        rows.append({"venue": key[0], "symbol": key[1], "review_status": row.status,
+                     "rank_value": str(row.broad.rank_value),
+                     "d1_evidence": row.broad.evidence_digest,
+                     "frame_evidence": {f.timeframe: f.evidence_digest for f in row.frames},
+                     "membership": "ENABLED" if key in enabled else "PAUSED" if key in paused else "NOT_LISTED",
+                     "watchlist_change": "USER_REVIEW_REQUIRED"})
+    return {"scan_id": pass_result.scan.scan_id, "policy_id": pass_result.scan.policy_id,
+            "unavailable_count": len(pass_result.unavailable), "candidates": rows,
+            "watchlist_snapshot": frozen.snapshot_digest, "watchlist_writes": 0,
+            "review_only": True, "trading_authorized": False}
