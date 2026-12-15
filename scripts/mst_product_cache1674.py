@@ -200,3 +200,42 @@ def read_pinned_chunk(session, pin, ref, *, chunks_id, manifests_id, authorize, 
                                            raw, *pin.scope, pin.source_run):
         raise RestoreDenied("source chunk version changed after read")
     return raw
+
+@dataclass(frozen=True)
+class RestoredPartition:
+    pin: ManifestPin
+    manifest_bytes: bytes = field(repr=False)
+    chunk_bytes: bytes = field(repr=False)
+
+    def __post_init__(self):
+        ref = restore_manifest_bytes(self.manifest_bytes, self.pin)
+        restore_chunk_bytes(self.chunk_bytes, ref)
+
+    @property
+    def scope(self):
+        return self.pin.scope
+
+    @property
+    def signal_eligible(self):
+        return False
+
+    @property
+    def cache_head_published(self):
+        return False
+
+
+def restore_partition(session, pin, *, chunks_id, manifests_id, authorize, confirm):
+    kw = dict(chunks_id=chunks_id, manifests_id=manifests_id, authorize=authorize, confirm=confirm)
+    manifest, ref = read_pinned_manifest(session, pin, **kw)
+    raw = read_pinned_chunk(session, pin, ref, **kw)
+    # Re-read both content-addressed entries after obtaining both payloads.
+    _authorize(pin, authorize, confirm)
+    m._private_sibling_folders(session, chunks_id, manifests_id)
+    manifest2, ref2 = read_pinned_manifest(session, pin, **kw)
+    if manifest2 != manifest or ref2 != ref:
+        raise RestoreDenied("manifest changed during pair restore")
+    name = c._candidate_name(*pin.scope, pin.source_run, ref.sha256)
+    if [x["id"] for x in c._list_exact(session, chunks_id, name)] != [ref.file_id]:
+        raise RestoreDenied("chunk identity changed during pair restore")
+    c._file_metadata(session, ref.file_id, chunks_id, name, ref.sha256, raw, *pin.scope, pin.source_run)
+    return RestoredPartition(pin, manifest, raw)
