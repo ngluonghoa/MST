@@ -288,3 +288,26 @@ def restore_cache(session, pins, *, max_bytes, chunks_id, manifests_id, authoriz
     return RestoredCache(tuple(restore_partition(
         session, by_scope[scope], chunks_id=chunks_id, manifests_id=manifests_id,
         authorize=authorize, confirm=confirm) for scope in sorted(by_scope)))
+
+@dataclass(frozen=True)
+class RestoreDelta:
+    unchanged: tuple[ManifestPin, ...]
+    refresh: tuple[ManifestPin, ...]
+    removed: tuple[tuple[str, str, str], ...]
+
+
+def plan_restore_delta(prior, desired):
+    if type(prior) is not RestoredCache:
+        raise RestoreDenied("prior private cache snapshot required")
+    old = _pin_set(tuple(x.pin for x in prior.partitions))
+    new = _pin_set(desired)
+    unchanged, refresh = [], []
+    for scope, pin in sorted(new.items()):
+        previous = old.get(scope)
+        if previous == pin:
+            unchanged.append(pin)
+        else:
+            if previous is not None and int(pin.source_run) <= int(previous.source_run):
+                raise RestoreDenied("private cache source run rollback or conflict")
+            refresh.append(pin)
+    return RestoreDelta(tuple(unchanged), tuple(refresh), tuple(sorted(old.keys() - new.keys())))
