@@ -6,6 +6,7 @@ import math
 import re
 
 from scripts.mst_remote_mcp_runtime1189 import encode_message, decode_message, rpc_result, tools_page
+from scripts.mst_remote_mcp_discovery1159 import bounded_json_wire_size, DiscoveryError
 
 
 class OutputDenied(ValueError):
@@ -241,6 +242,12 @@ def _payload_budget(value: object) -> None:
             text_budget -= digits + int(node < 0)
             if text_budget < 0:
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
+
+
+    try:
+        bounded_json_wire_size(value)
+    except DiscoveryError:
+        raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
 
 
 def validate_output(body: bytes, digest: str, value: dict) -> None:
