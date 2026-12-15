@@ -105,6 +105,7 @@ def registration_binding(q: DnseQualification, redirect_uri: str, *,
             or not {"observation", "endpoints", "capabilities"} <= vars(q).keys()
             or type(q.endpoints) is not AuthorizationMetadata
             or type(q.capabilities) is not AdvertisedCapabilities
+            or not set(_CAPS) <= vars(q.capabilities).keys()
             or any(getattr(q.capabilities, k) is not True for k in _CAPS)):
         raise QualificationDenied("DNSE_QUALIFICATION_DENIED")
     require_discovery_observation(q.observation)
