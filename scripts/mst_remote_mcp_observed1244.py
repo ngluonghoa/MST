@@ -242,7 +242,9 @@ def observed_token_policy(c: ObservedClient, requested_scopes: str, *,
                                c.intent.binding.policy.allow_refresh, max_access_seconds))
 
 def require_token_policy(p: ObservedTokenPolicy) -> ObservedTokenPolicy:
-    if type(p) is not ObservedTokenPolicy or type(p.policy) is not TokenPolicy:
+    if (type(p) is not ObservedTokenPolicy
+            or not {"registered", "policy"} <= vars(p).keys()
+            or type(p.policy) is not TokenPolicy):
         raise ObservedDenied("OBSERVED_TOKEN_POLICY_DENIED")
     try:
         require_standalone_token_policy(p.policy)
