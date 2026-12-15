@@ -185,3 +185,18 @@ def restore_chunk_bytes(raw, ref):
     except (ValueError, KeyError, TypeError, OverflowError):
         raise RestoreDenied("source chunk provenance invalid") from None
     return v
+
+def read_pinned_chunk(session, pin, ref, *, chunks_id, manifests_id, authorize, confirm):
+    _authorize(pin, authorize, confirm)
+    if (type(ref) is not ChunkReference
+            or (ref.provider, ref.symbol, ref.native_tf) != pin.scope):
+        raise RestoreDenied("chunk restore partition mismatch")
+    chunks_id, manifests_id = c._id(chunks_id), c._id(manifests_id)
+    m._private_sibling_folders(session, chunks_id, manifests_id)
+    name = c._candidate_name(*pin.scope, pin.source_run, ref.sha256)
+    raw, meta = _read_media(session, c._id(ref.file_id), chunks_id, name, ref.sha256, c.MAX_BYTES)
+    restore_chunk_bytes(raw, ref)
+    if meta["version"] != c._file_metadata(session, ref.file_id, chunks_id, name, ref.sha256,
+                                           raw, *pin.scope, pin.source_run):
+        raise RestoreDenied("source chunk version changed after read")
+    return raw
