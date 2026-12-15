@@ -86,3 +86,64 @@ def restore_manifest_bytes(raw, pin):
     except (KeyError, ValueError, TypeError, OverflowError):
         raise RestoreDenied("manifest source contract mismatch") from None
     return ref
+
+def _authorize(pin, authorize, confirm):
+    if type(pin) is not ManifestPin or confirm != "READ_UNPUBLISHED_CACHE_ONLY":
+        raise RestoreDenied("explicit private cache restore required")
+    try:
+        allowed = authorize(pin.scope)
+    except Exception:
+        raise RestoreDenied("private cache read authorization unavailable") from None
+    if allowed is not True:
+        raise RestoreDenied("private cache read denied")
+
+
+def _private_meta(session, file_id, parent, name, limit):
+    info = c._get_json(session, c.FILES + "/" + file_id, params={
+        "fields": "id,name,mimeType,parents,trashed,shared,ownedByMe,isAppAuthorized,size,md5Checksum,version,appProperties",
+    })
+    size, version = info.get("size"), info.get("version")
+    if (info.get("id") != file_id or info.get("name") != name
+            or info.get("parents") != [parent] or info.get("mimeType") != c.MIME
+            or info.get("trashed") is not False or info.get("shared") is not False
+            or info.get("ownedByMe") is not True or info.get("isAppAuthorized") is not True
+            or type(size) is not str or not re.fullmatch(r"[1-9][0-9]{0,7}", size)
+            or not 20 <= int(size) <= limit or type(version) is not str
+            or not re.fullmatch(r"[1-9][0-9]{0,19}", version)):
+        raise RestoreDenied("private cache metadata denied")
+    return info
+
+
+def _read_media(session, file_id, parent, name, digest, limit):
+    before = _private_meta(session, file_id, parent, name, limit)
+    if [x["id"] for x in c._list_exact(session, parent, name)] != [file_id]:
+        raise RestoreDenied("private cache identity not unique")
+    try:
+        response = session.get(c.FILES + "/" + file_id, params={"alt": "media"},
+                               timeout=35, allow_redirects=False)
+        raw = response.content
+        if (response.status_code != 200 or type(raw) is not bytes
+                or len(raw) != int(before["size"]) or sha256(raw).hexdigest() != digest
+                or md5(raw, usedforsecurity=False).hexdigest() != before.get("md5Checksum")):
+            raise RestoreDenied("private cache media pin mismatch")
+    except Exception:
+        raise RestoreDenied("private cache media read failed") from None
+    if before != _private_meta(session, file_id, parent, name, limit):
+        raise RestoreDenied("private cache version changed")
+    c._get_media(session, file_id, raw, digest)
+    if (before != _private_meta(session, file_id, parent, name, limit)
+            or [x["id"] for x in c._list_exact(session, parent, name)] != [file_id]):
+        raise RestoreDenied("private cache identity changed")
+    return raw, before
+
+
+def read_pinned_manifest(session, pin, *, chunks_id, manifests_id, authorize, confirm):
+    _authorize(pin, authorize, confirm)
+    chunks_id, manifests_id = c._id(chunks_id), c._id(manifests_id)
+    m._private_sibling_folders(session, chunks_id, manifests_id)
+    raw, meta = _read_media(session, pin.file_id, manifests_id, pin.name,
+                            pin.sha256, m.MAX_MANIFEST_BYTES)
+    ref = restore_manifest_bytes(raw, pin)
+    if meta.get("appProperties") != m._manifest_props(ref, pin.source_run, pin.sha256):
+        raise RestoreDenied("private manifest properties mismatch")
+    return raw, ref
