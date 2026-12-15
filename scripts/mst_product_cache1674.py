@@ -350,3 +350,28 @@ def restore_incremental(session, prior, desired, *, max_bytes, chunks_id, manife
     result = [_reuse_partition(session, old[p.scope], **kw) for p in delta.unchanged]
     result.extend(restore_partition(session, p, **kw) for p in delta.refresh)
     return RestoredCache(tuple(sorted(result, key=lambda x: x.scope)))
+
+@dataclass(frozen=True)
+class RecoveredReference:
+    current_pin: ManifestPin
+    historical: RestoredPartition
+
+    def __post_init__(self):
+        if (type(self.current_pin) is not ManifestPin or type(self.historical) is not RestoredPartition
+                or self.current_pin.scope != self.historical.scope
+                or int(self.historical.pin.source_run) >= int(self.current_pin.source_run)):
+            raise RestoreDenied("recovery reference must be older same partition")
+
+    @property
+    def usable_as_current_head(self):
+        return False
+
+
+def recover_reference(session, current_pin, historical_pin, *, chunks_id, manifests_id, authorize, confirm):
+    if (type(current_pin) is not ManifestPin or type(historical_pin) is not ManifestPin
+            or current_pin.scope != historical_pin.scope
+            or int(historical_pin.source_run) >= int(current_pin.source_run)):
+        raise RestoreDenied("explicit older recovery pin required")
+    recovered = restore_partition(session, historical_pin, chunks_id=chunks_id,
+                                  manifests_id=manifests_id, authorize=authorize, confirm=confirm)
+    return RecoveredReference(current_pin, recovered)
