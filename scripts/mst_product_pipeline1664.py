@@ -99,3 +99,26 @@ def bind_watchlist_work(work, bindings, *, cutoff, master_revision):
         seen.add(key)
         out.append((row,index[key]))
     return tuple(out)
+
+def baseline_inputs(source, *, cutoff, m5_armed):
+    """Resolve exact V1.2 inventory at one cutoff; never expose future retrieval/verification.
+    H4 remains separate review, never substituted for baseline W1/H1.
+    """
+    _utc(cutoff)
+    if type(source) is not PinnedBacktestSource or type(m5_armed) is not bool:
+        raise BacktestSourceDenied("pinned source and explicit M5 state required")
+    frames = BASELINE_CORE_TF + ((Timeframe.M5,) if m5_armed else ())
+    keys = tuple(k for k in source.keys if k.timeframe in frames and k.bar_start_utc <= cutoff)
+    if any(k.instrument_class is not InstrumentClass.STOCK for k in keys):
+        raise BacktestSourceDenied("stock analysis input required")
+    keys_set = set(keys)
+    rows = tuple(r for r in source.rows if r.market_bar_key in keys_set)
+    resolved = replay_frame(keys,rows,cutoff)
+    # Preserve missing/conflicting entries. Do not select a row whose observation
+    # was known but not yet retrieved/verified: block the entire input.
+    buckets = tuple((tf,tuple(x.resolution for x in resolved.bars
+                             if x.resolution.market_bar_key.timeframe is tf)) for tf in frames)
+    try:
+        return BaselineResolvedInputs(source.instrument_id,source.exchange,cutoff,m5_armed,buckets)
+    except PrivateMultiTfDenied as exc:
+        raise BacktestSourceDenied("baseline input HOLD") from exc
