@@ -273,6 +273,7 @@ def advertised_capabilities(metadata: dict[str, object],
     if (type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    bounded_json_wire_size(metadata)
     if (not all(hasattr(endpoints, name) for name in
                 ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint"))
             or any(type(v) is not str or not 1 <= len(v) <= 2048 for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
