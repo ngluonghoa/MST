@@ -114,7 +114,8 @@ def qualify_observed(observed: ObservedProvider, resource_url: str, resource: by
     return QualifiedMetadata(o, resource, authorization)
 
 def require_qualified(q: QualifiedMetadata) -> QualifiedMetadata:
-    if type(q) is not QualifiedMetadata:
+    if (type(q) is not QualifiedMetadata
+            or not {"observed", "resource", "authorization"} <= vars(q).keys()):
         raise ObservedDenied("OBSERVED_QUALIFICATION_DENIED")
     try:
         o = require_provider(q.observed)
