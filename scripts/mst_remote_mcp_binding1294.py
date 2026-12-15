@@ -21,6 +21,7 @@ def wire_snapshot(request: WireRequest) -> tuple:
             or type(request.headers) is not tuple or len(request.headers) > 64):
         raise BindingDenied("BINDING_WIRE_DENIED")
     names = set()
+    remaining = 65536
     for row in request.headers:
         if (type(row) is not tuple or len(row) != 2
                 or any(type(v) is not str for v in row)
@@ -29,6 +30,9 @@ def wire_snapshot(request: WireRequest) -> tuple:
                 or row[0].lower() in names):
             raise BindingDenied("BINDING_WIRE_HEADERS_DENIED")
         names.add(row[0].lower())
+        remaining -= len(row[0]) + len(row[1])
+        if remaining < 0:
+            raise BindingDenied("BINDING_WIRE_HEADERS_DENIED")
     return request.resource, request.body, request.headers
 
 
