@@ -62,6 +62,7 @@ def inventory_snapshot(inventory: ToolInventory) -> tuple:
 
 def tool_snapshot(tool: ReviewedReadTool) -> tuple[str, str, str]:
     if (type(tool) is not ReviewedReadTool
+            or not {"provider", "name", "schema_sha256"} <= vars(tool).keys()
             or any(type(v) is not str for v in (tool.provider, tool.name, tool.schema_sha256))):
         raise BindingDenied("BINDING_TOOL_DENIED")
     try:
