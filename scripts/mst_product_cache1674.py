@@ -206,10 +206,15 @@ class RestoredPartition:
     pin: ManifestPin
     manifest_bytes: bytes = field(repr=False)
     chunk_bytes: bytes = field(repr=False)
+    manifest_version: str
+    chunk_version: str
 
     def __post_init__(self):
         ref = restore_manifest_bytes(self.manifest_bytes, self.pin)
         restore_chunk_bytes(self.chunk_bytes, ref)
+        if any(type(v) is not str or not re.fullmatch(r"[1-9][0-9]{0,19}", v)
+               for v in (self.manifest_version, self.chunk_version)):
+            raise RestoreDenied("private cache versions required")
 
     @property
     def scope(self):
@@ -237,5 +242,49 @@ def restore_partition(session, pin, *, chunks_id, manifests_id, authorize, confi
     name = c._candidate_name(*pin.scope, pin.source_run, ref.sha256)
     if [x["id"] for x in c._list_exact(session, chunks_id, name)] != [ref.file_id]:
         raise RestoreDenied("chunk identity changed during pair restore")
-    c._file_metadata(session, ref.file_id, chunks_id, name, ref.sha256, raw, *pin.scope, pin.source_run)
-    return RestoredPartition(pin, manifest, raw)
+    cv = c._file_metadata(session, ref.file_id, chunks_id, name, ref.sha256, raw, *pin.scope, pin.source_run)
+    mv = m._manifest_meta(session, pin.file_id, manifests_id, pin.name, manifest,
+                          m._manifest_props(ref, pin.source_run, pin.sha256))
+    return RestoredPartition(pin, manifest, raw, mv, cv)
+
+@dataclass(frozen=True)
+class RestoredCache:
+    partitions: tuple[RestoredPartition, ...]
+
+    def __post_init__(self):
+        if (type(self.partitions) is not tuple or len(self.partitions) > 45
+                or any(type(x) is not RestoredPartition for x in self.partitions)):
+            raise RestoreDenied("private cache partition set invalid")
+        scopes = [x.scope for x in self.partitions]
+        if scopes != sorted(set(scopes)):
+            raise RestoreDenied("private cache partition scope ambiguous")
+
+    @property
+    def bytes_restored(self):
+        return sum(len(x.manifest_bytes) + len(x.chunk_bytes) for x in self.partitions)
+
+
+def _pin_set(pins):
+    if (type(pins) is not tuple or len(pins) > 45
+            or any(type(pin) is not ManifestPin for pin in pins)):
+        raise RestoreDenied("bounded private cache pin set required")
+    by_scope = {pin.scope: pin for pin in pins}
+    if len(by_scope) != len(pins) or len({p.file_id for p in pins}) != len(pins):
+        raise RestoreDenied("duplicate private cache partition")
+    return by_scope
+
+
+def _budget(max_bytes, pin_count):
+    if (type(max_bytes) is not int or not 0 <= max_bytes <= 45 * (c.MAX_BYTES + m.MAX_MANIFEST_BYTES)
+            or pin_count * (c.MAX_BYTES + m.MAX_MANIFEST_BYTES) > max_bytes):
+        raise RestoreDenied("private cache restore budget exceeded")
+
+
+def restore_cache(session, pins, *, max_bytes, chunks_id, manifests_id, authorize, confirm):
+    by_scope = _pin_set(pins)
+    _budget(max_bytes, len(by_scope))
+    for pin in by_scope.values():
+        _authorize(pin, authorize, confirm)
+    return RestoredCache(tuple(restore_partition(
+        session, by_scope[scope], chunks_id=chunks_id, manifests_id=manifests_id,
+        authorize=authorize, confirm=confirm) for scope in sorted(by_scope)))
