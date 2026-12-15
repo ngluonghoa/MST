@@ -179,3 +179,27 @@ def analyze_watchlist(*, previous, current, minimum_generation, provider, native
             continue
         out.append(WatchlistAnalysis(job,binding,"PRIVATE_CANDIDATE_REVIEW",inputs,preview))
     return tuple(out)
+
+from swing_trading.locked_ui10_renderer import render_baseline_ui10_incomplete_html
+from swing_trading.candidate_inventory589 import _requests589, _lanes589
+
+
+@dataclass(frozen=True)
+class PrivateReportLane:
+    variant_scope: tuple[tuple[str,str,str], ...]
+    html: str
+
+
+def render_watchlist_reports(result, *, profile):
+    """Preserve variant lanes, not last-wins collapsing; keep locked UI-1.0 unchanged."""
+    if type(result) is not WatchlistAnalysis or type(profile) is not CandidateProfile459:
+        raise BacktestSourceDenied("exact watchlist analysis/profile required")
+    if result.status != "PRIVATE_CANDIDATE_REVIEW":
+        return ()
+    # Re-execute on exact inputs and verify same profile preview before rendering.
+    actual = evaluate_cross_zone598(result.inputs,mode=EngineMode.RESEARCH,profile=profile)
+    if actual != result.preview:
+        raise BacktestSourceDenied("report analysis/profile mismatch")
+    lanes = _lanes589(_requests589(profile.requests)) or ((),)
+    return tuple(PrivateReportLane(tuple((r.zone_id,r.strategy.value,r.variant_id) for r in lane),
+                render_baseline_ui10_incomplete_html(result.inputs,requests=lane)) for lane in lanes)
