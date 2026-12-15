@@ -311,3 +311,42 @@ def plan_restore_delta(prior, desired):
                 raise RestoreDenied("private cache source run rollback or conflict")
             refresh.append(pin)
     return RestoreDelta(tuple(unchanged), tuple(refresh), tuple(sorted(old.keys() - new.keys())))
+
+def _reuse_partition(session, previous, *, chunks_id, manifests_id, authorize, confirm):
+    pin = previous.pin
+    _authorize(pin, authorize, confirm)
+    m._private_sibling_folders(session, c._id(chunks_id), c._id(manifests_id))
+    ref = restore_manifest_bytes(previous.manifest_bytes, pin)
+    restore_chunk_bytes(previous.chunk_bytes, ref)
+    name = c._candidate_name(*pin.scope, pin.source_run, ref.sha256)
+    def versions():
+        if ([x["id"] for x in c._list_exact(session, manifests_id, pin.name)] != [pin.file_id]
+                or [x["id"] for x in c._list_exact(session, chunks_id, name)] != [ref.file_id]):
+            raise RestoreDenied("private cache reuse identity missing")
+        return (
+            m._manifest_meta(session, pin.file_id, manifests_id, pin.name, previous.manifest_bytes,
+                             m._manifest_props(ref, pin.source_run, pin.sha256)),
+            c._file_metadata(session, ref.file_id, chunks_id, name, ref.sha256,
+                             previous.chunk_bytes, *pin.scope, pin.source_run),
+        )
+    first = versions()
+    _authorize(pin, authorize, confirm)
+    if first != versions() or first != (previous.manifest_version, previous.chunk_version):
+        return restore_partition(session, pin, chunks_id=chunks_id, manifests_id=manifests_id,
+                                 authorize=authorize, confirm=confirm)
+    # Reused bytes are independently pinned historical reference bytes, NOT
+    # evidence of current remote media immutability or fresh source authority.
+    return previous
+
+
+def restore_incremental(session, prior, desired, *, max_bytes, chunks_id, manifests_id, authorize, confirm):
+    delta = plan_restore_delta(prior, desired)
+    pins = _pin_set(desired)
+    _budget(max_bytes, len(pins))
+    for pin in pins.values():
+        _authorize(pin, authorize, confirm)
+    old = {x.scope: x for x in prior.partitions}
+    kw = dict(chunks_id=chunks_id, manifests_id=manifests_id, authorize=authorize, confirm=confirm)
+    result = [_reuse_partition(session, old[p.scope], **kw) for p in delta.unchanged]
+    result.extend(restore_partition(session, p, **kw) for p in delta.refresh)
+    return RestoredCache(tuple(sorted(result, key=lambda x: x.scope)))
