@@ -287,7 +287,9 @@ class ObservedLease:
     lease: TokenLease = field(repr=False)
 
 def require_observed_lease(value: ObservedLease) -> ObservedLease:
-    if type(value) is not ObservedLease or type(value.lease) is not TokenLease:
+    if (type(value) is not ObservedLease
+            or not {"policy", "lease"} <= vars(value).keys()
+            or type(value.lease) is not TokenLease):
         raise ObservedDenied("OBSERVED_LEASE_DENIED")
     try:
         p = require_token_policy(value.policy)
