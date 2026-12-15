@@ -116,3 +116,36 @@ def reserve_study(cutoffs, *, holdout_count, train_count, score_count, horizon_s
     train=development if expanding else development[-train_count:]
     holdout=FoldWindow(len(folds)+1,train,score,horizon_seconds,embargo_seconds)
     return WalkForwardStudy(folds,holdout,inventory_revision,universe_revision)
+
+def _digest(value):
+    return sha256(json.dumps(value,ensure_ascii=True,separators=(",",":"),allow_nan=False).encode("ascii")).hexdigest()
+
+
+@dataclass(frozen=True)
+class TrainingEvidence:
+    window: FoldWindow
+    source_scope: tuple[str, str, str, str]
+    frame_digests: tuple[str, ...]
+    ready_frames: int
+    blocked_frames: int
+
+    @property
+    def digest(self):
+        return _digest([self.window.number,[t.isoformat() for t in self.window.train],
+                        list(self.source_scope),self.frame_digests,self.ready_frames,self.blocked_frames,
+                        self.window.horizon_seconds,self.window.embargo_seconds])
+
+
+def training_evidence(source, window):
+    """Only exact visible training frames; no scoring or holdout rows disclosed."""
+    if type(source) is not PinnedBacktestSource or type(window) is not FoldWindow:
+        raise WalkForwardDenied("explicit source and training window required")
+    digests=[]
+    ready=0
+    for t in window.train:
+        f=source.frame(t)
+        digests.append(_digest([t.isoformat(),[_typed(e.payload) for e in f.events],
+                                [[_typed(k),why] for k,why in f.blocked]]))
+        ready+=int(bool(f.events) and not f.blocked)
+    return TrainingEvidence(window,(source.provider,source.instrument_id,source.exchange,source.price_basis.value),
+                            tuple(digests),ready,len(window.train)-ready)
