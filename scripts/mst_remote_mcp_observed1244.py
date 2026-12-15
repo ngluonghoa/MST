@@ -144,7 +144,9 @@ class ObservedClient:
     client: PublicClient = field(repr=False)
 
 def require_client(c: ObservedClient) -> ObservedClient:
-    if (type(c) is not ObservedClient or type(c.intent) is not RegistrationIntent
+    if (type(c) is not ObservedClient
+            or not {"qualification", "intent", "client"} <= vars(c).keys()
+            or type(c.intent) is not RegistrationIntent
             or type(c.client) is not PublicClient):
         raise ObservedDenied("OBSERVED_CLIENT_DENIED")
     try:
