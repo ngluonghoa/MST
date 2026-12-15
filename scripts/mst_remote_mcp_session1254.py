@@ -288,7 +288,10 @@ class ObservedRuntime:
                     (type(review.output_schema_sha256) is not str
                      or not re.fullmatch(r"[0-9a-f]{64}", review.output_schema_sha256)))):
             raise BindingDenied("BINDING_REVIEW_IDENTITY_DENIED")
-        return (review.provider, review.inventory_sha256, tool_snapshot(review.tool),
+        tool = tool_snapshot(review.tool)
+        if review.provider != tool[0]:
+            raise BindingDenied("BINDING_REVIEW_IDENTITY_DENIED")
+        return (review.provider, review.inventory_sha256, tool,
                 rules_snapshot(review.rules), review.output_schema_sha256)
 
     def _require_review_pin(self, review: RuntimeReview) -> None:
