@@ -88,3 +88,27 @@ def read_private_watchlist(session, *, sheet_id: str, parent_id: str,
     if before != after:
         raise WatchlistContractError("watchlist changed during read")
     return decode_watchlist_values(payload, revision="drive-" + before, generation=int(before))
+
+def _rechecked(snapshot: FrozenWatchlist) -> FrozenWatchlist:
+    if type(snapshot) is not FrozenWatchlist:
+        raise WatchlistContractError("frozen watchlist required")
+    rows = [[s.symbol, s.venue, "TRUE"] for s in snapshot.enabled]
+    rows += [[s.symbol, s.venue, "FALSE"] for s in snapshot.paused]
+    expected = freeze_sheet_values(headers=SHEET_HEADERS, rows=rows,
+                                   source_revision=snapshot.source_revision,
+                                   generation=snapshot.generation)
+    if expected != snapshot:
+        raise WatchlistContractError("watchlist snapshot identity mismatch")
+    return snapshot
+
+
+def watchlist_delta(*, previous: FrozenWatchlist | None, current: FrozenWatchlist,
+                    minimum_generation: int) -> RefreshPlan:
+    """Use caller's independently maintained revision floor; never delete cache."""
+    if type(minimum_generation) is not int or minimum_generation < 1:
+        raise WatchlistContractError("explicit revision floor required")
+    current = _rechecked(current)
+    if current.generation < minimum_generation:
+        raise WatchlistContractError("watchlist revision below floor")
+    return plan_incremental_refresh(prior=None if previous is None else _rechecked(previous),
+                                    current=current)
