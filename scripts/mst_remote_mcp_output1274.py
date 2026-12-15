@@ -171,6 +171,7 @@ def object_children(schema: dict, value: object) -> tuple:
         output_kind(child)
     _payload_budget(value)
     _wire_payload_budget(value)
+    _wire_schema_budget(schema)
     return tuple((props[k], v) for k, v in value.items() if k in props)
 
 def _array_shape(schema: dict) -> tuple:
@@ -255,6 +256,13 @@ def _payload_budget(value: object) -> None:
             if text_budget < 0:
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
 
+
+
+def _wire_schema_budget(schema: object) -> None:
+    try:
+        bounded_json_wire_size(schema)
+    except DiscoveryError:
+        raise OutputDenied("OUTPUT_SCHEMA_BUDGET_DENIED") from None
 
 
 def _wire_payload_budget(value: object) -> None:
