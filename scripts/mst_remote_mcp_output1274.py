@@ -131,6 +131,7 @@ def scalar_constraints(schema: dict, value: object) -> None:
     values = _enum(schema, kind)
     if values is not None and value not in values:
         raise OutputDenied("OUTPUT_ENUM_VALUE_DENIED")
+    _wire_schema_budget(schema)
 
 def _valid_field(value: object) -> bool:
     if type(value) is not str or not 1 <= len(value) <= 128:
