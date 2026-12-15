@@ -422,6 +422,10 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
     data=obj.get("structuredContent")
     if not isinstance(data,dict):
         raise RuntimeDenied("STRUCTURED_RESULT_REQUIRED")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RuntimeDenied("TOOL_RESULT_DENIED") from None
     digest=hashlib.sha256(encode_message(data)).hexdigest()
     return data,{"provider":intent.provider,"status":"CALLER_RESPONSE_UNVERIFIED",
         "structured_sha256":digest,"transport_verified":False,"source_qualified":False,
