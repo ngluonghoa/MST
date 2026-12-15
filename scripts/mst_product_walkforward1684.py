@@ -149,3 +149,29 @@ def training_evidence(source, window):
         ready+=int(bool(f.events) and not f.blocked)
     return TrainingEvidence(window,(source.provider,source.instrument_id,source.exchange,source.price_basis.value),
                             tuple(digests),ready,len(window.train)-ready)
+
+@dataclass(frozen=True)
+class FrozenTrial:
+    number: int
+    trial_id: str
+    profile: CandidateProfile459
+    training_digest: str
+    frozen_at: datetime
+
+    def __post_init__(self):
+        if (type(self.number) is not int or not 1<=self.number<=33
+                or type(self.trial_id) is not str or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}",self.trial_id)
+                or type(self.profile) is not CandidateProfile459 or self.profile.trend_plan is not None
+                or type(self.training_digest) is not str or not re.fullmatch("[a-f0-9]{64}",self.training_digest)
+                or type(self.frozen_at) is not datetime or self.frozen_at.tzinfo is not timezone.utc):
+            raise WalkForwardDenied("explicit candidate trial freeze required")
+
+
+def freeze_trial(evidence, *, trial_id, profile, frozen_at):
+    if type(evidence) is not TrainingEvidence:
+        raise WalkForwardDenied("exact training evidence required")
+    window=evidence.window
+    if (type(frozen_at) is not datetime or frozen_at.tzinfo is not timezone.utc
+            or not window.train[-1]+timedelta(seconds=window.horizon_seconds)<=frozen_at<window.score[0]):
+        raise WalkForwardDenied("trial freeze outside purged window")
+    return FrozenTrial(window.number,trial_id,profile,evidence.digest,frozen_at)
