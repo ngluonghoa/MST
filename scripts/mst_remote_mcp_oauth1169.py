@@ -258,10 +258,12 @@ class CallbackConsumer:
             except (ValueError, TypeError, AttributeError):
                 self._consumed = True
                 self._pin = None
+                self._session = None
                 raise OAuthDenied("CALLBACK_BINDING_DRIFT") from None
             result=validate_callback(self._session,received_uri,now,require_issuer=require_issuer)
             self._consumed=True
             self._pin = None
+            self._session = None
             return result
 
 
