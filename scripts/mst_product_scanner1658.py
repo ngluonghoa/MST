@@ -62,3 +62,51 @@ def prepare_manual_scan(*, trigger: str, source_revision: str, as_of: datetime,
     ident = _digest([frozen.scan_id, as_of.isoformat(), master_known_at.isoformat(),
                      master_digest, provider, policy_id])
     return ProductScan(frozen, as_of, master_known_at, master_digest, provider, policy_id, ident)
+
+@dataclass(frozen=True)
+class BroadFinding:
+    security: Security
+    provider: str
+    policy_id: str
+    known_at: datetime
+    status: str
+    evidence_digest: str
+    rank_value: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class BroadPass:
+    scan: ProductScan
+    findings: tuple[BroadFinding, ...]
+    unavailable: tuple[Security, ...]
+
+
+def _finding(scan: ProductScan, security: Security, value: BroadFinding) -> None:
+    if (type(value) is not BroadFinding or value.security != security
+            or value.provider != scan.provider or value.policy_id != scan.policy_id
+            or _utc(value.known_at) > scan.as_of
+            or value.status not in ("REVIEW_CANDIDATE", "NO_CANDIDATE", "ABSTAIN")
+            or type(value.evidence_digest) is not str or not _DIGEST.fullmatch(value.evidence_digest)):
+        raise ScannerContractError("D1 finding scope or evidence mismatch")
+    if value.status == "REVIEW_CANDIDATE":
+        if type(value.rank_value) is not Decimal or not value.rank_value.is_finite():
+            raise ScannerContractError("reviewed rank input required")
+    elif value.rank_value is not None:
+        raise ScannerContractError("abstaining/no-candidate row must not rank")
+
+
+def run_d1_discovery(scan: ProductScan, evaluate) -> BroadPass:
+    """One call per eligible security; evaluator owns the approved D1 policy.
+    None denotes unavailable data, not a fabricated score or a negative signal.
+    """
+    if type(scan) is not ProductScan or not callable(evaluate):
+        raise ScannerContractError("manual scan/evaluation port required")
+    findings, unavailable = [], []
+    for security in scan.universe.eligible:
+        value = evaluate(security, scan.as_of, scan.provider, scan.policy_id)
+        if value is None:
+            unavailable.append(security)
+        else:
+            _finding(scan, security, value)
+            findings.append(value)
+    return BroadPass(scan, tuple(findings), tuple(unavailable))
