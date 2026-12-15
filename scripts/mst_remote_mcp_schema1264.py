@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import re
+from scripts.mst_remote_mcp_discovery1159 import bounded_json_wire_size, DiscoveryError
 
 from scripts.mst_remote_mcp_runtime1189 import (
     ArgumentRule, decode_message, encode_message, rpc_result, tools_page, require_argument_rules,
@@ -34,7 +35,8 @@ def _annotations(obj: dict) -> None:
             if type(obj[key]) is not str or len(obj[key]) > 4096:
                 raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
             try:
-                obj[key].encode("utf-8")
+                if len(obj[key].encode("utf-8")) > 4096:
+                    raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
             except UnicodeError:
                 raise SchemaDenied("SCHEMA_ANNOTATION_DENIED") from None
 
@@ -63,6 +65,10 @@ def require_required(schema: dict, rules: tuple[ArgumentRule, ...]) -> None:
         raise SchemaDenied("SCHEMA_RULES_DENIED") from None
     if type(schema) is not dict or any(type(k) is not str for k in schema):
         raise SchemaDenied("SCHEMA_REQUIRED_DENIED")
+    try:
+        bounded_json_wire_size(schema)
+    except DiscoveryError:
+        raise SchemaDenied("SCHEMA_REQUIRED_DENIED") from None
     required = schema.get("required", [])
     if (type(required) is not list or len(required) > 100
             or any(type(k) is not str or not _NAME.fullmatch(k) for k in required)
@@ -77,6 +83,10 @@ def require_property_policy(schema: dict, rules: tuple[ArgumentRule, ...]) -> No
         raise SchemaDenied("SCHEMA_RULES_DENIED") from None
     if type(schema) is not dict or any(type(k) is not str for k in schema):
         raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED")
+    try:
+        bounded_json_wire_size(schema)
+    except DiscoveryError:
+        raise SchemaDenied("SCHEMA_ADDITIONAL_PROPERTIES_DENIED") from None
     extra = schema.get("additionalProperties", True)
     props = schema.get("properties", {})
     if (type(props) is not dict or len(props) > 100

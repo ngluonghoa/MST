@@ -9,7 +9,7 @@ from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
-    remote_provider, require_provider_url, require_utf8_media_type,
+    remote_provider, require_provider_url, require_utf8_media_type, bounded_json_wire_size,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
 from scripts.mst_remote_mcp_pin1315 import offline_pin
@@ -120,6 +120,10 @@ def registered_client_id(obj: dict[str, object]) -> str:
         raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_RESPONSE_DENIED")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID") from None
     value=obj.get("client_id")
     if type(value) is not str or not re.fullmatch(r"[A-Za-z0-9._~-]{1,256}",value):
         raise RegistrationDenied("REGISTRATION_CLIENT_ID_DENIED")
@@ -134,6 +138,10 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH") from None
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
         if type(expected[key]) is list:
