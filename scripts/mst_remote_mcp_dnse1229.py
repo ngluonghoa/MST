@@ -252,10 +252,7 @@ class DnseCodeGuard:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
-            self._closed = True
-            self._pending = None
-            self._pending_pin = None
-            self._authorization_pin = None
+            self._drop()
 
 def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
     """Refresh only if the observed capability, endpoints and lease all agree."""
