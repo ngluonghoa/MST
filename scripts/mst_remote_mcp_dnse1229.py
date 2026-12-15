@@ -192,6 +192,15 @@ class DnseCodeGuard:
         return offline_pin(value, (AuthorizationIntent, TokenPolicy, AuthorizationSession, PublicClient,
                                    PendingCodeExchange, CallbackCode, CodeExchangeIntent), allow_tuples=True)
 
+    def _drop(self) -> None:
+        self._closed = True
+        self._pending = None
+        self._pending_pin = None
+        self._authorization_pin = None
+        self._intent = None
+        self._consumer = None
+        self._last_now = None
+
     def _check_authorization(self, now: datetime) -> None:
         try:
             if (type(now) is not datetime or now.tzinfo is not timezone.utc
@@ -229,12 +238,15 @@ class DnseCodeGuard:
             pin = self._pending_pin
             self._pending_pin = None
             try:
-                if (pin != self._snapshot(pending)
-                        or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
-                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
-            except (ValueError, TypeError, AttributeError):
-                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
-            return initial_lease(self._intent.policy,pending.result,body,now)
+                try:
+                    if (pin != self._snapshot(pending)
+                            or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
+                        raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+                except (ValueError, TypeError, AttributeError):
+                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
+                return initial_lease(self._intent.policy,pending.result,body,now)
+            finally:
+                self._drop()
 
     def abandon_ambiguous(self, pending: PendingCodeExchange) -> None:
         with self._lock:
