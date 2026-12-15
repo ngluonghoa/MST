@@ -336,7 +336,10 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
     for rule in rules:
         v=args[rule.name]
         typ=str if rule.kind=="string" else int
-        if type(v) is not typ or v not in rule.allowed:
+        if (type(v) is not typ
+                or (typ is str and not 1 <= len(v) <= 128)
+                or (typ is int and not -(2**53 - 1) <= v <= 2**53 - 1)
+                or v not in rule.allowed):
             raise RuntimeDenied("ARGUMENTS_DENIED")
         result[rule.name]=v
     return result
