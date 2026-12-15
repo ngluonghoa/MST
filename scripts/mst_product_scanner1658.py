@@ -110,3 +110,67 @@ def run_d1_discovery(scan: ProductScan, evaluate) -> BroadPass:
             _finding(scan, security, value)
             findings.append(value)
     return BroadPass(scan, tuple(findings), tuple(unavailable))
+
+DEEP_TIMEFRAMES = ("M5", "M15", "M30", "H1", "H4", "D1")
+
+
+def shortlist(pass_result: BroadPass) -> tuple[BroadFinding, ...]:
+    """Rank only explicit reviewed-policy values; no inferred score or threshold."""
+    if type(pass_result) is not BroadPass:
+        raise ScannerContractError("D1 pass required")
+    scan = pass_result.scan
+    members = [r.security for r in pass_result.findings] + list(pass_result.unavailable)
+    if len(members) != len(set(members)) or set(members) != set(scan.universe.eligible):
+        raise ScannerContractError("D1 pass incomplete or duplicate")
+    for row in pass_result.findings:
+        _finding(scan, row.security, row)
+    ranked = [row for row in pass_result.findings if row.status == "REVIEW_CANDIDATE"]
+    # Stable two-pass ordering avoids Decimal negation/precision context changes.
+    ranked.sort(key=lambda row: row.security)
+    ranked.sort(key=lambda row: row.rank_value, reverse=True)
+    return tuple(ranked[:scan.universe.candidate_limit])
+
+
+@dataclass(frozen=True)
+class FrameReview:
+    timeframe: str
+    closed_at: datetime
+    known_at: datetime
+    evidence_digest: str
+    derived: bool
+
+
+@dataclass(frozen=True)
+class DeepFinding:
+    broad: BroadFinding
+    frames: tuple[FrameReview, ...]
+    status: str
+
+
+def run_deep_review(pass_result: BroadPass, evaluate, *, max_frame_requests: int) -> tuple[DeepFinding, ...]:
+    """Review only shortlisted members. H4 evidence must be derived, never native."""
+    selected = shortlist(pass_result)
+    if (not callable(evaluate) or type(max_frame_requests) is not int
+            or not 0 <= max_frame_requests <= 300
+            or len(selected) * len(DEEP_TIMEFRAMES) > max_frame_requests):
+        raise ScannerContractError("deep scan budget or port invalid")
+    results = []
+    for candidate in selected:
+        frames = evaluate(candidate, pass_result.scan.as_of, DEEP_TIMEFRAMES)
+        if frames is None:
+            results.append(DeepFinding(candidate, (), "ABSTAIN"))
+            continue
+        if type(frames) is not tuple or len(frames) > len(DEEP_TIMEFRAMES):
+            raise ScannerContractError("deep frame shape invalid")
+        seen = set()
+        for frame in frames:
+            if (type(frame) is not FrameReview or frame.timeframe not in DEEP_TIMEFRAMES
+                    or frame.timeframe in seen or type(frame.derived) is not bool
+                    or (frame.timeframe == "H4" and not frame.derived)
+                    or not _utc(frame.closed_at) <= _utc(frame.known_at) <= pass_result.scan.as_of
+                    or type(frame.evidence_digest) is not str or not _DIGEST.fullmatch(frame.evidence_digest)):
+                raise ScannerContractError("deep frame evidence invalid")
+            seen.add(frame.timeframe)
+        status = "REVIEW_ONLY" if seen == set(DEEP_TIMEFRAMES) else "ABSTAIN"
+        results.append(DeepFinding(candidate, frames, status))
+    return tuple(results)
