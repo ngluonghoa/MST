@@ -77,3 +77,42 @@ def build_windows(cutoffs, *, train_count, score_count, horizon_seconds, embargo
     if not out:
         raise WalkForwardDenied("no complete purged development window")
     return tuple(out)
+
+@dataclass(frozen=True)
+class WalkForwardStudy:
+    development: tuple[FoldWindow, ...]
+    holdout: FoldWindow
+    inventory_revision: str
+    universe_revision: str
+
+    def __post_init__(self):
+        if (type(self.development) is not tuple or not 1<=len(self.development)<=32
+                or any(type(f) is not FoldWindow for f in self.development)
+                or type(self.holdout) is not FoldWindow
+                or tuple(f.number for f in self.development)!=tuple(range(1,len(self.development)+1))
+                or self.holdout.number!=len(self.development)+1
+                or any(type(v) is not str or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}",v)
+                       for v in (self.inventory_revision,self.universe_revision))):
+            raise WalkForwardDenied("explicit study inventory and holdout required")
+        scores=tuple(t for f in self.development for t in f.score)
+        _times(scores,1024)
+        if (max(scores[-1],max(f.train[-1] for f in self.development))>=self.holdout.score[0]
+                or scores[-1]+timedelta(seconds=self.holdout.horizon_seconds+self.holdout.embargo_seconds)>self.holdout.score[0]
+                or any(f.horizon_seconds!=self.holdout.horizon_seconds or f.embargo_seconds!=self.holdout.embargo_seconds
+                       for f in self.development)):
+            raise WalkForwardDenied("holdout intersects development or purge boundary")
+
+
+def reserve_study(cutoffs, *, holdout_count, train_count, score_count, horizon_seconds,
+                  embargo_seconds, expanding, inventory_revision, universe_revision):
+    _times(cutoffs,512)
+    if type(holdout_count) is not int or not 1<=holdout_count<=32 or holdout_count>=len(cutoffs):
+        raise WalkForwardDenied("explicit final holdout required")
+    score=cutoffs[-holdout_count:]
+    gap=timedelta(seconds=_seconds(horizon_seconds)+_seconds(embargo_seconds))
+    development=tuple(t for t in cutoffs[:-holdout_count] if t+gap<=score[0] and t<score[0])
+    folds=build_windows(development,train_count=train_count,score_count=score_count,
+                        horizon_seconds=horizon_seconds,embargo_seconds=embargo_seconds,expanding=expanding)
+    train=development if expanding else development[-train_count:]
+    holdout=FoldWindow(len(folds)+1,train,score,horizon_seconds,embargo_seconds)
+    return WalkForwardStudy(folds,holdout,inventory_revision,universe_revision)
