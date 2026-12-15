@@ -147,3 +147,41 @@ def read_pinned_manifest(session, pin, *, chunks_id, manifests_id, authorize, co
     if meta.get("appProperties") != m._manifest_props(ref, pin.source_run, pin.sha256):
         raise RestoreDenied("private manifest properties mismatch")
     return raw, ref
+
+def restore_chunk_bytes(raw, ref):
+    """Inspect original envelope; do not infer issuer closure, adjusted basis or rights."""
+    if (type(ref) is not ChunkReference or type(raw) is not bytes
+            or len(raw) != ref.bytes_verified or sha256(raw).hexdigest() != ref.sha256):
+        raise RestoreDenied("source chunk pin mismatch")
+    v = _decode(raw, c.MAX_BYTES)
+    base = {"schema", "project", "provider", "symbol", "native_tf", "raw_native", "eligible_for_signals"}
+    version = v.get("schema")
+    if (v.get("project") != "MST" or (v.get("provider"), v.get("symbol"), v.get("native_tf"))
+            != (ref.provider, ref.symbol, ref.native_tf) or v.get("eligible_for_signals") is not False
+            or type(v.get("raw_native")) not in (dict, list) or not v["raw_native"]):
+        raise RestoreDenied("source chunk scope mismatch")
+    if version == c.SCHEMA and set(v) == base:
+        return v
+    if version != SSI_PROVENANCE_SCHEMA or ref.provider != "SSI" or set(v) != base | {"retrieval_provenance"}:
+        raise RestoreDenied("source chunk schema unsupported")
+    try:
+        prov, rows = v["retrieval_provenance"], v["raw_native"]
+        validate_provenance(prov, rows, {
+            "MST_SSI_FROM_DATE": prov["requested_from_date"],
+            "MST_SSI_TO_DATE": prov["requested_to_date"],
+            "MST_SOURCE_SYMBOL": ref.symbol, "MST_SOURCE_TF": ref.native_tf,
+        })
+        first, last = date.fromisoformat(prov["requested_from_date"]), date.fromisoformat(prov["requested_to_date"])
+        if len(rows) > MAX_ROWS:
+            raise ValueError
+        labels = set()
+        for row in rows:
+            if type(row) is not dict or set(row) != {"symbol","tradingDate","open","high","low","close","volume"}:
+                raise ValueError
+            label = _native_source_row(row, symbol=ref.symbol, first=first, last=last, timeframe=ref.native_tf)
+            if label in labels:
+                raise ValueError
+            labels.add(label)
+    except (ValueError, KeyError, TypeError, OverflowError):
+        raise RestoreDenied("source chunk provenance invalid") from None
+    return v
