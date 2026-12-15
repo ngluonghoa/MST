@@ -55,3 +55,47 @@ def read_complete_watchlist(session, *, sheet_id, parent_id, confirm):
             or result.source_revision != "drive-" + version):
         raise WatchlistContractError("watchlist grid or version drift")
     return result
+
+@dataclass(frozen=True)
+class InstrumentBinding:
+    symbol: str
+    venue: str
+    instrument_id: str
+    provider: str
+    master_revision: str
+    known_at: datetime
+
+
+def _utc(t):
+    if type(t) is not datetime or t.tzinfo is not timezone.utc:
+        raise BacktestSourceDenied("explicit UTC cutoff required")
+    return t
+
+
+def bind_watchlist_work(work, bindings, *, cutoff, master_revision):
+    """Only selected enabled members; no wildcard, venue inference or master fallback."""
+    _utc(cutoff)
+    if (type(work) is not tuple or type(bindings) is not tuple or len(bindings) > 5000
+            or type(master_revision) is not str or not master_revision):
+        raise BacktestSourceDenied("explicit pinned master required")
+    index = {}
+    for b in bindings:
+        if (type(b) is not InstrumentBinding or not all(type(v) is str and v for v in
+                (b.symbol,b.venue,b.instrument_id,b.provider))
+                or b.master_revision != master_revision or _utc(b.known_at) > cutoff):
+            raise BacktestSourceDenied("security master identity unverified")
+        key = (b.venue,b.symbol,b.provider)
+        if key in index:
+            raise BacktestSourceDenied("ambiguous security master")
+        index[key] = b
+    out = []
+    seen = set()
+    for row in work:
+        if type(row) is not WatchlistWork:
+            raise BacktestSourceDenied("typed watchlist work required")
+        key = (row.security.venue,row.security.symbol,row.provider)
+        if key in seen or key not in index:
+            raise BacktestSourceDenied("missing or duplicate watchlist binding")
+        seen.add(key)
+        out.append((row,index[key]))
+    return tuple(out)
