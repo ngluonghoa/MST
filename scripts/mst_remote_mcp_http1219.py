@@ -282,6 +282,7 @@ class InventoryGuard:
 
     def _hold(self) -> None:
         self._held = True
+        self._bound = None
         self._pending = None
         self._pin = None
         self._pending_pin = None
@@ -336,6 +337,8 @@ class InventoryGuard:
                 raise
             self._pending=None
             self._pending_pin = None
+            if self._inventory.complete:
+                self._hold()
             return self._inventory
 
     def abandon_ambiguous(self,pending: PendingList) -> None:

@@ -192,6 +192,15 @@ class DnseCodeGuard:
         return offline_pin(value, (AuthorizationIntent, TokenPolicy, AuthorizationSession, PublicClient,
                                    PendingCodeExchange, CallbackCode, CodeExchangeIntent), allow_tuples=True)
 
+    def _drop(self) -> None:
+        self._closed = True
+        self._pending = None
+        self._pending_pin = None
+        self._authorization_pin = None
+        self._intent = None
+        self._consumer = None
+        self._last_now = None
+
     def _check_authorization(self, now: datetime) -> None:
         try:
             if (type(now) is not datetime or now.tzinfo is not timezone.utc
@@ -202,10 +211,7 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT")
             require_authorization_intent(self._intent, now)
         except (ValueError, TypeError, AttributeError):
-            self._closed = True
-            self._pending = None
-            self._pending_pin = None
-            self._authorization_pin = None
+            self._drop()
             raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT") from None
 
     def begin(self, callback: str, now: datetime) -> PendingCodeExchange:
@@ -214,9 +220,13 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
             self._check_authorization(now)
             result = self._consumer.consume(callback,now,require_issuer=True)
-            self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
-            self._pending_pin = self._snapshot(self._pending)
-            return self._pending
+            try:
+                self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
+                self._pending_pin = self._snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
 
     def complete(self, pending: PendingCodeExchange, body: bytes, now: datetime) -> TokenLease:
         with self._lock:
@@ -229,21 +239,21 @@ class DnseCodeGuard:
             pin = self._pending_pin
             self._pending_pin = None
             try:
-                if (pin != self._snapshot(pending)
-                        or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
-                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
-            except (ValueError, TypeError, AttributeError):
-                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
-            return initial_lease(self._intent.policy,pending.result,body,now)
+                try:
+                    if (pin != self._snapshot(pending)
+                            or pending.exchange != scoped_code_exchange(self._intent.policy,pending.result,now)):
+                        raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED")
+                except (ValueError, TypeError, AttributeError):
+                    raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
+                return initial_lease(self._intent.policy,pending.result,body,now)
+            finally:
+                self._drop()
 
     def abandon_ambiguous(self, pending: PendingCodeExchange) -> None:
         with self._lock:
             if self._closed or self._pending is None or pending is not self._pending:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
-            self._closed = True
-            self._pending = None
-            self._pending_pin = None
-            self._authorization_pin = None
+            self._drop()
 
 def dnse_refresh_guard(q: DnseQualification, lease: TokenLease) -> InMemoryRefreshGuard:
     """Refresh only if the observed capability, endpoints and lease all agree."""
