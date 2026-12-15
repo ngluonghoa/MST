@@ -175,3 +175,35 @@ def freeze_trial(evidence, *, trial_id, profile, frozen_at):
             or not window.train[-1]+timedelta(seconds=window.horizon_seconds)<=frozen_at<window.score[0]):
         raise WalkForwardDenied("trial freeze outside purged window")
     return FrozenTrial(window.number,trial_id,profile,evidence.digest,frozen_at)
+
+@dataclass(frozen=True)
+class FoldResult:
+    window: FoldWindow
+    trial: FrozenTrial
+    training: TrainingEvidence
+    sequence: CrossZoneSequence630 = field(repr=False)
+
+    def __post_init__(self):
+        if (type(self.window) is not FoldWindow or type(self.trial) is not FrozenTrial
+                or type(self.training) is not TrainingEvidence or self.training.window!=self.window
+                or self.trial.number!=self.window.number or self.trial.training_digest!=self.training.digest
+                or type(self.sequence) is not CrossZoneSequence630
+                or self.sequence.private_plan.profile!=self.trial.profile
+                or self.sequence.private_plan.frozen_at_utc!=self.trial.frozen_at
+                or self.sequence.private_plan.scoring_cutoffs_utc!=self.window.score
+                or tuple(f.cutoff_utc for f in self.sequence.private_frames)!=self.window.score
+                or self.sequence.action_eligible):
+            raise WalkForwardDenied("fold execution identity mismatch")
+
+
+def run_fold(source, window, trial, *, m5_armed):
+    if type(trial) is not FrozenTrial or type(m5_armed) is not bool:
+        raise WalkForwardDenied("exact frozen trial and M5 state required")
+    training=training_evidence(source,window)
+    checked=freeze_trial(training,trial_id=trial.trial_id,profile=trial.profile,frozen_at=trial.frozen_at)
+    if checked!=trial:
+        raise WalkForwardDenied("training source revision differs from frozen trial")
+    plan=ValidationPlan461(trial.profile,window.train[-1]+timedelta(seconds=window.horizon_seconds),
+                           trial.frozen_at,window.embargo_seconds,window.score)
+    sequence=replay_pinned_candidates(source,plan=plan,m5_armed=m5_armed)
+    return FoldResult(window,trial,training,sequence)
