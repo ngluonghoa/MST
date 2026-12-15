@@ -174,8 +174,17 @@ class ObservedRegistrationGuard:
         self._pending: RegistrationIntent | None = None
         self._intent_pin: object = None
 
+    def _drop_registration(self) -> None:
+        self._q = None
+        self._qualification_pin = None
+        self._guard = None
+        self._pending = None
+        self._intent_pin = None
+
     def begin(self) -> RegistrationIntent:
         with self._lock:
+            if self._guard is None:
+                raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
             if self._qualification_pin != auth_snapshot(require_qualified(self._q)):
                 raise ObservedDenied("OBSERVED_QUALIFICATION_DRIFT")
             intent = self._guard.begin()
@@ -189,24 +198,26 @@ class ObservedRegistrationGuard:
                 raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
             self._pending = None
             try:
-                if (self._intent_pin != auth_snapshot(intent)
-                        or self._qualification_pin != auth_snapshot(require_qualified(self._q))):
-                    raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT")
-            except (ValueError, TypeError, AttributeError):
-                self._guard.abandon_ambiguous(intent)
-                raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT") from None
+                try:
+                    if (self._intent_pin != auth_snapshot(intent)
+                            or self._qualification_pin != auth_snapshot(require_qualified(self._q))):
+                        raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT")
+                except (ValueError, TypeError, AttributeError):
+                    self._guard.abandon_ambiguous(intent)
+                    raise ObservedDenied("OBSERVED_REGISTRATION_DRIFT") from None
+                c = self._guard.complete(intent, status, media, body)
+                return require_client(ObservedClient(self._q, intent, c))
             finally:
-                self._intent_pin = None
-            c = self._guard.complete(intent, status, media, body)
-            return require_client(ObservedClient(self._q, intent, c))
+                self._drop_registration()
 
     def abandon_ambiguous(self, intent: RegistrationIntent) -> None:
         with self._lock:
             if self._pending is None or intent is not self._pending:
                 raise ObservedDenied("OBSERVED_REGISTRATION_HOLD")
-            self._guard.abandon_ambiguous(intent)
-            self._pending = None
-            self._intent_pin = None
+            try:
+                self._guard.abandon_ambiguous(intent)
+            finally:
+                self._drop_registration()
 
 from scripts.mst_remote_mcp_token1179 import (
     TokenPolicy, TokenLease, SecretTokens, scoped_authorization_url, scoped_code_exchange,
@@ -414,9 +425,13 @@ class ObservedRefreshGuard:
             self._clock(now)
             if self._guard is None:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
-            self._pending = self._guard.begin(now)
-            self._intent_pin = auth_snapshot(self._pending)
-            return self._pending
+            try:
+                self._pending = self._guard.begin(now)
+                self._intent_pin = auth_snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
         with self._lock:

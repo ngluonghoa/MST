@@ -205,6 +205,7 @@ class RegistrationGuard:
             self._started = True
             self._finished = True
             self._pin = None
+            self._intent = None
             raise RegistrationDenied("REGISTRATION_BINDING_DRIFT") from None
 
     def begin(self) -> RegistrationIntent:
@@ -225,6 +226,7 @@ class RegistrationGuard:
                 return registered_client(intent,status,content_type,body)
             finally:
                 self._pin = None
+                self._intent = None
 
     def abandon_ambiguous(self,intent: RegistrationIntent) -> None:
         with self._lock:
@@ -232,3 +234,4 @@ class RegistrationGuard:
                 raise RegistrationDenied("REGISTRATION_GUARD_HOLD")
             self._finished=True
             self._pin = None
+            self._intent = None
