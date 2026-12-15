@@ -149,7 +149,7 @@ def registered_client(intent: RegistrationIntent, status: int, content_type: str
     """Offline parser: caller bytes do not attest transport provenance."""
     if (type(intent) is not RegistrationIntent or type(getattr(intent, "body", None)) is not bytes
             or type(getattr(intent, "endpoint", None)) is not str
-            or type(intent.content_type) is not str
+            or "content_type" not in vars(intent) or type(intent.content_type) is not str
             or type(getattr(intent, "binding", None)) is not RedirectBinding
             or intent!=prepare_registration(intent.binding)):
         raise RegistrationDenied("REGISTRATION_INTENT_MISMATCH")
