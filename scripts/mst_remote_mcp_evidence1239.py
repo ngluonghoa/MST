@@ -40,6 +40,7 @@ def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> S
             raise EvidenceDenied("METADATA_OBJECT_REQUIRED")
         # Reader-owned nested objects must not be aliased into selected evidence.
         try:
+            bounded_json_wire_size(obj)
             detached = decode_metadata(canonical_bytes(obj))
         except (ValueError, TypeError, RecursionError):
             raise EvidenceDenied("METADATA_OBJECT_REQUIRED") from None
