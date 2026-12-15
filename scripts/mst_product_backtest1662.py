@@ -107,3 +107,41 @@ class PinnedBacktestSource:
         if frame.blocked:
             raise BacktestSourceDenied("historical source frame incomplete")
         return frame.events
+
+from swing_trading.backtest import BacktestHarness, ExperimentManifest
+from swing_trading.replay import ReplayClock
+
+
+@dataclass(frozen=True)
+class ReplayInputResult:
+    cutoff: datetime
+    event_ids: tuple[tuple[str, str], ...]
+    blocked_count: int
+    status: str
+
+
+def prepare_backtest_replay(source: PinnedBacktestSource, *, manifest: ExperimentManifest,
+                            cutoffs: tuple[datetime, ...], rules) -> tuple[ReplayInputResult, ...]:
+    """Use existing harness for each complete cutoff; preserve missing/conflict HOLD.
+    This is input preparation, not detector scoring or an execution/fill simulator.
+    """
+    if (type(source) is not PinnedBacktestSource or type(manifest) is not ExperimentManifest
+            or manifest.source_snapshot_id not in source.source_snapshot_ids
+            or type(cutoffs) is not tuple or not 1 <= len(cutoffs) <= 256
+            or any(_utc(t) > _utc(manifest.as_of_utc) for t in cutoffs)
+            or any(a >= b for a, b in zip(cutoffs, cutoffs[1:]))
+            or not callable(getattr(rules, "evaluate", None))):
+        raise BacktestSourceDenied("pinned chronological replay manifest required")
+    clock = ReplayClock(cutoffs[0])
+    harness = BacktestHarness(clock, source, rules)
+    results = []
+    for cutoff in cutoffs:
+        clock.advance_to(cutoff)
+        frame = source.frame(cutoff)
+        if frame.blocked or not frame.events:
+            results.append(ReplayInputResult(cutoff, (), len(frame.blocked), "HOLD_SOURCE_INPUT"))
+            continue
+        events = harness.visible_events()
+        results.append(ReplayInputResult(cutoff, tuple((e.event_id,e.revision_id) for e in events),
+                                         0, "REPLAY_INPUT_READY_REVIEW_ONLY"))
+    return tuple(results)
