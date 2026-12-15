@@ -425,9 +425,13 @@ class ObservedRefreshGuard:
             self._clock(now)
             if self._guard is None:
                 raise ObservedDenied("OBSERVED_REFRESH_HOLD")
-            self._pending = self._guard.begin(now)
-            self._intent_pin = auth_snapshot(self._pending)
-            return self._pending
+            try:
+                self._pending = self._guard.begin(now)
+                self._intent_pin = auth_snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise
 
     def complete(self, intent: RefreshIntent, body: bytes, now: datetime) -> ObservedLease:
         with self._lock:
