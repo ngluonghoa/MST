@@ -100,10 +100,15 @@ def _enum(schema: dict, kind: str) -> list | None:
         return None
     values = schema["enum"]
     if (kind in ("object", "array") or type(values) is not list or not 1 <= len(values) <= 100
-            or any(not scalar_matches(kind, v) for v in values)
-            or len(set(values)) != len(values)):
+            or any(not scalar_matches(kind, v) for v in values)):
         raise OutputDenied("OUTPUT_ENUM_DENIED")
     if kind == "string" and sum(len(v.encode("utf-8")) for v in values) > 65536:
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
+    if kind in ("integer", "number") and sum(
+            max(1, (v.bit_length() * 30103 + 99999) // 100000) + int(v < 0)
+            if type(v) is int else 32 for v in values) > 65536:
+        raise OutputDenied("OUTPUT_ENUM_DENIED")
+    if len(set(values)) != len(values):
         raise OutputDenied("OUTPUT_ENUM_DENIED")
     return values
 
