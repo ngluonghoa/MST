@@ -35,7 +35,8 @@ def _annotations(obj: dict) -> None:
             if type(obj[key]) is not str or len(obj[key]) > 4096:
                 raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
             try:
-                obj[key].encode("utf-8")
+                if len(obj[key].encode("utf-8")) > 4096:
+                    raise SchemaDenied("SCHEMA_ANNOTATION_DENIED")
             except UnicodeError:
                 raise SchemaDenied("SCHEMA_ANNOTATION_DENIED") from None
 
