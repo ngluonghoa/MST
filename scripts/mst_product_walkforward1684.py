@@ -238,7 +238,10 @@ def development_digest(result):
                     [[f.trial.trial_id,f.trial.training_digest,f.trial.profile.configuration_sha256,
                       f.trial.profile.code_git_sha,f.trial.frozen_at.isoformat(),
                       [t.isoformat() for t in f.window.score],
-                      f.sequence.safe_summary()] for f in result.folds]])
+                      f.sequence.safe_summary(),
+                      [[frame.cutoff_utc.isoformat(),frame.reason,
+                        _typed(frame.private_inputs) if frame.private_inputs is not None else None]
+                       for frame in f.sequence.private_frames]] for f in result.folds]])
 
 
 @dataclass(frozen=True)
@@ -280,3 +283,55 @@ def run_holdout(source, development, lock, *, m5_armed):
            for f in development.folds):
         raise WalkForwardDenied("holdout source partition differs")
     return run_fold(source,development.study.holdout,lock.final_trial,m5_armed=m5_armed)
+
+def _fold_report(fold):
+    geometry=phase_geometry657(fold.sequence)
+    summary=fold.sequence.safe_summary()
+    return {
+        "fold":fold.window.number,
+        "training_frames":len(fold.window.train),
+        "training_ready":fold.training.ready_frames,
+        "training_blocked":fold.training.blocked_frames,
+        "scoring_frames":summary["frames"],
+        "evaluated_frames":summary["evaluated_frames"],
+        "blocked_frames":summary["blocked_frames"],
+        "requested_slots":geometry["requested_slots"],
+        "unavailable_slots":geometry["unavailable_slots"],
+        "phase_geometry_counts":geometry["geometry_counts"],
+    }
+
+
+def source_inventory_digest(source):
+    if type(source) is not PinnedBacktestSource:
+        raise WalkForwardDenied("pinned replay source required")
+    return _digest([source.provider,source.instrument_id,source.exchange,source.price_basis.value,
+                    source.source_snapshot_ids,[_typed(k) for k in source.keys],
+                    [_typed(row) for row in source.rows]])
+
+
+def walkforward_report(source, study, trials, lock, *, m5_armed):
+    """Recompute the exact shared engine on every frozen cutoff.
+    Never emit a return, win rate, fill or qualification from geometry counts.
+    """
+    dev=run_development(source,study,trials,m5_armed=m5_armed)
+    final=run_holdout(source,dev,lock,m5_armed=m5_armed)
+    development=tuple(_fold_report(f) for f in dev.folds)
+    holdout=_fold_report(final)
+    digest=_digest([source_inventory_digest(source),development_digest(dev),
+                    lock.chosen_trial_id,lock.final_trial.trial_id,
+                    lock.final_trial.training_digest,lock.final_trial.frozen_at.isoformat(),
+                    [t.isoformat() for t in study.holdout.score],m5_armed,development,holdout])
+    return {
+        "schema":"mst.private.walkforward_candidate_review.v1",
+        "development":development,"holdout":holdout,"private_evidence_sha256":digest,
+        "source_rights_independently_attested":False,"untouched_holdout_independently_attested":False,
+        "oos_qualified":False,"performance_measured":False,"production_qualified":False,
+        "publication_allowed":False,"decision":"NO_TRADE","trade_orders":0,
+    }
+
+
+def verify_walkforward_report(report, source, study, trials, lock, *, m5_armed):
+    actual=walkforward_report(source,study,trials,lock,m5_armed=m5_armed)
+    if type(report) is not dict or report!=actual:
+        raise WalkForwardDenied("walk-forward report cannot be reproduced")
+    return actual
