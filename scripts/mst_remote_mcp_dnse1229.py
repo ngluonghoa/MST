@@ -159,6 +159,7 @@ def prepare_dnse_authorization(policy: TokenPolicy, now: datetime, *,
 
 def require_authorization_intent(intent: AuthorizationIntent, now: datetime) -> None:
     if (type(intent) is not AuthorizationIntent
+            or not {"policy", "session", "url"} <= vars(intent).keys()
             or type(intent.policy) is not TokenPolicy
             or type(intent.session) is not AuthorizationSession
             or type(intent.url) is not str):
