@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import re
-from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
+from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError, bounded_json_wire_size
 
 
 class RuntimeDenied(ValueError):
@@ -52,6 +52,14 @@ def encode_message(obj: dict[str, object]) -> bytes:
         if type(obj) is not dict:
             raise ValueError
         _require_json_keys(obj)
+    except (ValueError,TypeError,RecursionError):
+        raise RuntimeDenied("MESSAGE_INVALID") from None
+    try:
+        bounded_json_wire_size(obj, allow_tuples=True)
+    except DiscoveryError as exc:
+        code = "MESSAGE_SIZE_DENIED" if str(exc) == "METADATA_SIZE_DENIED" else "MESSAGE_INVALID"
+        raise RuntimeDenied(code) from None
+    try:
         body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
     except (ValueError,TypeError,RecursionError):
         raise RuntimeDenied("MESSAGE_INVALID") from None
@@ -336,7 +344,10 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
     for rule in rules:
         v=args[rule.name]
         typ=str if rule.kind=="string" else int
-        if type(v) is not typ or v not in rule.allowed:
+        if (type(v) is not typ
+                or (typ is str and not 1 <= len(v) <= 128)
+                or (typ is int and not -(2**53 - 1) <= v <= 2**53 - 1)
+                or v not in rule.allowed):
             raise RuntimeDenied("ARGUMENTS_DENIED")
         result[rule.name]=v
     return result

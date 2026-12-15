@@ -6,6 +6,7 @@ import math
 import re
 
 from scripts.mst_remote_mcp_runtime1189 import encode_message, decode_message, rpc_result, tools_page
+from scripts.mst_remote_mcp_discovery1159 import bounded_json_wire_size, DiscoveryError
 
 
 class OutputDenied(ValueError):
@@ -159,6 +160,7 @@ def object_children(schema: dict, value: object) -> tuple:
     for child in props.values():
         output_kind(child)
     _payload_budget(value)
+    _wire_payload_budget(value)
     return tuple((props[k], v) for k, v in value.items() if k in props)
 
 def _array_shape(schema: dict) -> tuple:
@@ -178,6 +180,7 @@ def array_children(schema: dict, value: object) -> tuple:
     if (low is not None and len(value) < low) or (high is not None and len(value) > high):
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
     _payload_budget(value)
+    _wire_payload_budget(value)
     return tuple((item, v) for v in value)
 
 def prepare_output(body: bytes, digest: str) -> dict:
@@ -241,6 +244,15 @@ def _payload_budget(value: object) -> None:
             text_budget -= digits + int(node < 0)
             if text_budget < 0:
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
+
+
+
+def _wire_payload_budget(value: object) -> None:
+    # The legacy text/node budget is distinct from serialized wire size.
+    try:
+        bounded_json_wire_size(value)
+    except DiscoveryError:
+        raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED") from None
 
 
 def validate_output(body: bytes, digest: str, value: dict) -> None:
