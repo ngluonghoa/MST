@@ -186,6 +186,7 @@ def array_children(schema: dict, value: object) -> tuple:
         raise OutputDenied("OUTPUT_ARRAY_SIZE_DENIED")
     _payload_budget(value)
     _wire_payload_budget(value)
+    _wire_schema_budget(schema)
     return tuple((item, v) for v in value)
 
 def prepare_output(body: bytes, digest: str) -> dict:
