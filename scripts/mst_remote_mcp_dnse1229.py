@@ -211,10 +211,7 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT")
             require_authorization_intent(self._intent, now)
         except (ValueError, TypeError, AttributeError):
-            self._closed = True
-            self._pending = None
-            self._pending_pin = None
-            self._authorization_pin = None
+            self._drop()
             raise QualificationDenied("DNSE_AUTHORIZATION_DRIFT") from None
 
     def begin(self, callback: str, now: datetime) -> PendingCodeExchange:
