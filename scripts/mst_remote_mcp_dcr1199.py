@@ -9,7 +9,7 @@ from threading import Lock
 
 from scripts.mst_remote_mcp_discovery1159 import (
     AdvertisedCapabilities, AuthorizationMetadata, DiscoveryError, decode_metadata,
-    remote_provider, require_provider_url, require_utf8_media_type,
+    remote_provider, require_provider_url, require_utf8_media_type, bounded_json_wire_size,
 )
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, callback_uri, bind_public_client
 from scripts.mst_remote_mcp_pin1315 import offline_pin
@@ -126,6 +126,10 @@ def registered_client_id(obj: dict[str, object]) -> str:
     # This subset cannot safely retain or use confidential or management credentials.
     if any(k in obj for k in ("client_secret","client_secret_expires_at","registration_access_token","registration_client_uri")):
         raise RegistrationDenied("REGISTRATION_CREDENTIAL_UNSUPPORTED")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_RESPONSE_INVALID") from None
     return value
 
 def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object]) -> None:
@@ -134,6 +138,10 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH") from None
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
         if type(expected[key]) is list:
