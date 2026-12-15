@@ -94,7 +94,9 @@ def rules_snapshot(rules: tuple[ArgumentRule, ...]) -> tuple:
 
 
 def read_wire_snapshot(request: ReadCallIntent) -> tuple:
-    if (type(request) is not ReadCallIntent or type(request.provider) is not str
+    if (type(request) is not ReadCallIntent
+            or not {"provider", "resource", "request_id", "body", "headers"} <= vars(request).keys()
+            or type(request.provider) is not str
             or not request.provider or type(request.request_id) is not int
             or not 1 <= request.request_id <= 2**31 - 1):
         raise BindingDenied("BINDING_READ_WIRE_DENIED")
