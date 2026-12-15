@@ -203,3 +203,53 @@ def render_watchlist_reports(result, *, profile):
     lanes = _lanes589(_requests589(profile.requests)) or ((),)
     return tuple(PrivateReportLane(tuple((r.zone_id,r.strategy.value,r.variant_id) for r in lane),
                 render_baseline_ui10_incomplete_html(result.inputs,requests=lane)) for lane in lanes)
+
+from scripts.mst_product_scanner1658 import FrameReview, DEEP_TIMEFRAMES, Security
+from swing_trading.source_quality import ObservationOrigin
+
+
+def _frame_digest(row):
+    k = row.market_bar_key
+    r = row.observation_revision
+    parts = (row.observation_key.project_id,row.observation_key.provider_id,
+             k.instrument_id,k.exchange,k.timeframe.value,k.session_period_id,
+             k.bar_start_utc.isoformat(),k.price_basis.value,k.calendar_version,
+             k.aggregation_policy_version,row.observation_key.origin.value,
+             row.observation_key.source_stream_id,row.provenance.source_snapshot_id,
+             r.source_revision_or_payload_digest,r.adjustment_revision,r.ingestion_revision,
+             r.first_known_time_utc.isoformat(),row.retrieved_at_utc.isoformat(),
+             row.verified_at_utc.isoformat(),row.raw_digest_sha256,row.normalized_digest_sha256)
+    return sha256(json.dumps(parts,ensure_ascii=True,separators=(",",":")).encode("ascii")).hexdigest()
+
+
+def latest_frame_row(source, binding, *, timeframe, cutoff):
+    """Latest requested bar only; a missing/newer conflicting bar blocks fallback."""
+    _source_scope(source,binding)
+    _utc(cutoff)
+    if timeframe not in DEEP_TIMEFRAMES:
+        raise BacktestSourceDenied("unsupported Scanner timeframe")
+    keys = tuple(k for k in source.keys if k.timeframe.value == timeframe and k.bar_start_utc <= cutoff)
+    if not keys:
+        return None
+    latest = max(k.bar_start_utc for k in keys)
+    candidates = tuple(k for k in keys if k.bar_start_utc == latest)
+    if len(candidates) != 1:
+        return None
+    key = candidates[0]
+    frame = replay_frame((key,),tuple(r for r in source.rows if r.market_bar_key == key),cutoff).bars[0]
+    row = frame.resolution.selected
+    if not frame.source_prerequisites_at(cutoff) or row is None:
+        return None
+    if timeframe == "H4" and row.observation_key.origin is not ObservationOrigin.DERIVED:
+        return None
+    return row
+
+
+def scoped_frame_reviews(source,binding,*,cutoff):
+    rows = []
+    for tf in DEEP_TIMEFRAMES:
+        r = latest_frame_row(source,binding,timeframe=tf,cutoff=cutoff)
+        if r is not None:
+            rows.append(FrameReview(tf,r.bar_end_utc,r.verified_at_utc,_frame_digest(r),
+                                    r.observation_key.origin is ObservationOrigin.DERIVED))
+    return tuple(rows)
