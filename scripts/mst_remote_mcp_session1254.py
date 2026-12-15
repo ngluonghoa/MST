@@ -279,7 +279,9 @@ class ObservedRuntime:
 
     @staticmethod
     def _review_snapshot(review: RuntimeReview) -> tuple:
-        if (type(review) is not RuntimeReview or type(review.provider) is not str
+        if (type(review) is not RuntimeReview
+                or not {"provider", "inventory_sha256", "tool", "rules", "output_schema_sha256"} <= vars(review).keys()
+                or type(review.provider) is not str
                 or type(review.inventory_sha256) is not str
                 or not re.fullmatch(r"[0-9a-f]{64}", review.inventory_sha256)
                 or (review.output_schema_sha256 is not None and
