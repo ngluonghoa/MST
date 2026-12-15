@@ -309,8 +309,10 @@ class ObservedRuntime:
             self._expect("INVENTORY")
             v = self._live(now)
             self._require_inventory_pin()
-            if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
-                    or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
+            if (type(tool) is not ReviewedReadTool or type(rules) is not tuple
+                    or len(rules) > 16 or any(type(r) is not ArgumentRule for r in rules)
+                    or any(type(getattr(r, "name", None)) is not str
+                           or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", r.name) for r in rules)
                     or len({r.name for r in rules}) != len(rules)):
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DENIED")
             provider = v.lease.policy.client.provider
