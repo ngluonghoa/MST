@@ -138,6 +138,10 @@ def validate_registration_echo(binding: RedirectBinding, obj: dict[str, object])
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
     if any(k in obj for k in ("error", "error_description", "error_uri")):
         raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH")
+    try:
+        bounded_json_wire_size(obj)
+    except DiscoveryError:
+        raise RegistrationDenied("REGISTRATION_ECHO_MISMATCH") from None
     for key in ("redirect_uris","grant_types","response_types","token_endpoint_auth_method"):
         value = obj.get(key)
         if type(expected[key]) is list:
