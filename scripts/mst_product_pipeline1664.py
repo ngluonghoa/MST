@@ -253,3 +253,48 @@ def scoped_frame_reviews(source,binding,*,cutoff):
             rows.append(FrameReview(tf,r.bar_end_utc,r.verified_at_utc,_frame_digest(r),
                                     r.observation_key.origin is ObservationOrigin.DERIVED))
     return tuple(rows)
+
+from scripts.mst_product_scanner1658 import (
+    ProductScan, BroadFinding, run_d1_discovery, run_deep_review, shortlist, candidate_inbox,
+)
+
+
+def run_source_scanner(scan, *, bindings, load_d1, load_deep, reviewed_rank,
+                       max_frame_requests, watchlist):
+    """Provider ports injected; D1 rank policy explicit, no implicit thresholds.
+    Deep data requested for shortlisted members only; no automatic enrollment.
+    """
+    if type(scan) is not ProductScan or not all(callable(v) for v in (load_d1,load_deep,reviewed_rank)):
+        raise BacktestSourceDenied("explicit manual Scanner source ports required")
+    if type(bindings) is not tuple or len(bindings)>5000:
+        raise BacktestSourceDenied("bounded Scanner master required")
+    index = {}
+    for b in bindings:
+        if (type(b) is not InstrumentBinding or b.provider!=scan.provider
+                or b.master_revision!=scan.universe.source_revision or _utc(b.known_at)>scan.as_of):
+            raise BacktestSourceDenied("Scanner master binding mismatch")
+        key=Security(b.venue,b.symbol)
+        if key in index:
+            raise BacktestSourceDenied("duplicate Scanner binding")
+        index[key]=b
+    if not set(scan.universe.eligible)<=set(index):
+        raise BacktestSourceDenied("Scanner master coverage missing")
+    def broad(security,cutoff,provider,policy):
+        b=index[security]
+        s=load_d1(b,cutoff)
+        if s is None:
+            return None
+        row=latest_frame_row(s,b,timeframe="D1",cutoff=cutoff)
+        if row is None:
+            return None
+        status,rank=reviewed_rank(row,policy)
+        return BroadFinding(security,provider,policy,row.verified_at_utc,status,_frame_digest(row),rank)
+    p=run_d1_discovery(scan,broad)
+    def deep(candidate,cutoff,frames):
+        b=index[candidate.security]
+        s=load_deep(b,cutoff,frames)
+        if s is None:
+            return None
+        return scoped_frame_reviews(s,b,cutoff=cutoff)
+    reviews=run_deep_review(p,deep,max_frame_requests=max_frame_requests)
+    return candidate_inbox(p,reviews,watchlist)
