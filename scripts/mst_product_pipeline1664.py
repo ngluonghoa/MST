@@ -136,3 +136,46 @@ def analyze_pinned_history(source, *, cutoff, m5_armed, profile):
     if result.action_eligible or result.decision != "NO_TRADE":
         raise BacktestSourceDenied("candidate engine authority drift")
     return inputs,result
+
+@dataclass(frozen=True)
+class WatchlistAnalysis:
+    work: WatchlistWork
+    binding: InstrumentBinding
+    status: str
+    inputs: object = None
+    preview: object = None
+
+
+def _source_scope(source, binding):
+    if (type(source) is not PinnedBacktestSource or source.instrument_id != binding.instrument_id
+            or source.exchange != binding.venue or source.provider != binding.provider):
+        raise BacktestSourceDenied("loaded source identity mismatch")
+    return source
+
+
+def analyze_watchlist(*, previous, current, minimum_generation, provider, native_timeframes,
+                      max_native_requests, bindings, master_revision, cutoff, load_history, profile):
+    """One bounded per-enabled-member source load; injected loader owns authorization.
+    Cache reuse/refresh and native entitlement are not inferred from this orchestration.
+    """
+    if not callable(load_history) or type(profile) is not CandidateProfile459:
+        raise BacktestSourceDenied("explicit source loader and profile required")
+    work = plan_watchlist_work(previous=previous,current=current,
+        minimum_generation=minimum_generation,provider=provider,native_timeframes=native_timeframes,
+        max_native_requests=max_native_requests)
+    bound = bind_watchlist_work(work,bindings,cutoff=cutoff,master_revision=master_revision)
+    out = []
+    for job,binding in bound:
+        source = load_history(job,binding,cutoff)
+        if source is None:
+            out.append(WatchlistAnalysis(job,binding,"HOLD_SOURCE_UNAVAILABLE"))
+            continue
+        _source_scope(source,binding)
+        try:
+            inputs,preview = analyze_pinned_history(source,cutoff=cutoff,
+                         m5_armed="M5" in job.native_timeframes,profile=profile)
+        except BacktestSourceDenied:
+            out.append(WatchlistAnalysis(job,binding,"HOLD_INPUT"))
+            continue
+        out.append(WatchlistAnalysis(job,binding,"PRIVATE_CANDIDATE_REVIEW",inputs,preview))
+    return tuple(out)
