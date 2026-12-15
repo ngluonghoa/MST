@@ -85,8 +85,12 @@ class ObservedRuntime:
 
     @staticmethod
     def _snapshot_bound(bound: BoundSession) -> tuple:
-        if (type(bound) is not BoundSession or type(bound.session) is not LegacySession
+        if (type(bound) is not BoundSession
+                or not {"lease", "session", "last_id", "ready"} <= vars(bound).keys()
+                or type(bound.session) is not LegacySession
+                or not {"capabilities", "session_id"} <= vars(bound.session).keys()
                 or type(bound.session.capabilities) is not LegacyCapabilities
+                or not {"version", "tools_supported", "list_changed"} <= vars(bound.session.capabilities).keys()
                 or type(bound.last_id) is not int or type(bound.ready) is not bool):
             raise BindingDenied("BINDING_SESSION_DENIED")
         session = bound.session
@@ -275,14 +279,19 @@ class ObservedRuntime:
 
     @staticmethod
     def _review_snapshot(review: RuntimeReview) -> tuple:
-        if (type(review) is not RuntimeReview or type(review.provider) is not str
+        if (type(review) is not RuntimeReview
+                or not {"provider", "inventory_sha256", "tool", "rules", "output_schema_sha256"} <= vars(review).keys()
+                or type(review.provider) is not str
                 or type(review.inventory_sha256) is not str
                 or not re.fullmatch(r"[0-9a-f]{64}", review.inventory_sha256)
                 or (review.output_schema_sha256 is not None and
                     (type(review.output_schema_sha256) is not str
                      or not re.fullmatch(r"[0-9a-f]{64}", review.output_schema_sha256)))):
             raise BindingDenied("BINDING_REVIEW_IDENTITY_DENIED")
-        return (review.provider, review.inventory_sha256, tool_snapshot(review.tool),
+        tool = tool_snapshot(review.tool)
+        if review.provider != tool[0]:
+            raise BindingDenied("BINDING_REVIEW_IDENTITY_DENIED")
+        return (review.provider, review.inventory_sha256, tool,
                 rules_snapshot(review.rules), review.output_schema_sha256)
 
     def _require_review_pin(self, review: RuntimeReview) -> None:
@@ -300,8 +309,10 @@ class ObservedRuntime:
             self._expect("INVENTORY")
             v = self._live(now)
             self._require_inventory_pin()
-            if (not isinstance(tool, ReviewedReadTool) or not isinstance(rules, tuple)
-                    or len(rules) > 16 or any(not isinstance(r, ArgumentRule) for r in rules)
+            if (type(tool) is not ReviewedReadTool or type(rules) is not tuple
+                    or len(rules) > 16 or any(type(r) is not ArgumentRule for r in rules)
+                    or any(type(getattr(r, "name", None)) is not str
+                           or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", r.name) for r in rules)
                     or len({r.name for r in rules}) != len(rules)):
                 raise ObservedRuntimeDenied("RUNTIME_REVIEW_DENIED")
             provider = v.lease.policy.client.provider
