@@ -30,7 +30,7 @@ _PROVIDERS = {
 
 def remote_provider(name: str) -> RemoteProvider:
     """Offline request-intent registry; no live provider authorization."""
-    if type(name) is not str or name not in _PROVIDERS:
+    if type(name) is not str or not 1 <= len(name) <= max(map(len, _PROVIDERS)) or name not in _PROVIDERS:
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     resource, host = _PROVIDERS[name]
     return RemoteProvider(name, resource, host)
@@ -133,7 +133,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     if type(provider) is not RemoteProvider or not hasattr(provider, "resource"):
         raise DiscoveryError("PROVIDER_ENDPOINT_UNVERIFIED")
     require_provider_url(provider.resource, provider)
-    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
+    if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
@@ -172,7 +172,7 @@ def _required_url(metadata: dict[str, object], key: str, provider: RemoteProvide
 def authorization_metadata(metadata: dict[str, object], issuer: str,
                            provider: RemoteProvider) -> AuthorizationMetadata:
     require_provider_url(issuer, provider)
-    if type(metadata) is not dict or any(type(k) is not str for k in metadata):
+    if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
@@ -209,14 +209,14 @@ def _advertised(metadata: dict[str, object], key: str, value: str) -> bool:
 
 def advertised_capabilities(metadata: dict[str, object],
                             endpoints: AuthorizationMetadata) -> AdvertisedCapabilities:
-    if (type(metadata) is not dict or any(type(k) is not str for k in metadata)
+    if (type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     if (not all(hasattr(endpoints, name) for name in
                 ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint"))
-            or any(type(v) is not str or not v for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
+            or any(type(v) is not str or not 1 <= len(v) <= 2048 for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
             or (endpoints.registration_endpoint is not None and
-                (type(endpoints.registration_endpoint) is not str or not endpoints.registration_endpoint))):
+                (type(endpoints.registration_endpoint) is not str or not 1 <= len(endpoints.registration_endpoint) <= 2048))):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
     urls = (endpoints.authorization_endpoint, endpoints.token_endpoint)
     if endpoints.registration_endpoint is not None:

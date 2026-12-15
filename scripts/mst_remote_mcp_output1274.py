@@ -208,7 +208,7 @@ def _payload_budget(value: object) -> None:
         if count > 4096 or depth > 8:
             raise OutputDenied("OUTPUT_PAYLOAD_BUDGET_DENIED")
         if type(node) is dict:
-            if len(node) > 100 or any(not isinstance(k, str) or len(k) > 128 for k in node):
+            if len(node) > 100 or any(not isinstance(k, str) or (type(k) is str and len(k) > 128) for k in node):
                 raise OutputDenied("OUTPUT_PAYLOAD_OBJECT_DENIED")
             try:
                 for key in node:
@@ -229,6 +229,11 @@ def _payload_budget(value: object) -> None:
             raise OutputDenied("OUTPUT_PAYLOAD_SCALAR_DENIED")
         elif type(node) is str:
             text_budget -= len(node.encode("utf-8"))
+            if text_budget < 0:
+                raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
+        elif type(node) is int:
+            digits = max(1, (node.bit_length() * 30103 + 99999) // 100000)
+            text_budget -= digits + int(node < 0)
             if text_budget < 0:
                 raise OutputDenied("OUTPUT_PAYLOAD_WIRE_DENIED")
 

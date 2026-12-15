@@ -23,7 +23,7 @@ def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> S
     if not callable(reader):
         raise EvidenceDenied("METADATA_READER_DENIED")
     if (type(urls) is not tuple or not 1 <= len(urls) <= 3
-            or any(type(url) is not str or not url for url in urls)
+            or any(type(url) is not str or not 1 <= len(url) <= 2048 for url in urls)
             or len(set(urls)) != len(urls)):
         raise EvidenceDenied("METADATA_CANDIDATES_DENIED")
     try:
@@ -59,6 +59,7 @@ def public_projection(name: str, resource: SelectedMetadata, auth: SelectedMetad
     """Whitelist only public, verified URL fields and normalized advertised capabilities."""
     if (type(resource) is not SelectedMetadata or type(auth) is not SelectedMetadata
             or type(getattr(resource, "url", None)) is not str or type(getattr(auth, "url", None)) is not str
+            or not 1 <= len(resource.url) <= 2048 or not 1 <= len(auth.url) <= 2048
             or type(getattr(resource, "metadata", None)) is not dict
             or type(getattr(auth, "metadata", None)) is not dict):
         raise EvidenceDenied("METADATA_SOURCE_DENIED")
@@ -97,9 +98,21 @@ def canonical_bytes(obj: dict) -> bytes:
         nonlocal text_budget
         if len(value) > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
-        text_budget -= len(value.encode("utf-8"))
-        if text_budget < 0:
+        utf8_size = len(value.encode("utf-8"))
+        if utf8_size > text_budget:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        escaped_size = 0
+        for ch in value:
+            code = ord(ch)
+            if ch in ('"', '\\', '\b', '\f', '\n', '\r', '\t'):
+                escaped_size += 2
+            elif code < 32 or code >= 127:
+                escaped_size += 12 if code > 65535 else 6
+            else:
+                escaped_size += 1
+            if escaped_size > text_budget:
+                raise EvidenceDenied("METADATA_CANONICAL_DENIED")
+        text_budget -= escaped_size
     def check(value: object, depth: int = 0) -> None:
         nonlocal budget, text_budget
         budget -= 1
@@ -177,7 +190,7 @@ _PROVIDERS=("SSI","DNSE","VCBS")
 _SCHEMA="mst.public_mcp.metadata.v1"
 
 def _identity(run:int,attempt:int,checkout:str) -> None:
-    if (type(run) is not int or run<=0 or type(attempt) is not int or attempt!=1
+    if (type(run) is not int or not 1 <= run <= 2**63 - 1 or type(attempt) is not int or attempt!=1
             or type(checkout) is not str or not re.fullmatch(r"[0-9a-f]{40}",checkout)
             or checkout=="0"*40):
         raise EvidenceDenied("METADATA_RUN_IDENTITY_DENIED")

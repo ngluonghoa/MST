@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import hmac
+import math
 import re
 from urllib.parse import urlencode
 
@@ -39,7 +40,8 @@ class TokenPolicy:
     max_access_seconds: int = 3600
 
     def __post_init__(self) -> None:
-        if type(self.client) is not PublicClient or type(self.allow_refresh) is not bool:
+        if (not {"client", "requested_scopes", "allow_refresh", "max_access_seconds"} <= vars(self).keys()
+                or type(self.client) is not PublicClient or type(self.allow_refresh) is not bool):
             raise TokenDenied("POLICY_INVALID")
         try:
             PublicClient.__post_init__(self.client)
@@ -110,6 +112,8 @@ class SecretTokens:
     refresh_token: str | None = field(repr=False, default=None)
 
     def __post_init__(self) -> None:
+        if not {"access_token", "refresh_token"} <= vars(self).keys():
+            raise TokenDenied("TOKEN_VALUE_INVALID")
         _token_string(self.access_token,bearer=True)
         if self.refresh_token is not None:
             _token_string(self.refresh_token,bearer=False)
@@ -136,13 +140,65 @@ def _require_token_object(obj: dict[str, object]) -> None:
         raise TokenDenied("TOKEN_GRANT_DENIED")
     if any(k in obj for k in ("id_token", "issued_token_type")):
         raise TokenDenied("TOKEN_CREDENTIAL_UNSUPPORTED")
+    _require_token_extensions(obj)
+
+
+def _require_token_extensions(obj: dict[str, object]) -> None:
+    # Direct callers may not have passed through the JSON decoder. Unknown
+    # extension values remain ignored, but must be bounded JSON values.
+    known = {"access_token", "refresh_token", "token_type", "expires_in", "scope"}
+    budget = 65536
+    text_budget = 65536
+    def consume_text(value: str) -> None:
+        nonlocal text_budget
+        if len(value) > text_budget:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        text_budget -= len(value.encode("utf-8"))
+        if text_budget < 0:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    def check(value: object, depth: int) -> None:
+        nonlocal budget, text_budget
+        budget -= 1
+        if budget < 0 or depth > 64:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        if type(value) is dict:
+            if len(value) > budget:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+            for key, child in value.items():
+                if type(key) is not str:
+                    raise TokenDenied("TOKEN_RESPONSE_INVALID")
+                consume_text(key)
+                check(child, depth + 1)
+        elif type(value) is list:
+            if len(value) > budget:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+            for child in value:
+                check(child, depth + 1)
+        elif type(value) is str:
+            consume_text(value)
+        elif type(value) is int:
+            text_budget -= max(1, (value.bit_length() * 30103 + 99999) // 100000) + int(value < 0)
+            if text_budget < 0:
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        elif type(value) is float:
+            if not math.isfinite(value):
+                raise TokenDenied("TOKEN_RESPONSE_INVALID")
+        elif value is not None and type(value) is not bool:
+            raise TokenDenied("TOKEN_RESPONSE_INVALID")
+    try:
+        for key, child in obj.items():
+            if key not in known:
+                consume_text(key)
+                check(child, 0)
+    except (UnicodeError, RecursionError):
+        raise TokenDenied("TOKEN_RESPONSE_INVALID") from None
 
 
 def extract_tokens(obj: dict[str,object], policy: TokenPolicy) -> SecretTokens:
     require_token_policy(policy)
     _require_token_object(obj)
     kind=obj.get("token_type")
-    if type(kind) is not str or kind.lower() != "bearer":
+    if type(kind) is not str or len(kind) != 6 or kind.lower() != "bearer":
         raise TokenDenied("TOKEN_TYPE_DENIED")
     access=_token_string(obj.get("access_token"),bearer=True)
     refresh=None
@@ -201,7 +257,7 @@ class TokenLease:
                 or any(type(v) is not str for v in self.scopes)
                 or self.scopes != _scope_set(self.policy.requested_scopes)):
             raise TokenDenied("TOKEN_SCOPE_MISMATCH")
-        if type(self.generation) is not int or self.generation < 0:
+        if type(self.generation) is not int or not 0 <= self.generation <= 2**63 - 1:
             raise TokenDenied("LEASE_GENERATION_DENIED")
         if self.secrets.refresh_token is not None and not self.policy.allow_refresh:
             raise TokenDenied("REFRESH_NOT_APPROVED")
@@ -279,6 +335,8 @@ def prepare_refresh(lease: TokenLease, now: datetime) -> RefreshIntent:
         raise TokenDenied("TOKEN_CLOCK_DENIED")
     if not lease.policy.allow_refresh or lease.secrets.refresh_token is None:
         raise TokenDenied("REFRESH_UNAVAILABLE")
+    if lease.generation == 2**63 - 1:
+        raise TokenDenied("LEASE_GENERATION_DENIED")
     c=lease.policy.client
     body=urlencode({"grant_type":"refresh_token","refresh_token":lease.secrets.refresh_token,
                     "client_id":c.client_id,"resource":c.resource,

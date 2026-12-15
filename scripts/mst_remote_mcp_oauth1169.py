@@ -138,6 +138,12 @@ class AuthorizationSession:
 def new_session(client: PublicClient, now: datetime, ttl_seconds: int=300) -> AuthorizationSession:
     if type(ttl_seconds) is not int or not 1 <= ttl_seconds <= 600:
         raise OAuthDenied("SESSION_TTL_DENIED")
+    if type(client) is not PublicClient:
+        raise OAuthDenied("CLIENT_REQUIRED")
+    try:
+        PublicClient.__post_init__(client)
+    except (ValueError, TypeError, AttributeError):
+        raise OAuthDenied("CLIENT_REQUIRED") from None
     start = _utc(now)
     try:
         end = start + timedelta(seconds=ttl_seconds)

@@ -183,7 +183,9 @@ class BoundSession:
 
 
 def accept_initialize(pending: PendingInitialize, reply: ResponseEnvelope, now: datetime) -> BoundSession:
-    if (type(pending) is not PendingInitialize or type(pending.request_id) is not int
+    if (type(pending) is not PendingInitialize
+            or not {"request_id", "request", "lease"} <= vars(pending).keys()
+            or type(pending.request_id) is not int
             or not _wire_matches(pending.request, prepare_initialize(pending.lease,pending.request_id,now).request)):
         raise HttpDenied("HTTP_INITIALIZE_BINDING_DENIED")
     body=rpc_response(reply,pending.request_id)
@@ -198,7 +200,8 @@ def _check_session_reply(bound: BoundSession, reply: ResponseEnvelope) -> None:
         raise HttpDenied("HTTP_SESSION_MISMATCH")
 
 def require_bound_session(bound: BoundSession) -> BoundSession:
-    if (type(bound) is not BoundSession or type(bound.ready) is not bool
+    if (type(bound) is not BoundSession or not {"ready", "last_id", "session"} <= vars(bound).keys()
+            or type(bound.ready) is not bool
             or type(bound.last_id) is not int or not 1 <= bound.last_id <= 2**31-1):
         raise HttpDenied("HTTP_SESSION_STATE_DENIED")
     require_legacy_session(bound.session)
@@ -243,7 +246,9 @@ def prepare_list(bound: BoundSession, inventory: ToolInventory, request_id: int,
 
 
 def accept_list(pending: PendingList, reply: ResponseEnvelope, now: datetime) -> tuple[BoundSession,ToolInventory]:
-    if (type(pending) is not PendingList or type(pending.request_id) is not int
+    if (type(pending) is not PendingList
+            or not {"request_id", "request", "bound", "inventory"} <= vars(pending).keys()
+            or type(pending.request_id) is not int
             or not _wire_matches(pending.request,
                                  prepare_list(pending.bound,pending.inventory,pending.request_id,now).request)):
         raise HttpDenied("HTTP_LIST_BINDING_DENIED")
