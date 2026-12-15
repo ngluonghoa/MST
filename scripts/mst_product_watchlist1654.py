@@ -43,3 +43,48 @@ def decode_watchlist_values(reply: dict, *, revision: str, generation: int) -> F
         rows.append([symbol, venue, enabled])
     return freeze_sheet_values(headers=SHEET_HEADERS, rows=rows,
                                source_revision=revision, generation=generation)
+
+_DRIVE = "https://www.googleapis.com/drive/v3/files/"
+_SHEETS = "https://sheets.googleapis.com/v4/spreadsheets/"
+_ID = re.compile(r"[A-Za-z0-9_-]{8,160}\Z")
+
+
+def _get_json(session, url: str, params: dict) -> dict:
+    try:
+        response = session.get(url, params=params, timeout=25, allow_redirects=False)
+        if response.status_code == 200 and type(response.json()) is dict:
+            return response.json()
+    except Exception:
+        pass
+    raise WatchlistContractError("private watchlist GET failed closed")
+
+
+def _sheet_version(session, sheet_id: str, parent_id: str) -> str:
+    row = _get_json(session, _DRIVE + sheet_id, {
+        "fields": "id,mimeType,parents,trashed,shared,ownedByMe,isAppAuthorized,version",
+    })
+    version = row.get("version")
+    if (row.get("id") != sheet_id or row.get("parents") != [parent_id]
+            or row.get("mimeType") != "application/vnd.google-apps.spreadsheet"
+            or row.get("trashed") is not False or row.get("shared") is not False
+            or row.get("ownedByMe") is not True or row.get("isAppAuthorized") is not True
+            or type(version) is not str or not re.fullmatch(r"[1-9][0-9]{0,18}", version)):
+        raise WatchlistContractError("private watchlist ownership/version unverified")
+    return version
+
+
+def read_private_watchlist(session, *, sheet_id: str, parent_id: str,
+                           confirm: str) -> FrozenWatchlist:
+    """GET only, on an independently authorized caller session; no token provisioning.
+    FORMULA render avoids treating computed cells as user-selected literal membership.
+    """
+    if (confirm != "READ_WATCHLIST_ONLY"
+            or any(type(v) is not str or not _ID.fullmatch(v) for v in (sheet_id, parent_id))):
+        raise WatchlistContractError("explicit private watchlist read required")
+    before = _sheet_version(session, sheet_id, parent_id)
+    payload = _get_json(session, _SHEETS + sheet_id + "/values/Watchlist%21A1%3AC1200",
+                        {"majorDimension": "ROWS", "valueRenderOption": "FORMULA"})
+    after = _sheet_version(session, sheet_id, parent_id)
+    if before != after:
+        raise WatchlistContractError("watchlist changed during read")
+    return decode_watchlist_values(payload, revision="drive-" + before, generation=int(before))
