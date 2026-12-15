@@ -220,9 +220,13 @@ class DnseCodeGuard:
                 raise QualificationDenied("DNSE_CODE_GUARD_HOLD")
             self._check_authorization(now)
             result = self._consumer.consume(callback,now,require_issuer=True)
-            self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
-            self._pending_pin = self._snapshot(self._pending)
-            return self._pending
+            try:
+                self._pending = PendingCodeExchange(result,scoped_code_exchange(self._intent.policy,result,now))
+                self._pending_pin = self._snapshot(self._pending)
+                return self._pending
+            except (ValueError, TypeError, AttributeError):
+                self._drop()
+                raise QualificationDenied("DNSE_EXCHANGE_BINDING_DENIED") from None
 
     def complete(self, pending: PendingCodeExchange, body: bytes, now: datetime) -> TokenLease:
         with self._lock:
