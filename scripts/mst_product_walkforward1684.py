@@ -230,3 +230,38 @@ def run_development(source, study, trials, *, m5_armed):
         raise WalkForwardDenied("one explicit trial per development fold required")
     return DevelopmentResult(study,tuple(run_fold(source,w,t,m5_armed=m5_armed)
                         for w,t in zip(study.development,trials)))
+
+def development_digest(result):
+    if type(result) is not DevelopmentResult:
+        raise WalkForwardDenied("exact development result required")
+    return _digest([result.study.inventory_revision,result.study.universe_revision,
+                    [[f.trial.trial_id,f.trial.training_digest,f.trial.profile.configuration_sha256,
+                      f.trial.profile.code_git_sha,f.trial.frozen_at.isoformat(),
+                      [t.isoformat() for t in f.window.score],
+                      f.sequence.safe_summary()] for f in result.folds]])
+
+
+@dataclass(frozen=True)
+class HoldoutLock:
+    development_sha256: str
+    chosen_trial_id: str
+    final_trial: FrozenTrial
+
+    def __post_init__(self):
+        if (type(self.development_sha256) is not str or not re.fullmatch("[a-f0-9]{64}",self.development_sha256)
+                or type(self.chosen_trial_id) is not str or type(self.final_trial) is not FrozenTrial
+                or not self.chosen_trial_id or self.chosen_trial_id==self.final_trial.trial_id):
+            raise WalkForwardDenied("explicit final holdout lock required")
+
+
+def lock_holdout(source, development, *, chosen_trial_id, final_trial_id, frozen_at):
+    if type(development) is not DevelopmentResult:
+        raise WalkForwardDenied("development result required")
+    matches=tuple(f for f in development.folds if f.trial.trial_id==chosen_trial_id)
+    if (len(matches)!=1 or any(f.trial.trial_id==final_trial_id for f in development.folds)
+            or type(frozen_at) is not datetime or frozen_at.tzinfo is not timezone.utc
+            or frozen_at<development.folds[-1].window.score[-1]+timedelta(seconds=development.study.holdout.horizon_seconds)):
+        raise WalkForwardDenied("explicit development choice before holdout required")
+    final=freeze_trial(training_evidence(source,development.study.holdout),trial_id=final_trial_id,
+                      profile=matches[0].trial.profile,frozen_at=frozen_at)
+    return HoldoutLock(development_digest(development),chosen_trial_id,final)
