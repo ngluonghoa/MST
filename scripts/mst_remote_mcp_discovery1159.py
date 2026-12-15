@@ -76,6 +76,65 @@ def resource_metadata_urls(provider: RemoteProvider) -> tuple[str, ...]:
 _MAX_METADATA_BYTES = 65536
 
 
+
+def bounded_json_wire_size(obj: object, *, allow_tuples: bool = False) -> int:
+    """Exact bounded compact ASCII JSON size before allocating a whole body."""
+    remaining = _MAX_METADATA_BYTES
+    nodes = 65536
+
+    def charge(size: int) -> None:
+        nonlocal remaining
+        remaining -= size
+        if remaining < 0:
+            raise DiscoveryError("METADATA_SIZE_DENIED")
+
+    def text(value: str) -> None:
+        if len(value) > remaining:
+            raise DiscoveryError("METADATA_SIZE_DENIED")
+        try:
+            value.encode("utf-8")
+        except UnicodeError:
+            raise DiscoveryError("METADATA_INVALID_JSON") from None
+        charge(len(json.dumps(value, ensure_ascii=True)))
+
+    def visit(value: object, depth: int) -> None:
+        nonlocal nodes
+        nodes -= 1
+        if depth > 64 or nodes < 0:
+            raise DiscoveryError("METADATA_INVALID_JSON")
+        kind = type(value)
+        if kind is dict:
+            charge(2 + max(0, len(value) - 1) + len(value))
+            for key, child in value.items():
+                if type(key) is not str:
+                    raise DiscoveryError("METADATA_INVALID_JSON")
+                text(key)
+                visit(child, depth + 1)
+        elif kind is list or (allow_tuples and kind is tuple):
+            charge(2 + max(0, len(value) - 1))
+            for child in value:
+                visit(child, depth + 1)
+        elif kind is str:
+            text(value)
+        elif kind is int:
+            if value.bit_length() > 14280:
+                raise DiscoveryError("METADATA_SIZE_DENIED")
+            charge(len(str(value)))
+        elif kind is float:
+            if not math.isfinite(value):
+                raise DiscoveryError("METADATA_INVALID_JSON")
+            charge(len(repr(value)))
+        elif kind is bool:
+            charge(4 if value else 5)
+        elif value is None:
+            charge(4)
+        else:
+            raise DiscoveryError("METADATA_INVALID_JSON")
+
+    visit(obj, 0)
+    return _MAX_METADATA_BYTES - remaining
+
+
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
@@ -135,6 +194,7 @@ def resource_issuer(metadata: dict[str, object], provider: RemoteProvider) -> st
     require_provider_url(provider.resource, provider)
     if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    bounded_json_wire_size(metadata)
     if type(metadata.get("resource")) is not str or metadata["resource"] != provider.resource:
         raise DiscoveryError("RESOURCE_IDENTITY_MISMATCH")
     servers = metadata.get("authorization_servers")
@@ -174,6 +234,7 @@ def authorization_metadata(metadata: dict[str, object], issuer: str,
     require_provider_url(issuer, provider)
     if type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata):
         raise DiscoveryError("METADATA_OBJECT_REQUIRED")
+    bounded_json_wire_size(metadata)
     if type(metadata.get("issuer")) is not str or metadata["issuer"] != issuer:
         raise DiscoveryError("ISSUER_IDENTITY_MISMATCH")
     registration = None
@@ -212,6 +273,7 @@ def advertised_capabilities(metadata: dict[str, object],
     if (type(metadata) is not dict or len(metadata) > _MAX_METADATA_BYTES or any(type(k) is not str for k in metadata)
             or type(endpoints) is not AuthorizationMetadata):
         raise DiscoveryError("AUTHORIZATION_CAPABILITY_INVALID")
+    bounded_json_wire_size(metadata)
     if (not all(hasattr(endpoints, name) for name in
                 ("issuer", "authorization_endpoint", "token_endpoint", "registration_endpoint"))
             or any(type(v) is not str or not 1 <= len(v) <= 2048 for v in (endpoints.issuer, endpoints.authorization_endpoint, endpoints.token_endpoint))
@@ -330,12 +392,18 @@ def fetch_metadata(url: str, provider: RemoteProvider) -> dict[str, object]:
 MetadataReader = Callable[[str, RemoteProvider], dict[str, object]]
 
 
+class _ReaderIssuerMismatch(DiscoveryError):
+    """Fixed category for a non-exact issuer before detaching reader data."""
+
+
 def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
-                    reader: MetadataReader) -> dict[str, object]:
+                    reader: MetadataReader, *, issuer_diagnostic: bool = False) -> dict[str, object]:
     if (type(urls) is not tuple or not 1 <= len(urls) <= 3
             or any(type(url) is not str or not 1 <= len(url) <= 2048 for url in urls)
             or len(set(urls)) != len(urls)):
         raise DiscoveryError("URL_DENIED")
+    if not callable(reader):
+        raise DiscoveryError("METADATA_OBJECT_REQUIRED")
     for url in urls:
         require_provider_url(url, provider)
     for url in urls:
@@ -343,9 +411,13 @@ def _first_metadata(urls: tuple[str, ...], provider: RemoteProvider,
             obj = reader(url, provider)
         except MetadataNotFound:
             continue
-        if type(obj) is not dict or any(type(k) is not str for k in obj):
+        if (type(obj) is not dict or len(obj) > _MAX_METADATA_BYTES
+                or any(type(key) is not str for key in obj)):
             raise DiscoveryError("METADATA_OBJECT_REQUIRED")
-        return obj
+        if issuer_diagnostic and type(obj.get("issuer")) is not str:
+            raise _ReaderIssuerMismatch("ISSUER_IDENTITY_MISMATCH")
+        bounded_json_wire_size(obj)
+        return decode_metadata(json.dumps(obj, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii"))
     raise DiscoveryError("METADATA_NOT_FOUND")
 
 
@@ -361,7 +433,11 @@ def discover_provider(name: str, reader: MetadataReader = fetch_metadata) -> dic
         p = discovery_provider(name)
         resource = _first_metadata(resource_metadata_urls(p), p, reader)
         issuer = resource_issuer(resource, p)
-        metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader)
+        try:
+            metadata = _first_metadata(issuer_metadata_urls(issuer, p), p, reader, issuer_diagnostic=True)
+        except _ReaderIssuerMismatch:
+            report["issuer_mismatch_category"] = "OTHER_OR_MISSING"
+            raise
         candidate = metadata.get("issuer")
         if type(candidate) is not str or candidate != issuer:
             if type(candidate) is str and len(candidate) <= 2048 and candidate.rstrip("/") == issuer.rstrip("/"):

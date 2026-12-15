@@ -7,7 +7,7 @@ from scripts.mst_remote_mcp_discovery1159 import (
     DiscoveryError, MetadataNotFound, MetadataReader, discovery_provider,
     resource_metadata_urls, issuer_metadata_urls, resource_issuer,
     authorization_metadata, advertised_capabilities, decode_metadata, fetch_metadata,
-    require_provider_url,
+    require_provider_url, bounded_json_wire_size,
 )
 
 class EvidenceDenied(ValueError):
@@ -40,6 +40,7 @@ def select_metadata(urls: tuple[str,...], provider, reader: MetadataReader) -> S
             raise EvidenceDenied("METADATA_OBJECT_REQUIRED")
         # Reader-owned nested objects must not be aliased into selected evidence.
         try:
+            bounded_json_wire_size(obj)
             detached = decode_metadata(canonical_bytes(obj))
         except (ValueError, TypeError, RecursionError):
             raise EvidenceDenied("METADATA_OBJECT_REQUIRED") from None
@@ -140,6 +141,7 @@ def canonical_bytes(obj: dict) -> bytes:
         if type(obj) is not dict:
             raise EvidenceDenied("METADATA_CANONICAL_DENIED")
         check(obj)
+        bounded_json_wire_size(obj, allow_tuples=True)
         body = json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,
                           allow_nan=False).encode("ascii")
         if not 0 < len(body) <= 65536:

@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 import re
-from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
+from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError, bounded_json_wire_size
 
 
 class RuntimeDenied(ValueError):
@@ -52,6 +52,14 @@ def encode_message(obj: dict[str, object]) -> bytes:
         if type(obj) is not dict:
             raise ValueError
         _require_json_keys(obj)
+    except (ValueError,TypeError,RecursionError):
+        raise RuntimeDenied("MESSAGE_INVALID") from None
+    try:
+        bounded_json_wire_size(obj, allow_tuples=True)
+    except DiscoveryError as exc:
+        code = "MESSAGE_SIZE_DENIED" if str(exc) == "METADATA_SIZE_DENIED" else "MESSAGE_INVALID"
+        raise RuntimeDenied(code) from None
+    try:
         body=json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False).encode("ascii")
     except (ValueError,TypeError,RecursionError):
         raise RuntimeDenied("MESSAGE_INVALID") from None
@@ -72,7 +80,7 @@ _METHODS=frozenset({"initialize","tools/list","tools/call"})
 def rpc_request(request_id: int, method: str, params: dict[str,object]) -> bytes:
     if type(request_id) is not int or not 1 <= request_id <= 2**31-1:
         raise RuntimeDenied("REQUEST_ID_DENIED")
-    if type(method) is not str or method not in _METHODS or type(params) is not dict:
+    if type(method) is not str or len(method) != 10 or method not in _METHODS or type(params) is not dict:
         raise RuntimeDenied("METHOD_DENIED")
     return encode_message({"jsonrpc":"2.0","id":request_id,"method":method,"params":params})
 
@@ -96,7 +104,7 @@ _LEGACY_VERSIONS=frozenset({"2025-03-26","2025-06-18","2025-11-25"})
 
 
 def initialize_request(request_id: int, version: str) -> bytes:
-    if type(version) is not str or version not in _LEGACY_VERSIONS:
+    if type(version) is not str or len(version) != 10 or version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     return rpc_request(request_id,"initialize",{"protocolVersion":version,"capabilities":{},
         "clientInfo":{"name":"MST","version":"1"}})
@@ -110,7 +118,7 @@ class LegacyCapabilities:
 
 
 def initialize_result(body: bytes, request_id: int, expected_version: str) -> LegacyCapabilities:
-    if type(expected_version) is not str or expected_version not in _LEGACY_VERSIONS:
+    if type(expected_version) is not str or len(expected_version) != 10 or expected_version not in _LEGACY_VERSIONS:
         raise RuntimeDenied("PROTOCOL_VERSION_UNVERIFIED")
     obj=rpc_result(body,request_id)
     if obj.get("protocolVersion")!=expected_version:
@@ -135,6 +143,7 @@ class LegacySession:
     def __post_init__(self):
         if (type(self.capabilities) is not LegacyCapabilities
                 or type(self.capabilities.version) is not str
+                or len(self.capabilities.version) != 10
                 or self.capabilities.version not in _LEGACY_VERSIONS
                 or type(self.capabilities.tools_supported) is not bool
                 or type(self.capabilities.list_changed) is not bool
@@ -206,7 +215,9 @@ class ToolInventory:
 
 
 def require_inventory(inventory: ToolInventory) -> ToolInventory:
-    if (type(inventory) is not ToolInventory or type(inventory.tools) is not tuple
+    if (type(inventory) is not ToolInventory
+            or not {"tools", "cursors", "pages", "complete"} <= vars(inventory).keys()
+            or type(inventory.tools) is not tuple
             or len(inventory.tools) > 250 or type(inventory.cursors) is not tuple
             or len(inventory.cursors) > 5 or type(inventory.pages) is not int
             or not 0 <= inventory.pages <= 5 or type(inventory.complete) is not bool):
@@ -324,7 +335,7 @@ def require_argument_rules(rules: tuple[ArgumentRule,...]) -> None:
 def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -> dict[str,object]:
     require_argument_rules(rules)
     if (type(args) is not dict or len(args) != len(rules)
-            or any(type(k) is not str for k in args)):
+            or any(type(k) is not str or not _ARG.fullmatch(k) for k in args)):
         raise RuntimeDenied("ARGUMENTS_DENIED")
     names={r.name for r in rules}
     if set(args)!=names:
@@ -333,7 +344,10 @@ def validate_arguments(rules: tuple[ArgumentRule,...], args: dict[str,object]) -
     for rule in rules:
         v=args[rule.name]
         typ=str if rule.kind=="string" else int
-        if type(v) is not typ or v not in rule.allowed:
+        if (type(v) is not typ
+                or (typ is str and not 1 <= len(v) <= 128)
+                or (typ is int and not -(2**53 - 1) <= v <= 2**53 - 1)
+                or v not in rule.allowed):
             raise RuntimeDenied("ARGUMENTS_DENIED")
         result[rule.name]=v
     return result
@@ -375,6 +389,8 @@ def read_result(intent: ReadCallIntent, body: bytes) -> tuple[dict[str,object],d
             or len(intent.body) > 65536 or type(getattr(intent, "headers", None)) is not tuple
             or not hasattr(intent, "request_id")):
         raise RuntimeDenied("READ_INTENT_REQUIRED")
+    if type(intent.request_id) is not int or not 1 <= intent.request_id <= 2**31-1:
+        raise RuntimeDenied("REQUEST_ID_DENIED")
     if (len(intent.headers) > 64 or any(type(row) is not tuple or len(row) != 2
             or any(type(v) is not str for v in row) for row in intent.headers)):
         raise RuntimeDenied("READ_INTENT_REQUIRED")

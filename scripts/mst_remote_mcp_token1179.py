@@ -10,7 +10,7 @@ import math
 import re
 from urllib.parse import urlencode
 
-from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError
+from scripts.mst_remote_mcp_discovery1159 import decode_metadata, DiscoveryError, bounded_json_wire_size
 from scripts.mst_remote_mcp_pin1315 import offline_pin
 from scripts.mst_remote_mcp_oauth1169 import PublicClient, AuthorizationSession, CallbackCode, require_live_session, require_callback_code
 
@@ -190,7 +190,8 @@ def _require_token_extensions(obj: dict[str, object]) -> None:
             if key not in known:
                 consume_text(key)
                 check(child, 0)
-    except (UnicodeError, RecursionError):
+        bounded_json_wire_size({key: child for key, child in obj.items() if key not in known})
+    except (UnicodeError, RecursionError, DiscoveryError):
         raise TokenDenied("TOKEN_RESPONSE_INVALID") from None
 
 
