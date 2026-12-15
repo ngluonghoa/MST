@@ -282,6 +282,7 @@ class InventoryGuard:
 
     def _hold(self) -> None:
         self._held = True
+        self._bound = None
         self._pending = None
         self._pin = None
         self._pending_pin = None
