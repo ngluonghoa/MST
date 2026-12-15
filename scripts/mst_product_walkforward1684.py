@@ -52,3 +52,28 @@ class FoldWindow:
         gap = _seconds(self.horizon_seconds) + _seconds(self.embargo_seconds)
         if self.train[-1] >= self.score[0] or self.train[-1] + timedelta(seconds=gap) > self.score[0]:
             raise WalkForwardDenied("training label horizon overlaps scoring embargo")
+
+def build_windows(cutoffs, *, train_count, score_count, horizon_seconds, embargo_seconds, expanding):
+    """No calendar inference: caller supplies chronological cutoff inventory."""
+    _times(cutoffs, 512)
+    if (type(train_count) is not int or not 1 <= train_count <= 256
+            or type(score_count) is not int or not 1 <= score_count <= 32
+            or type(expanding) is not bool):
+        raise WalkForwardDenied("explicit bounded window sizes required")
+    gap = timedelta(seconds=_seconds(horizon_seconds)+_seconds(embargo_seconds))
+    out=[]
+    pos=train_count
+    while pos+score_count <= len(cutoffs):
+        eligible=tuple(t for t in cutoffs[:pos] if t < cutoffs[pos] and t+gap <= cutoffs[pos])
+        if len(eligible)>=train_count:
+            train=eligible if expanding else eligible[-train_count:]
+            if len(out)>=32:
+                raise WalkForwardDenied("too many development windows")
+            out.append(FoldWindow(len(out)+1,train,cutoffs[pos:pos+score_count],
+                                  horizon_seconds,embargo_seconds))
+            pos+=score_count
+        else:
+            pos+=1
+    if not out:
+        raise WalkForwardDenied("no complete purged development window")
+    return tuple(out)
