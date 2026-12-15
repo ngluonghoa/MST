@@ -80,7 +80,9 @@ def observed_provider(bundle: ObservedBundle, name: str) -> ObservedProvider:
                             endpoints, caps, sha256(canonical_bytes(p)).hexdigest())
 
 def require_provider(observed: ObservedProvider) -> ObservedProvider:
-    if type(observed) is not ObservedProvider:
+    if (type(observed) is not ObservedProvider
+            or not {"bundle", "provider", "resource_url", "authorization_url", "endpoints",
+                    "capabilities", "projection_sha256"} <= vars(observed).keys()):
         raise ObservedDenied("OBSERVED_PROVIDER_DENIED")
     try:
         expected = observed_provider(observed.bundle, observed.provider)
